@@ -339,7 +339,7 @@ Value at Risk (VaR) is a loss threshold for a specified time horizon and confide
 
 \section{Motivation}
 
-Consider a stock position at 11:00. Its value at 11:15 is unknown, but recent prices provide information about how far it might fall. A 15-minute Value at Risk (VaR) forecast at 99\% confidence is a loss threshold. According to the model, the probability that the loss exceeds that threshold over the next 15 minutes is 1\%. When a new price arrives, the engine can revise that threshold for the next interval \cite{engle-manganelli-2004}. Figure~\ref{fig:var-threshold} shows how the same forecast threshold identifies an exception among three possible outcomes.
+An analyst monitoring a stock position needs an estimate of potential loss before the next update. Prices can move sharply within a trading session, so an estimate based on conditions earlier in the day can become less informative. Value at Risk (VaR) provides a loss threshold for a specified horizon. For a 15-minute VaR forecast at 99\% confidence, the model assigns about a 1\% probability to a loss exceeding that threshold over the next 15 minutes \cite{engle-manganelli-2004}. An observed loss above the threshold is a VaR \emph{exception}, as illustrated in Figure~\ref{fig:var-threshold}.
 
 \begin{figure}[htbp]
 \centering
@@ -349,20 +349,20 @@ Consider a stock position at 11:00. Its value at 11:15 is unknown, but recent pr
 \legend{Source: illustrative position worth 4,950 Brazilian reais (BRL) with a VaR of BRL~49.50. The paths show possible outcomes.}
 \end{figure}
 
-One approach estimates how widely prices may move before deriving a loss threshold. RiskMetrics, a methodology documented by J.\ P.\ Morgan and Reuters, estimates volatility with a moving average that gives recent price movements more weight. The GARCH model also estimates volatility but sets separate weights for the latest move and the previous estimate \cite{riskmetrics-1996,bollerslev-1986}. CAViaR, developed by Engle and Manganelli, takes a second approach and estimates the threshold directly. Measures of variation in observed prices can help inform that estimate \cite{engle-manganelli-2004,barndorff-nielsen-shephard-2002,wang-gerlach-chen-2018}.
+Established forecasting methods answer the same risk question in different ways. RiskMetrics and GARCH estimate volatility, which describes how widely returns vary, and use it to derive a threshold. CAViaR estimates the threshold directly and can use measures of recent price variation \cite{riskmetrics-1996,bollerslev-1986,engle-manganelli-2004,wang-gerlach-chen-2018}.
 
-A sharp price move can reflect a genuine change in the stock or an erroneous quote. How the engine handles that price affects both the threshold and whether a forecast is issued. To compare the four models under the same conditions, the study uses a \emph{replay}. The engine processes recorded prices in timestamp order and scores forecasts against returns observed at the end of their target intervals.
+Intraday use adds a practical constraint. Forecasts must be ready to use as new prices arrive, even when an observation is incomplete or suspect. A sharp price move, for example, can reflect either a genuine market event or an erroneous quote. Accepting that quote may distort the threshold, while waiting for another price may leave the analyst without a fresh estimate.
 
 \section{Objective}
 
-The objective is to implement and evaluate a replay engine for 99\% intraday VaR on individual stocks. The study compares EWMA-Normal, EWMA with a Student-$t$ tail, GARCH-$t$, and Realized-CAViaR on the same 15-minute forecast targets. It compares the models' statistical performance and model-stage computational cost, then measures how feed faults affect the values and availability of their forecasts.
+The objective is to implement and evaluate a replay engine for 99\% intraday VaR on individual stocks at a 15-minute horizon. The engine processes recorded prices in timestamp order and compares forecasts from EWMA-Normal, EWMA with a Student-$t$ tail, GARCH-$t$, and Realized-CAViaR against the same observed returns. The evaluation measures forecast quality, computational cost, and changes in forecast values and availability under feed faults.
 
 \needspace{12\baselineskip}
 \section{Justification}
 
-A loss that exceeds its forecast threshold is a VaR \emph{exception}. A model can have an average exception rate near 1\% and still see several exceptions in succession. Quantile loss measures forecast error and gives more weight to a loss beyond the threshold than to an equally large error on the other side. Models with similar statistical performance can require different amounts of computation. A missing or erroneous price can also change the loss threshold or prevent the engine from issuing one. Coverage tests, quantile loss, timing measurements, and clean-versus-degraded replays address these issues \cite{kupiec-1995,christoffersen-1998,diebold-mariano-1995,project-atam}.
+For intraday risk monitoring, a model can produce about the expected number of exceptions and still understate risk over several consecutive intervals. Two models with similar exception rates can also differ in the size of the misses. An engineering comparison must also account for the cost of fitting and updating the models and for whether the engine can continue to issue stable forecasts under feed faults \cite{kupiec-1995,christoffersen-1998,diebold-mariano-1995,project-atam}.
 
-The replay pairs forecasts for the same stock, issue time, and future return. The models face the same outcomes, the timings cover the same stages of computation, and the fault tests use the same degraded prices for each model. Simulated prices make it possible to control the faults introduced. Historical prices from B3, the Brazilian stock exchange, show how the comparison behaves on observed equity data with gaps already present in the sample \cite{project-data,project-comparison}.
+A shared replay makes these differences easier to interpret. It holds the stock, forecast time, and observed outcome fixed across models, applies the same faults to their inputs, and times the same stages of computation. Simulated prices allow controlled tests, while historical prices from B3, the Brazilian stock exchange, show how the comparison behaves with the gaps found in observed market data \cite{project-data,project-comparison}.
 
 \section{Organization of the report}
 
@@ -439,7 +439,7 @@ EWMA stands for \emph{exponentially weighted moving average}. It starts each bar
 \end{equation}
 
 \needspace{8\baselineskip}
-The two weights add to one. The forecast rises when the latest squared return exceeds the previous variance estimate and falls when it is smaller. The daily RiskMetrics specification uses this variance update with a fixed decay factor of 0.94 and a Normal return distribution \cite{riskmetrics-1996}. The example borrows that decay factor to show how the rule works. Suppose $h_t=0.000016$ and $x_t=-0.0100$. The update has two contributions:
+The two weights add to one. The forecast rises when the latest squared return exceeds the previous variance estimate and falls when it is smaller. RiskMetrics, the market-risk methodology documented by J.\ P.\ Morgan and Reuters, uses this update with a fixed decay factor of 0.94 and a Normal return distribution in its daily specification \cite{riskmetrics-1996}. Using that decay factor, suppose $h_t=0.000016$ and $x_t=-0.0100$. The update has two contributions:
 \begin{equation*}
   h_{t+1}=\underbrace{0.94(0.000016)}_{\text{previous variance}}
            +\underbrace{0.06(0.0001)}_{\text{latest squared return}}
