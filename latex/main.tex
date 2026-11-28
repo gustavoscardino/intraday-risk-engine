@@ -566,10 +566,10 @@ Realized-CAViaR & Return quantile using the previous quantile, net return magnit
 \section{Development process}
 
 \begin{enumerate}
-  \item \textbf{Specification.} The team defined the loss threshold to forecast, the data available at the forecast time, and the conditions for a fair comparison. Chapter~\ref{cap:requisitos} sets out the resulting requirements.
-  \item \textbf{Design.} The design established a common replay and calibration schedule, kept forecasting inputs separate from recorded outcomes, and scheduled fitting separately from within-session updates. Section~\ref{sec:design-implementation} presents the design.
+  \item \textbf{Specification.} The team defined the loss threshold to forecast, the data available at the forecast time, and the conditions for a fair comparison, which Chapter~\ref{cap:requisitos} states as requirements.
+  \item \textbf{Design.} The design, presented in Section~\ref{sec:design-implementation}, established a common replay and calibration schedule, kept forecasting inputs separate from recorded outcomes, and scheduled fitting separately from within-session updates.
   \item \textbf{Implementation.} The team integrated the four models, recorded forecasts and fitted parameters, and built scripts to compare the individual stock runs. Chapter~\ref{cap:desenvolvimento} describes the system.
-  \item \textbf{Evaluation.} The evaluation checked causality and reproducibility, measured forecast quality, computational cost, and the response to feed faults and genuine shocks, and assessed extensibility with a static analysis of the source. Sections~\ref{sec:testing-evaluation} and~\ref{sec:resultados} give the protocol and results \cite{project-comparison,project-atam}.
+  \item \textbf{Evaluation.} The team checked causality and reproducibility, measured forecast quality and computational cost, and tested the response to feed faults and genuine shocks, while a static analysis of the source assessed extensibility. Sections~\ref{sec:testing-evaluation} and~\ref{sec:resultados} give the protocol and results \cite{project-comparison,project-atam}.
 \end{enumerate}
 
 \needspace{21\baselineskip}
@@ -579,7 +579,7 @@ Realized-CAViaR & Return quantile using the previous quantile, net return magnit
 
 \textbf{Forecast quality.} The team compared forecasts with the observed returns that followed them, a procedure called \emph{backtesting}. Coverage tests checked how often losses crossed the forecast threshold \cite{kupiec-1995} and whether exceptions clustered \cite{christoffersen-1998}. Quantile loss accounted for the distance between the threshold and the observed return, and paired tests assessed differences in loss on common outcomes \cite{diebold-mariano-1995}.
 
-\textbf{Computational cost.} The team measured the work done for each forecast separately from the work done once per session during calibration. The timed model-stage test used the same schedule and measurement boundary for all four models and covered the update, quantile calculation, and conversion to monetary VaR. The team also recorded the bytes occupied by the model coefficients and numerical quantities retained between updates.
+\textbf{Computational cost.} The team measured the work done for each forecast separately from the work done once per session during calibration. The timed model-stage test used the same schedule and measurement boundary for all four models and covered the update, quantile calculation, and conversion to monetary VaR. It also reported the bytes occupied by the model coefficients and numerical quantities retained between updates.
 
 \textbf{Resilience to feed faults.} The team replayed reference prices and degraded copies, with the same inputs for all four models, and measured whether the system still issued forecasts and how much the faults changed the forecasts issued by both runs. Those pairs were scored against the reference outcomes, and the affected share was assessed against each scenario's tolerance. Because price screening could also suppress a genuine move, the team compared the first VaR that Realized-CAViaR issued after each scripted shock of the simulated market with and without screening.
 
@@ -587,16 +587,16 @@ Realized-CAViaR & Return quantile using the previous quantile, net return magnit
 
 \chapter{Requirements Specification} \label{cap:requisitos}
 
-The system supports a repeatable comparison of 99\% intraday VaR models for one stock at a time. This chapter lists what the replay must do and the conditions it must meet. The thresholds in the non-functional requirements were set by the team as targets for the evaluation \cite{project-atam}, and Section~\ref{sec:resultados} reports which of them were met.
+The replay supports a repeatable comparison of 99\% intraday VaR models for one stock at a time. Its functional requirements state what it must do, and its non-functional requirements state the conditions it must meet, with thresholds that the team set as targets for the evaluation \cite{project-atam}. Chapter~\ref{cap:desenvolvimento} describes how the replay implements and checks these requirements, and Section~\ref{sec:resultados} reports which of them were met.
 
 \section{Functional requirements}
 
 \begin{description}
   \item[F1. Replay market observations.] Read the timestamped price records for the selected stock and process the 15-minute observations in time order. Align the observations with the session grid, check model inputs for feed faults, and preserve the recorded prices used to calculate the evaluation targets.
-  \item[F2. Forecast a common event.] For each eligible time, produce a 1\% return quantile for the same stock and next 15-minute interval with all four models. Use the same rule for eligibility: Realized-CAViaR's preceding-hour price features must be available. Apply the same exposure to convert all four quantiles to monetary VaR.
-  \item[F3. Refit on a common schedule.] Base the daily calibration on the preceding 40 completed trading sessions. Keep the fitted coefficients fixed during the session while the model states update with new bars. Record the training bounds, fitted parameters, and calibration status.
+  \item[F2. Forecast a common event.] For each eligible time, produce a 1\% return quantile for the same stock and next 15-minute interval with all four models, under one eligibility rule that requires Realized-CAViaR's preceding-hour price features to be available. Apply the same exposure to convert all four quantiles to monetary VaR.
+  \item[F3. Refit on a common schedule.] Base the daily calibration on the preceding 40 completed trading sessions and keep the fitted coefficients fixed during the session while the model states update with new bars. Record the training bounds, fitted parameters, and calibration status.
   \item[F4. Record forecasts and outcomes.] Store the model, issue time, target time, return quantile, and monetary VaR for each forecast. Associate observed target returns with forecasts by target time and mark forecasts with missing outcomes as unscored.
-  \item[F5. Compare the forecasts.] Use the same eligible observed targets for all four models. Report exception rates, coverage tests, quantile loss, and paired comparisons of loss for each dataset \cite{project-comparison}.
+  \item[F5. Compare the forecasts.] Score all four models on the same eligible observed targets and report, for each dataset, exception rates, coverage tests, quantile loss, and paired comparisons of loss \cite{project-comparison}.
   \item[F6. Keep forecasting under degraded input.] Screen each price as it arrives using only earlier observations, and hold an isolated jump until the next observation confirms or reverses it. Issue a forecast whenever the inputs it needs are available at issuance, and when a refit fails after the initial fit, keep the previous parameters and record the fallback.
 \end{description}
 
@@ -604,16 +604,14 @@ The system supports a repeatable comparison of 99\% intraday VaR models for one 
 \section{Non-functional requirements}
 
 \begin{description}
-  \item[NF1. Causality.] Each forecast must depend only on information available at issuance. This is verified by replacing and truncating prices after three cutoffs, and no forecast or calibration value at or before a cutoff may change.
+  \item[NF1. Causality.] Each forecast must depend only on information available at issuance, so replacing or truncating the prices after each of three cutoffs must leave every forecast and calibration value at or before that cutoff unchanged.
   \item[NF2. Reproducibility.] With the same executable, inputs, and settings, three repeated runs must agree on every forecast, calibration, and scoring output once timing fields are excluded. The accuracy comparison and the fault counts must be regenerated from the repository by scripts.
-  \item[NF3. Computational cost.] Fitting must stay out of the per-bar path, so that each new bar only updates the model states, and the daily refit of each model must finish within 1,000~ms per stock. The time per update and the size of each model's persistent numeric state are measured for all four models under the same benchmark conditions and reported for comparison, since the bar interval leaves ample time for any of them.
+  \item[NF3. Computational cost.] Fitting must stay out of the per-bar path, so that each new bar only updates the model states, and the daily refit of each model must finish within 1,000~ms per stock. The time per update and the size of each model's persistent numeric state are measured for all four models under the same benchmark conditions and reported without a threshold, since a 15-minute bar leaves ample time for any of them.
   \item[NF4. Stability under feed faults.] For each model, forecasts from degraded data are compared with its reference replay, and a forecast counts as affected when its VaR changes by more than 5\%. On the faulty synthetic feed, where forecasts missing from either run also count as affected, at most 1\% of forecasts may be affected; under combined faults, at most 10\% of paired forecasts may be affected on either dataset.
   \item[NF5. Genuine shocks.] Price screening must not hide genuine market moves. At the two scripted shocks of the simulated market, a market-wide crash checked on XPET3 and a single-stock earnings shock on XVAR3, the first VaR that Realized-CAViaR issues after each shock with screening must be at least 0.95 times the VaR it issues at the same time without screening.
-  \item[NF6. Extensibility.] Adding a model to the comparison must change at most two source files outside the model's own code. This is checked by a static analysis of the source that counts the files outside the model code that refer to a specific model.
+  \item[NF6. Extensibility.] Adding a model to the comparison must change at most two source files outside the model's own code, which a static analysis checks by counting the files outside the model code that refer to a specific model.
   \item[NF7. Implementation.] The replay and the models must be written in C++ and run in a single process that reads its inputs from and writes its outputs to CSV files, with no message broker or database in the forecasting path. The build uses CMake, and the automated checks run with CTest.
 \end{description}
-
-Chapter~\ref{cap:desenvolvimento} describes how the replay implements and checks these requirements, and Section~\ref{sec:resultados} reports the results of those checks.
 
 \chapter{Project Development} \label{cap:desenvolvimento}
 
@@ -895,7 +893,7 @@ Realized-CAViaR & 10.5 & 10.4 & 10.5 & 12.3 & 21.740 & 31.012 & 40 \\
 \legend{Source: matched XPET3 replay \cite{project-xpet3-cost}. Entries are medians of three run summaries, with 110 calibration sessions per run.}
 \end{table}
 
-EWMA-Normal had the shortest daily fit. Adding the Student-$t$ tail increased fitting cost while both EWMA variants had the same rounded mean model-stage time. GARCH-$t$ was faster than either EWMA variant at the model stage and slower to fit. Realized-CAViaR had the lowest model-stage time, the smallest numeric state, and the longest daily fit. The longest single fit in the three runs took 33.832~ms, for Realized-CAViaR, so every daily fit on XPET3 finished within the 1,000~ms limit of NF3 \cite{project-xpet3-cost}. End-to-end latency also includes feed controls, feature generation, scoring, and output handling. Figure~\ref{fig:computational-cost} places the two timing rankings side by side.
+EWMA-Normal had the shortest daily fit. Adding the Student-$t$ tail increased fitting cost while both EWMA variants had the same rounded mean model-stage time. GARCH-$t$ was faster than either EWMA variant at the model stage and slower to fit. Realized-CAViaR had the lowest model-stage time, the smallest numeric state, and the longest daily fit. The longest single fit across the three runs was a Realized-CAViaR fit of 33.832~ms, so every daily fit on XPET3 finished within the 1,000~ms limit of NF3 \cite{project-xpet3-cost}. End-to-end latency also includes feed controls, feature generation, scoring, and output handling. Figure~\ref{fig:computational-cost} places the two timing rankings side by side.
 
 \begin{figure}[htbp]
 \centering
@@ -907,7 +905,7 @@ EWMA-Normal had the shortest daily fit. Adding the Student-$t$ tail increased fi
 
 \subsection{Correctness and reproducibility}
 
-In the XPET3 replay, changing prices after three cutoffs left the checked forecast values and calibration records unchanged at or before each cutoff. The truncation tests also preserved the checked values, allowing a row to be absent if its target lay after the cutoff, which meets NF1. Three repeated runs produced identical checked output values once timing fields were excluded, as NF2 requires \cite{project-atam}.
+In the XPET3 replay, changing prices after three cutoffs left the checked forecast values and calibration records unchanged at or before each cutoff, and the truncation tests also preserved the checked values, allowing a row to be absent if its target lay after the cutoff. Both checks meet NF1. Three repeated runs produced identical checked output values once timing fields were excluded, as NF2 requires \cite{project-atam}.
 
 \needspace{22\baselineskip}
 \subsection{Robustness to degraded inputs}
@@ -952,11 +950,11 @@ Screening must still let genuine moves through, as NF5 requires. The simulated m
 
 \subsection{Extensibility}
 
-The static analysis found two files outside the model code that refer to a specific model, the replay's header \path{realized_caviar/source/include/rcaviar/replay.hpp} and its source \path{realized_caviar/source/src/replay.cpp}. The matched replay has no common model interface and keeps the four models in one orchestrator defined in these two files, so adding a model would change them. The count of two is within the NF6 limit \cite{project-atam}.
+The static analysis found two files outside the model code that refer to a specific model. Because the matched replay has no common model interface and keeps the four models in one orchestrator, adding a model would change the orchestrator's header \path{realized_caviar/source/include/rcaviar/replay.hpp} and its source \path{realized_caviar/source/src/replay.cpp}, and a count of two is within the NF6 limit \cite{project-atam}.
 
 \subsection{Requirement verification}
 
-Table~\ref{tab:nf-verification} gathers the results of the checks for the non-functional requirements of Chapter~\ref{cap:requisitos}. The replay met six of the seven, and NF4 was not met because every model exceeded the feed-fault tolerances.
+The replay met six of the seven non-functional requirements of Chapter~\ref{cap:requisitos}, as Table~\ref{tab:nf-verification} shows, and missed NF4 because every model exceeded the feed-fault tolerances.
 
 \begin{table}[htbp]
 \centering
@@ -968,7 +966,7 @@ Table~\ref{tab:nf-verification} gathers the results of the checks for the non-fu
 Requirement & Result & Status \\
 \midrule
 NF1. Causality & No checked forecast or calibration value changed at or before three cutoffs on XPET3 & Met \\
-NF2. Reproducibility & Three runs identical with timing fields excluded; repository scripts regenerate the accuracy comparison and the fault counts & Met \\
+NF2. Reproducibility & Three runs identical with timing fields excluded, and scripts in the repository regenerate the accuracy comparison and the fault counts & Met \\
 NF3. Computational cost & Longest daily fit 33.832~ms on XPET3, against a 1,000~ms limit & Met \\
 NF4. Stability under feed faults & Affected shares from 3.18\% to 22.55\%, against limits of 1\% and 10\% & Not met \\
 NF5. Genuine shocks & Ratio of screened to unscreened Realized-CAViaR VaR of 1.000 at both shocks, against a 0.95 minimum & Met \\
