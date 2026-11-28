@@ -601,13 +601,15 @@ The system supports a repeatable comparison of 99\% intraday VaR models for one 
 
 \begin{description}
   \item[NF1. Causality.] Each forecast must depend only on information available at issuance. This is verified by replacing and truncating prices after three cutoffs, and no forecast or calibration value at or before a cutoff may change.
-  \item[NF2. Reproducibility.] With the same executable, inputs, and settings, three repeated runs must agree on every forecast, calibration, and scoring output once timing fields are excluded.
+  \item[NF2. Reproducibility.] With the same executable, inputs, and settings, three repeated runs must agree on every forecast, calibration, and scoring output once timing fields are excluded. The accuracy comparison and the fault counts must be regenerated from the repository by scripts.
   \item[NF3. Computational cost.] Fitting must stay out of the per-bar path, so that each new bar only updates the model states, and the daily refit of each model must finish within 1,000~ms per stock. The time per update and the size of each model's persistent numeric state are measured for all four models under the same benchmark conditions and reported for comparison, since the bar interval leaves ample time for any of them.
   \item[NF4. Stability under feed faults.] For each model, forecasts from degraded data are compared with its reference replay, and a forecast counts as affected when its VaR changes by more than 5\%. On the faulty synthetic feed, where forecasts missing from either run also count as affected, at most 1\% of forecasts may be affected; under combined faults, at most 10\% of paired forecasts may be affected on either dataset.
-  \item[NF5. Implementation.] The replay and the models must be written in C++ and run in a single process that reads its inputs from and writes its outputs to CSV files. The build uses CMake, and the automated checks run with CTest.
+  \item[NF5. Genuine shocks.] Price screening must not hide genuine market moves. At the two scripted shocks of the simulated market, a market-wide crash and a single-stock earnings shock, the first VaR issued after each shock with screening must be at least 0.95 times the VaR issued at the same time without it.
+  \item[NF6. Extensibility.] Adding a model to the comparison must change at most two source files outside the model's own code. This is checked by a static analysis of the source that counts the files outside the model code that refer to a specific model.
+  \item[NF7. Implementation.] The replay and the models must be written in C++ and run in a single process that reads its inputs from and writes its outputs to CSV files, with no message broker or database in the forecasting path. The build uses CMake, and the automated checks run with CTest.
 \end{description}
 
-Chapter~\ref{cap:desenvolvimento} describes how the replay implements these requirements, and Section~\ref{sec:resultados} reports the measurements for NF1 to NF4.
+Chapter~\ref{cap:desenvolvimento} describes how the replay implements and checks these requirements, and Section~\ref{sec:resultados} reports the results of those checks.
 
 \chapter{Project Development} \label{cap:desenvolvimento}
 
