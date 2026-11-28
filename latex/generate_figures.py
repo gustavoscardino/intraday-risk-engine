@@ -157,22 +157,24 @@ def model_axis(ax, labels=True):
 
 
 def forecast_quality():
-    fig, (rate, loss) = plt.subplots(1, 2, figsize=(6.35, 2.46), layout="constrained")
+    fig, (rate, loss) = plt.subplots(1, 2, figsize=(6.35, 2.78), layout="constrained")
     data = {(row["dataset"], row["model"]): row for row in rows("summary.csv")}
-    for dataset, label, symbol, color, offset in (
-        ("synthetic", "Simulated", "o", BLUE, -.15), ("b3_real", "B3", "^", RUST, .15),
+    for dataset, label, color, offset in (
+        ("synthetic", "Simulated", BLUE, -.17), ("b3_real", "B3", RUST, .17),
     ):
         y = np.arange(len(MODELS)) + offset
-        rate.scatter([100 * float(data[dataset, m]["rate"]) for m in MODELS], y,
-                     color=color, marker=symbol, s=32, label=label, zorder=3)
-        loss.scatter([10000 * float(data[dataset, m]["mean_pinball"]) for m in MODELS],
-                     y, color=color, marker=symbol, s=32, zorder=3)
+        for ax, key, scale, fmt in (
+            (rate, "rate", 100, "%.2f"), (loss, "mean_pinball", 10000, "%.4f"),
+        ):
+            values = [scale * float(data[dataset, model][key]) for model in MODELS]
+            bars = ax.barh(y, values, height=.29, color=color, label=label)
+            ax.bar_label(bars, fmt=fmt, padding=3, fontsize=8.5)
     model_axis(rate)
     model_axis(loss, labels=False)
-    rate.axvline(1, ls="--", color=INK, lw=1)
-    rate.set(title="Exception rate", xlabel="Exceptions (%)", xlim=(.86, 2.22))
-    loss.set(title="Mean quantile loss", xlabel="Loss (bp)", xlim=(1.10, 1.26))
-    rate.legend(frameon=False, ncols=2, loc="upper left", bbox_to_anchor=(0, -.28))
+    rate.axvline(1, ls="--", color=INK, lw=1, zorder=3)
+    rate.set(title="Exception rate", xlabel="Exceptions (%)", xlim=(0, 2.65))
+    loss.set(title="Mean quantile loss", xlabel="Loss (bp)", xlim=(0, 1.73))
+    rate.legend(frameon=False, ncols=2, loc="upper left", bbox_to_anchor=(0, -.24))
     save(fig, "forecast-quality")
 
 
@@ -180,19 +182,16 @@ def computational_cost():
     fig, (update, fit) = plt.subplots(1, 2, figsize=(6.35, 2.28), layout="constrained")
     data = rows("xpet3_cost.csv")
     for ax, key, fmt, color in (
-        (update, "mean_ns", ".1f", BLUE), (fit, "median_fit_ms", ".3f", RUST),
+        (update, "mean_ns", "%.1f", BLUE), (fit, "median_fit_ms", "%.3f", RUST),
     ):
         values = [median(float(r[key]) for r in data if r["model"] == m) for m in MODELS]
-        for i, value in enumerate(values):
-            ax.scatter(value, i, color=color, s=35, zorder=3)
-            ax.annotate(format(value, fmt), (value, i), xytext=(5, 0),
-                        textcoords="offset points", va="center", color=INK)
+        bars = ax.barh(np.arange(len(MODELS)), values, height=.54, color=color)
+        ax.bar_label(bars, fmt=fmt, padding=4)
     model_axis(update)
     model_axis(fit, labels=False)
+    fit.spines["left"].set_visible(False)
     update.set(title="Model stage", xlabel="Time per forecast (ns)", xlim=(0, 24))
-    fit.set(title="Daily calibration", xlabel="Time per fit (ms, log scale)", xlim=(.045, 115))
-    fit.set_xscale("log")
-    fit.set_xticks([.1, 1, 10, 100], ["0.1", "1", "10", "100"])
+    fit.set(title="Daily calibration", xlabel="Time per fit (ms)", xlim=(0, 28))
     save(fig, "computational-cost")
 
 
