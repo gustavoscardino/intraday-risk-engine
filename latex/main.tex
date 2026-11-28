@@ -583,7 +583,7 @@ Realized-CAViaR & Return quantile using the previous quantile, net return magnit
 
 \chapter{Requirements Specification} \label{cap:requisitos}
 
-The system supports a repeatable comparison of 99\% intraday VaR models for one stock at a time. This chapter lists what the replay must do and the conditions it must meet. Each non-functional requirement states how it is verified, and its thresholds were set by the team as targets for the evaluation \cite{project-atam}, so Section~\ref{sec:resultados} reports which of them were met.
+The system supports a repeatable comparison of 99\% intraday VaR models for one stock at a time. This chapter lists what the replay must do and the conditions it must meet. The thresholds in the non-functional requirements were set by the team as targets for the evaluation \cite{project-atam}, and Section~\ref{sec:resultados} reports which of them were met.
 
 \section{Functional requirements}
 
@@ -604,11 +604,10 @@ The system supports a repeatable comparison of 99\% intraday VaR models for one 
   \item[NF2. Reproducibility.] With the same executable, inputs, and settings, three repeated runs must agree on every forecast, calibration, and scoring output once timing fields are excluded.
   \item[NF3. Computational cost.] Fitting must stay out of the per-bar path, so that each new bar only updates the model states, and the daily refit of each model must finish within 1,000~ms per stock. The time per update and the size of each model's persistent numeric state are measured for all four models under the same benchmark conditions and reported for comparison, since the bar interval leaves ample time for any of them.
   \item[NF4. Stability under feed faults.] For each model, forecasts from degraded data are compared with its reference replay, and a forecast counts as affected when its VaR changes by more than 5\%. On the faulty synthetic feed, where forecasts missing from either run also count as affected, at most 1\% of forecasts may be affected; under combined faults, at most 10\% of paired forecasts may be affected on either dataset.
-  \item[NF5. Implementation.] The replay and the models must be written in C++ and run in a single process, with no message broker or database in the forecasting path. The build uses CMake, and the automated checks run with CTest.
-  \item[NF6. Configurable time grid.] The bar length, forecast horizon, and update interval must be settings of the replay rather than fixed in the code. The experiments use 15-minute bars because no free source of B3 history exists at a 5-second resolution, and finer data can be replayed without changing the code.
+  \item[NF5. Implementation.] The replay and the models must be written in C++ and run in a single process that reads its inputs from and writes its outputs to CSV files. The build uses CMake, and the automated checks run with CTest.
 \end{description}
 
-Chapter~\ref{cap:desenvolvimento} describes how the replay implements these requirements and how the checks are run, and Section~\ref{sec:resultados} reports the evidence for each of them.
+Chapter~\ref{cap:desenvolvimento} describes how the replay implements these requirements, and Section~\ref{sec:resultados} reports the measurements for NF1 to NF4.
 
 \chapter{Project Development} \label{cap:desenvolvimento}
 
