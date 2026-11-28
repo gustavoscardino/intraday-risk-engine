@@ -63,14 +63,16 @@
 \contentsline {section}{\numberline {5.4}Results and discussion}{47}{section.5.4}%
 \contentsline {subsection}{\numberline {5.4.1}Forecast accuracy}{47}{subsection.5.4.1}%
 \contentsline {subsection}{\numberline {5.4.2}Computational cost}{48}{subsection.5.4.2}%
-\contentsline {subsection}{\numberline {5.4.3}Correctness and reproducibility}{49}{subsection.5.4.3}%
-\contentsline {subsection}{\numberline {5.4.4}Robustness to degraded inputs}{50}{subsection.5.4.4}%
-\contentsline {subsection}{\numberline {5.4.5}Scope and limitations}{51}{subsection.5.4.5}%
+\contentsline {subsection}{\numberline {5.4.3}Correctness and reproducibility}{50}{subsection.5.4.3}%
+\contentsline {subsection}{\numberline {5.4.4}Robustness to degraded inputs}{51}{subsection.5.4.4}%
+\contentsline {subsection}{\numberline {5.4.5}Extensibility}{52}{subsection.5.4.5}%
+\contentsline {subsection}{\numberline {5.4.6}Requirement verification}{52}{subsection.5.4.6}%
+\contentsline {subsection}{\numberline {5.4.7}Scope and limitations}{53}{subsection.5.4.7}%
 \setlength {\cftchapterindent }{0em} \setlength {\cftchapternumwidth }{\cftlastnumwidth }
-\contentsline {chapter}{\chapternumberline {6}\MakeTextUppercase {Final Considerations}}{53}{chapter.6}%
-\contentsline {section}{\numberline {6.1}Project conclusions}{53}{section.6.1}%
-\contentsline {section}{\numberline {6.2}Contributions}{53}{section.6.2}%
-\contentsline {section}{\numberline {6.3}Directions for further work}{53}{section.6.3}%
+\contentsline {chapter}{\chapternumberline {6}\MakeTextUppercase {Final Considerations}}{55}{chapter.6}%
+\contentsline {section}{\numberline {6.1}Project conclusions}{55}{section.6.1}%
+\contentsline {section}{\numberline {6.2}Contributions}{55}{section.6.2}%
+\contentsline {section}{\numberline {6.3}Directions for further work}{55}{section.6.3}%
 \vspace {\cftbeforechapterskip }
 \setlength {\cftchapterindent }{\cftlastnumwidth } \setlength {\cftchapternumwidth }{2em}
-\contentsline {chapter}{\MakeTextUppercase {REFERENCES}}{55}{section*.15}%
+\contentsline {chapter}{\MakeTextUppercase {REFERENCES}}{57}{section*.15}%

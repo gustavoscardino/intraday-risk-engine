@@ -9,4 +9,4 @@
 \contentsline {figure}{\numberline {7}{\ignorespaces Quantile-loss penalty on either side of the 1\% return threshold.}}{44}{figure.5.7}%
 \contentsline {figure}{\numberline {8}{\ignorespaces Exception rates and mean quantile loss by model and dataset.}}{48}{figure.5.8}%
 \contentsline {figure}{\numberline {9}{\ignorespaces Model-stage and daily fitting times for the four models.}}{49}{figure.5.9}%
-\contentsline {figure}{\numberline {10}{\ignorespaces Affected forecast shares relative to the fault tolerances.}}{50}{figure.5.10}%
+\contentsline {figure}{\numberline {10}{\ignorespaces Affected forecast shares relative to the fault tolerances.}}{51}{figure.5.10}%
