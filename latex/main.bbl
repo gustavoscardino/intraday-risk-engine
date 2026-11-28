@@ -5,6 +5,12 @@
 \providecommand{\abntbstabout}[1]{}
 \abntbstabout{v-1.9.7 }
 
+\bibitem[Andersen e Bollerslev 1997]{andersen-bollerslev-1997}
+\abntrefinfo{Andersen e Bollerslev}{ANDERSEN; BOLLERSLEV}{1997}
+{ANDERSEN, T.~G.; BOLLERSLEV, T. Intraday periodicity and volatility
+  persistence in financial markets.
+\emph{Journal of Empirical Finance}, v.~4, n.~2--3, p. 115--158, 1997.}
+
 \bibitem[Barndorff-Nielsen e Shephard 2002]{barndorff-nielsen-shephard-2002}
 \abntrefinfo{Barndorff-Nielsen e Shephard}{BARNDORFF-NIELSEN; SHEPHARD}{2002}
 {BARNDORFF-NIELSEN, O.~E.; SHEPHARD, N. Econometric analysis of realised
@@ -23,10 +29,23 @@
   speculative prices and rates of return.
 \emph{The Review of Economics and Statistics}, v.~69, n.~3, p. 542--547, 1987.}
 
+\bibitem[Brownlees e Gallo 2006]{brownlees-gallo-2006}
+\abntrefinfo{Brownlees e Gallo}{BROWNLEES; GALLO}{2006}
+{BROWNLEES, C.~T.; GALLO, G.~M. Financial econometric analysis at ultra-high
+  frequency: Data handling concerns.
+\emph{Computational Statistics \& Data Analysis}, v.~51, n.~4, p. 2232--2245,
+  2006.}
+
 \bibitem[Christoffersen 1998]{christoffersen-1998}
 \abntrefinfo{Christoffersen}{CHRISTOFFERSEN}{1998}
 {CHRISTOFFERSEN, P.~F. Evaluating interval forecasts.
 \emph{International Economic Review}, v.~39, n.~4, p. 841--862, 1998.}
+
+\bibitem[Cont 2001]{cont-2001}
+\abntrefinfo{Cont}{CONT}{2001}
+{CONT, R. Empirical properties of asset returns: Stylized facts and statistical
+  issues.
+\emph{Quantitative Finance}, v.~1, n.~2, p. 223--236, 2001.}
 
 \bibitem[Diebold e Mariano 1995]{diebold-mariano-1995}
 \abntrefinfo{Diebold e Mariano}{DIEBOLD; MARIANO}{1995}
@@ -34,12 +53,23 @@
 \emph{Journal of Business \& Economic Statistics}, v.~13, n.~3, p. 253--263,
   1995.}
 
+\bibitem[Dionne, Duchesne e Pacurar 2009]{dionne-duchesne-pacurar-2009}
+\abntrefinfo{Dionne, Duchesne e Pacurar}{DIONNE; DUCHESNE; PACURAR}{2009}
+{DIONNE, G.; DUCHESNE, P.; PACURAR, M. Intraday value at risk ({IVaR}) using
+  tick-by-tick data with application to the {Toronto Stock Exchange}.
+\emph{Journal of Empirical Finance}, v.~16, n.~5, p. 777--792, 2009.}
+
 \bibitem[Engle e Manganelli 2004]{engle-manganelli-2004}
 \abntrefinfo{Engle e Manganelli}{ENGLE; MANGANELLI}{2004}
 {ENGLE, R.~F.; MANGANELLI, S. {CAViaR}: Conditional autoregressive value at
   risk by regression quantiles.
 \emph{Journal of Business \& Economic Statistics}, v.~22, n.~4, p. 367--381,
   2004.}
+
+\bibitem[Giot 2005]{giot-2005}
+\abntrefinfo{Giot}{GIOT}{2005}
+{GIOT, P. Market risk models for intraday data.
+\emph{The European Journal of Finance}, v.~11, n.~4, p. 309--324, 2005.}
 
 \bibitem[Holm 1979]{holm-1979}
 \abntrefinfo{Holm}{HOLM}{1979}
@@ -53,6 +83,11 @@ Dispon{\'\i}vel em: \url{https://www.jstor.org/stable/4615733}.}
 4. ed. New York, 1996. Dispon{\'\i}vel em:
   \url{https://www.msci.com/research-and-insights/paper/1996-riskmetrics-technical-document}.
   Acesso em: 27 Nov. 2026.}
+
+\bibitem[Jorion 2007]{jorion-2007}
+\abntrefinfo{Jorion}{JORION}{2007}
+{JORION, P. \emph{Value at Risk: The New Benchmark for Managing Financial
+  Risk}. 3. ed. New York: McGraw-Hill, 2007.}
 
 \bibitem[Kupiec 1995]{kupiec-1995}
 \abntrefinfo{Kupiec}{KUPIEC}{1995}
@@ -112,5 +147,12 @@ Dispon{\'\i}vel em:
   Value-at-Risk and Expected Shortfall Regression Framework}. 2018.
 ArXiv preprint, arXiv:1807.02422.
 Dispon{\'\i}vel em: \url{https://arxiv.org/abs/1807.02422}.}
+
+\bibitem[{\v{Z}}ike{\v{s}} e Barun{\'\i}k 2016]{zikes-barunik-2016}
+\abntrefinfo{{\v{Z}}ike{\v{s}} e Barun{\'\i}k}{{\v{Z}}IKE{\v{S}};
+  BARUN{\'I}K}{2016}
+{{\v{Z}}IKE{\v{S}}, F.; BARUN{\'I}K, J. Semi-parametric conditional quantile
+  models for financial returns and realized volatility.
+\emph{Journal of Financial Econometrics}, v.~14, n.~1, p. 185--226, 2016.}
 
 \end{thebibliography}

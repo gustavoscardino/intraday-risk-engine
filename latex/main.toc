@@ -1,0 +1,76 @@
+\changetocdepth {4}
+\babel@toc {brazilian}{}\relax 
+\babel@toc {english}{}\relax 
+\setlength {\cftchapterindent }{\cftlastnumwidth } \setlength {\cftchapternumwidth }{2em}
+\setlength {\cftchapterindent }{\cftlastnumwidth } \setlength {\cftchapternumwidth }{2em}
+\setlength {\cftchapterindent }{\cftlastnumwidth } \setlength {\cftchapternumwidth }{2em}
+\setlength {\cftchapterindent }{\cftlastnumwidth } \setlength {\cftchapternumwidth }{2em}
+\setlength {\cftchapterindent }{\cftlastnumwidth } \setlength {\cftchapternumwidth }{2em}
+\setlength {\cftchapterindent }{\cftlastnumwidth } \setlength {\cftchapternumwidth }{2em}
+\setlength {\cftchapterindent }{0em} \setlength {\cftchapternumwidth }{\cftlastnumwidth }
+\contentsline {chapter}{\chapternumberline {1}\MakeTextUppercase []{Introduction}}{19}{chapter.1}%
+\contentsline {section}{\numberline {1.1}Motivation}{19}{section.1.1}%
+\contentsline {section}{\numberline {1.2}Objective}{20}{section.1.2}%
+\contentsline {section}{\numberline {1.3}Justification}{21}{section.1.3}%
+\contentsline {section}{\numberline {1.4}Organization of the report}{21}{section.1.4}%
+\setlength {\cftchapterindent }{0em} \setlength {\cftchapternumwidth }{\cftlastnumwidth }
+\contentsline {chapter}{\chapternumberline {2}\MakeTextUppercase []{Conceptual Aspects}}{23}{chapter.2}%
+\contentsline {section}{\numberline {2.1}Prices, positions, and returns}{23}{section.2.1}%
+\contentsline {section}{\numberline {2.2}Volatility and the lower tail}{23}{section.2.2}%
+\contentsline {section}{\numberline {2.3}From a return threshold to a monetary loss}{24}{section.2.3}%
+\contentsline {section}{\numberline {2.4}Forecasting models}{25}{section.2.4}%
+\contentsline {subsection}{\numberline {2.4.1}The task shared by the four models}{25}{subsection.2.4.1}%
+\contentsline {subsubsection}{\numberline {2.4.1.1}From a variance forecast to a return threshold}{25}{subsubsection.2.4.1.1}%
+\contentsline {subsection}{\numberline {2.4.2}EWMA-Normal}{26}{subsection.2.4.2}%
+\contentsline {subsection}{\numberline {2.4.3}EWMA with a Student-$t$ tail}{26}{subsection.2.4.3}%
+\contentsline {subsection}{\numberline {2.4.4}GARCH with a Student-$t$ tail}{27}{subsection.2.4.4}%
+\contentsline {subsection}{\numberline {2.4.5}Realized-CAViaR}{28}{subsection.2.4.5}%
+\contentsline {subsubsection}{\numberline {2.4.5.1}Two measures of price movement}{28}{subsubsection.2.4.5.1}%
+\contentsline {subsubsection}{\numberline {2.4.5.2}Updating the quantile}{30}{subsubsection.2.4.5.2}%
+\contentsline {subsection}{\numberline {2.4.6}What changes from one model to the next}{31}{subsection.2.4.6}%
+\setlength {\cftchapterindent }{0em} \setlength {\cftchapternumwidth }{\cftlastnumwidth }
+\contentsline {chapter}{\chapternumberline {3}\MakeTextUppercase []{Work Method}}{33}{chapter.3}%
+\contentsline {section}{\numberline {3.1}Development process}{33}{section.3.1}%
+\contentsline {section}{\numberline {3.2}Evaluation criteria}{34}{section.3.2}%
+\setlength {\cftchapterindent }{0em} \setlength {\cftchapternumwidth }{\cftlastnumwidth }
+\contentsline {chapter}{\chapternumberline {4}\MakeTextUppercase []{Requirements Specification}}{35}{chapter.4}%
+\contentsline {section}{\numberline {4.1}Functional requirements}{35}{section.4.1}%
+\contentsline {section}{\numberline {4.2}Quality requirements and verification}{36}{section.4.2}%
+\setlength {\cftchapterindent }{0em} \setlength {\cftchapternumwidth }{\cftlastnumwidth }
+\contentsline {chapter}{\chapternumberline {5}\MakeTextUppercase []{Project Development}}{37}{chapter.5}%
+\contentsline {section}{\numberline {5.1}Technologies used}{37}{section.5.1}%
+\contentsline {section}{\numberline {5.2}Design and implementation}{37}{section.5.2}%
+\contentsline {subsection}{\numberline {5.2.1}Running the matched comparison}{37}{subsection.5.2.1}%
+\contentsline {subsection}{\numberline {5.2.2}Following a bar through the system}{37}{subsection.5.2.2}%
+\contentsline {subsection}{\numberline {5.2.3}Reducing repeated work}{38}{subsection.5.2.3}%
+\contentsline {subsection}{\numberline {5.2.4}Feed controls and recovery}{38}{subsection.5.2.4}%
+\contentsline {section}{\numberline {5.3}Tests and evaluation}{39}{section.5.3}%
+\contentsline {subsection}{\numberline {5.3.1}Data and experimental scope}{39}{subsection.5.3.1}%
+\contentsline {subsubsection}{\numberline {5.3.1.1}Matching forecast times and outcomes}{40}{subsubsection.5.3.1.1}%
+\contentsline {subsection}{\numberline {5.3.2}Rolling calibration}{40}{subsection.5.3.2}%
+\contentsline {subsubsection}{\numberline {5.3.2.1}Choice of a fixed 40-session window}{40}{subsubsection.5.3.2.1}%
+\contentsline {subsubsection}{\numberline {5.3.2.2}Adjusting for time of day}{41}{subsubsection.5.3.2.2}%
+\contentsline {subsubsection}{\numberline {5.3.2.3}What each model fits}{42}{subsubsection.5.3.2.3}%
+\contentsline {subsection}{\numberline {5.3.3}Forecast scoring}{42}{subsection.5.3.3}%
+\contentsline {subsubsection}{\numberline {5.3.3.1}Exception frequency and the Kupiec test}{43}{subsubsection.5.3.3.1}%
+\contentsline {subsubsection}{\numberline {5.3.3.2}Exception clustering and the Christoffersen tests}{43}{subsubsection.5.3.3.2}%
+\contentsline {subsubsection}{\numberline {5.3.3.3}Quantile loss measures the size of a miss}{44}{subsubsection.5.3.3.3}%
+\contentsline {subsubsection}{\numberline {5.3.3.4}Comparing paired forecasts with the Diebold--Mariano test}{44}{subsubsection.5.3.3.4}%
+\contentsline {subsubsection}{\numberline {5.3.3.5}Interpreting statistical evidence}{45}{subsubsection.5.3.3.5}%
+\contentsline {subsection}{\numberline {5.3.4}Validation and measurement}{46}{subsection.5.3.4}%
+\contentsline {subsubsection}{\numberline {5.3.4.1}Measuring computational cost}{46}{subsubsection.5.3.4.1}%
+\contentsline {subsubsection}{\numberline {5.3.4.2}Measuring the effect of feed faults}{46}{subsubsection.5.3.4.2}%
+\contentsline {section}{\numberline {5.4}Results and discussion}{47}{section.5.4}%
+\contentsline {subsection}{\numberline {5.4.1}Forecast accuracy}{47}{subsection.5.4.1}%
+\contentsline {subsection}{\numberline {5.4.2}Computational cost}{48}{subsection.5.4.2}%
+\contentsline {subsection}{\numberline {5.4.3}Correctness and reproducibility}{49}{subsection.5.4.3}%
+\contentsline {subsection}{\numberline {5.4.4}Robustness to degraded inputs}{50}{subsection.5.4.4}%
+\contentsline {subsection}{\numberline {5.4.5}Scope and limitations}{51}{subsection.5.4.5}%
+\setlength {\cftchapterindent }{0em} \setlength {\cftchapternumwidth }{\cftlastnumwidth }
+\contentsline {chapter}{\chapternumberline {6}\MakeTextUppercase []{Final Considerations}}{53}{chapter.6}%
+\contentsline {section}{\numberline {6.1}Project conclusions}{53}{section.6.1}%
+\contentsline {section}{\numberline {6.2}Contributions}{53}{section.6.2}%
+\contentsline {section}{\numberline {6.3}Directions for further work}{53}{section.6.3}%
+\vspace {\cftbeforechapterskip }
+\setlength {\cftchapterindent }{\cftlastnumwidth } \setlength {\cftchapternumwidth }{2em}
+\contentsline {chapter}{\MakeTextUppercase []{REFERENCES}}{55}{section*.19}%

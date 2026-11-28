@@ -1,0 +1,12 @@
+\babel@toc {brazilian}{}\relax 
+\babel@toc {english}{}\relax 
+\contentsline {figure}{\numberline {1}{\ignorespaces A 15-minute loss threshold and three possible outcomes.}}{19}{figure.1.1}%
+\contentsline {figure}{\numberline {2}{\ignorespaces The 1\% lower tail of an illustrative return distribution.}}{24}{figure.2.2}%
+\contentsline {figure}{\numberline {3}{\ignorespaces Lower tails of the Normal and standardized Student-$t$ distributions.}}{27}{figure.2.3}%
+\contentsline {figure}{\numberline {4}{\ignorespaces Signed returns and squared returns from the same hour.}}{29}{figure.2.4}%
+\contentsline {figure}{\numberline {5}{\ignorespaces Data flow in the matched single-instrument replay.}}{37}{figure.5.5}%
+\contentsline {figure}{\numberline {6}{\ignorespaces Timing of the first eligible forecast on a complete session.}}{40}{figure.5.6}%
+\contentsline {figure}{\numberline {7}{\ignorespaces Quantile-loss penalty on either side of the 1\% return threshold.}}{44}{figure.5.7}%
+\contentsline {figure}{\numberline {8}{\ignorespaces Exception rates and mean quantile loss by model and dataset.}}{48}{figure.5.8}%
+\contentsline {figure}{\numberline {9}{\ignorespaces Model-stage and daily fitting times for the four models.}}{49}{figure.5.9}%
+\contentsline {figure}{\numberline {10}{\ignorespaces Affected forecast shares relative to the fault tolerances.}}{50}{figure.5.10}%
