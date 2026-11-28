@@ -1,0 +1,17 @@
+{
+  "theme": "Poli students compare four models that forecast a stock's 15-minute risk",
+  "lead": "A C++ engine replays market prices bar by bar to test the models' accuracy, speed and resilience to faulty data.",
+  "paragraphs": [
+    "Computer Engineering students at the Polytechnic School of the University of São Paulo (Escola Politécnica da USP) have built a software engine that estimates, every 15 minutes, how much a stock position could lose. The measure, called Value at Risk (VaR), is a loss threshold that should be crossed in only 1% of intervals at the 99% confidence level used in the study.",
+    "During a trading session, volatility changes by the hour, prices can arrive late or wrong, and a forecast is only useful if it is ready before the next price. The team asked which forecasting model copes best with these conditions, and at what computational cost.",
+    "The engine runs four models: two versions of the moving average popularized by RiskMetrics, a GARCH model that allows for extreme price moves, and Realized-CAViaR, which predicts the loss threshold directly from recent price swings. A replay feeds recorded prices to all four in time order, so every model forecasts the same intervals with the same information. Tests covered 15 simulated stocks and 15 stocks traded on B3, the Brazilian stock exchange.",
+    "GARCH-t was the most accurate model on both datasets: losses beyond its threshold occurred in 1.00% of intervals for simulated stocks and 1.45% for B3, against the 1% target. The simplest model, which assumes normally distributed returns, underestimated risk: its rates were 1.66% and 2.10%, and a standard statistical test rejected it for 13 of 15 stocks in each dataset. All four models update in 10 to 20 nanoseconds and refit daily in milliseconds, so computing cost did not limit the choice. When the price feed was deliberately corrupted, every model changed more than the project's tolerance allowed.",
+    "Next, the team plans to test the engine with minute-by-minute prices and to connect it to a live market feed."
+  ],
+  "figure": "forecast-quality",
+  "figure_after_paragraph": 4,
+  "figure_width_cm": 15.0,
+  "caption": "Figure 1: Share of 15-minute intervals with losses beyond the VaR threshold (dashed line: 1% target) and average quantile loss, for each model on simulated and B3 stocks.",
+  "members": "Gabriel Corteletti Prezotti Palassi, Gustavo Hess Vaz de Lima, Gustavo Scardino",
+  "advisor": "Prof. Dr. Reginaldo Arakaki"
+}
