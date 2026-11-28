@@ -566,20 +566,24 @@ Realized-CAViaR & Return quantile using the previous quantile, net return magnit
 \section{Development process}
 
 \begin{enumerate}
-  \item \textbf{Specification.} The team defined the loss threshold to forecast, the data available at the forecast time, and the conditions for a fair comparison. Chapter~\ref{cap:requisitos} sets out the requirements.
-  \item \textbf{Design.} The design established a common replay and calibration schedule. Forecasting inputs were kept separate from recorded outcomes, and fitting was scheduled separately from within-session updates.
+  \item \textbf{Specification.} The team defined the loss threshold to forecast, the data available at the forecast time, and the conditions for a fair comparison. Chapter~\ref{cap:requisitos} sets out the resulting requirements.
+  \item \textbf{Design.} The design established a common replay and calibration schedule, kept forecasting inputs separate from recorded outcomes, and scheduled fitting separately from within-session updates. Section~\ref{sec:design-implementation} presents the design.
   \item \textbf{Implementation.} The team integrated the four models, recorded forecasts and fitted parameters, and built scripts to compare the individual stock runs. Chapter~\ref{cap:desenvolvimento} describes the system.
-  \item \textbf{Evaluation.} The tests checked forecast alignment and reproducibility, then measured forecast quality, computational cost, and behavior under feed faults. Sections~\ref{sec:testing-evaluation} and~\ref{sec:resultados} give the protocol and results \cite{project-comparison,project-atam}.
+  \item \textbf{Evaluation.} The evaluation checked causality and reproducibility, measured forecast quality, computational cost, and the response to feed faults and genuine shocks, and assessed extensibility with a static analysis of the source. Sections~\ref{sec:testing-evaluation} and~\ref{sec:resultados} give the protocol and results \cite{project-comparison,project-atam}.
 \end{enumerate}
 
 \needspace{21\baselineskip}
 \section{Evaluation criteria}
 
-\textbf{Forecast quality.} The team compared forecasts with the observed returns that followed them, a procedure called \emph{backtesting}. Coverage tests checked how often losses crossed the forecast threshold and whether exceptions clustered. Quantile loss accounted for the distance between the threshold and the observed return. Paired tests assessed differences in loss on common outcomes.
+\textbf{Correctness and reproducibility.} Each forecast had to use only the information available when it was issued, so the team altered or removed the prices after fixed cutoffs and checked that the earlier outputs did not change. Repeated runs with the same inputs and settings were compared with timing fields excluded.
 
-\textbf{Computational cost.} The team measured the work done for each forecast separately from the work done once per session during calibration. The timed model-stage test used the same schedule and measurement boundary for all four models. It covered the update, quantile calculation, and conversion to monetary VaR. The team also recorded the bytes occupied by the model coefficients and numerical quantities retained between updates.
+\textbf{Forecast quality.} The team compared forecasts with the observed returns that followed them, a procedure called \emph{backtesting}. Coverage tests checked how often losses crossed the forecast threshold \cite{kupiec-1995} and whether exceptions clustered \cite{christoffersen-1998}. Quantile loss accounted for the distance between the threshold and the observed return, and paired tests assessed differences in loss on common outcomes \cite{diebold-mariano-1995}.
 
-\textbf{Resilience to feed faults.} The team replayed reference prices and degraded copies, with the same inputs for all four models. The tests measured whether the system still issued forecasts and how much faults changed the forecasts issued by both runs. The team scored those pairs against the reference outcomes and assessed the affected share against each scenario's tolerance.
+\textbf{Computational cost.} The team measured the work done for each forecast separately from the work done once per session during calibration. The timed model-stage test used the same schedule and measurement boundary for all four models and covered the update, quantile calculation, and conversion to monetary VaR. The team also recorded the bytes occupied by the model coefficients and numerical quantities retained between updates.
+
+\textbf{Resilience to feed faults.} The team replayed reference prices and degraded copies, with the same inputs for all four models, and measured whether the system still issued forecasts and how much the faults changed the forecasts issued by both runs. Those pairs were scored against the reference outcomes, and the affected share was assessed against each scenario's tolerance. Because price screening could also suppress a genuine move, the team compared the first VaR that Realized-CAViaR issued after each scripted shock of the simulated market with and without screening.
+
+\textbf{Extensibility.} A static analysis of the source counted the files outside the model code that refer to a specific model, since those are the files that adding a model would change.
 
 \chapter{Requirements Specification} \label{cap:requisitos}
 
