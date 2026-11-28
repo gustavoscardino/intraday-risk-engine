@@ -368,7 +368,7 @@ The shared replay gives each model the same observed outcomes, so differences in
 
 \section{Organization of the report}
 
-Chapter~\ref{cap:conceitos} develops the concepts of prices, returns, and loss thresholds and explains the four forecasting models. Chapter~\ref{cap:metodo} describes the development phases and evaluation criteria. Chapter~\ref{cap:requisitos} specifies the replay's functional and quality requirements. Chapter~\ref{cap:desenvolvimento} presents the implementation, experimental protocol, validation, and results. Chapter~\ref{cap:consideracoes} summarizes the findings, the team's contributions, and directions for further work.
+Chapter~\ref{cap:conceitos} develops the concepts of prices, returns, and loss thresholds and explains the four forecasting models. Chapter~\ref{cap:metodo} describes the development phases and evaluation criteria. Chapter~\ref{cap:requisitos} specifies the replay's functional and non-functional requirements. Chapter~\ref{cap:desenvolvimento} presents the implementation, experimental protocol, validation, and results. Chapter~\ref{cap:consideracoes} summarizes the findings, the team's contributions, and directions for further work.
 
 \chapter{Conceptual Aspects} \label{cap:conceitos}
 
@@ -583,7 +583,7 @@ Realized-CAViaR & Return quantile using the previous quantile, net return magnit
 
 \chapter{Requirements Specification} \label{cap:requisitos}
 
-The system supports a repeatable comparison of 99\% intraday VaR models for one stock at a time. The quality requirements specify the verification checks and the thresholds used in the experiments.
+The system supports a repeatable comparison of 99\% intraday VaR models for one stock at a time. This chapter lists what the replay must do and the conditions it must meet. Each non-functional requirement states how it is verified, and its thresholds were set by the team as targets for the evaluation \cite{project-atam}, so Section~\ref{sec:resultados} reports which of them were met.
 
 \section{Functional requirements}
 
@@ -593,19 +593,22 @@ The system supports a repeatable comparison of 99\% intraday VaR models for one 
   \item[F3. Refit on a common schedule.] Base the daily calibration on the preceding 40 completed trading sessions. Keep the fitted coefficients fixed during the session while the model states update with new bars. Record the training bounds, fitted parameters, and calibration status.
   \item[F4. Record forecasts and outcomes.] Store the model, issue time, target time, return quantile, and monetary VaR for each forecast. Associate observed target returns with forecasts by target time and mark forecasts with missing outcomes as unscored.
   \item[F5. Compare the forecasts.] Use the same eligible observed targets for all four models. Report exception rates, coverage tests, quantile loss, and paired comparisons of loss for each dataset \cite{project-comparison}.
+  \item[F6. Keep forecasting under degraded input.] Screen each price as it arrives using only earlier observations, and hold an isolated jump until the next observation confirms or reverses it. Issue a forecast whenever the inputs it needs are available at issuance, and when a refit fails after the initial fit, keep the previous parameters and record the fallback.
 \end{description}
 
 \needspace{14\baselineskip}
-\section{Quality requirements and verification}
+\section{Non-functional requirements}
 
 \begin{description}
-  \item[Q1. Causality.] Each forecast must depend only on information available at issuance. Verify this by replacing and truncating prices after selected cutoffs and comparing the earlier forecasts and calibrations.
-  \item[Q2. Reproducibility.] With the same executable, inputs, and settings, repeat runs must agree on forecasts, calibration, and scoring outputs. Compare those outputs across runs, with timing fields excluded from the comparison.
-  \item[Q3. Comparable timing.] Time the model update, quantile calculation, and monetary VaR conversion for all four models under the same benchmark conditions. Report batch timing statistics and the size of each model's persistent numeric state. Record daily fitting time separately.
-  \item[Q4. Stability under feed faults.] For each model, compare forecasts from degraded data with its reference replay. Flag changes in VaR greater than 5\% and record forecasts missing from either run. Apply the project tolerances of 1\% for the faulty synthetic feed and 10\% for combined faults, using each scenario's definition of an affected forecast \cite{project-atam}.
+  \item[NF1. Causality.] Each forecast must depend only on information available at issuance. This is verified by replacing and truncating prices after three cutoffs, and no forecast or calibration value at or before a cutoff may change.
+  \item[NF2. Reproducibility.] With the same executable, inputs, and settings, three repeated runs must agree on every forecast, calibration, and scoring output once timing fields are excluded.
+  \item[NF3. Computational cost.] Fitting must stay out of the per-bar path, so that each new bar only updates the model states, and the daily refit of each model must finish within 1,000~ms per stock. The time per update and the size of each model's persistent numeric state are measured for all four models under the same benchmark conditions and reported for comparison, since the bar interval leaves ample time for any of them.
+  \item[NF4. Stability under feed faults.] For each model, forecasts from degraded data are compared with its reference replay, and a forecast counts as affected when its VaR changes by more than 5\%. On the faulty synthetic feed, where forecasts missing from either run also count as affected, at most 1\% of forecasts may be affected; under combined faults, at most 10\% of paired forecasts may be affected on either dataset.
+  \item[NF5. Implementation.] The replay and the models must be written in C++ and run in a single process, with no message broker or database in the forecasting path. The build uses CMake, and the automated checks run with CTest.
+  \item[NF6. Configurable time grid.] The bar length, forecast horizon, and update interval must be settings of the replay rather than fixed in the code. The experiments use 15-minute bars because no free source of B3 history exists at a 5-second resolution, and finer data can be replayed without changing the code.
 \end{description}
 
-Chapter~\ref{cap:desenvolvimento} describes how the replay implements the functional requirements and how the checks are run. Section~\ref{sec:resultados} reports the accuracy comparison for F5 and the evidence for Q1--Q4.
+Chapter~\ref{cap:desenvolvimento} describes how the replay implements these requirements and how the checks are run, and Section~\ref{sec:resultados} reports the evidence for each of them.
 
 \chapter{Project Development} \label{cap:desenvolvimento}
 
