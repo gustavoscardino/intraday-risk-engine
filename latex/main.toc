@@ -1,6 +1,6 @@
 \changetocdepth {4}
-\babel@toc {english}{}\relax
-\babel@toc {english}{}\relax
+\babel@toc {brazilian}{}\relax 
+\babel@toc {english}{}\relax 
 \setlength {\cftchapterindent }{\cftlastnumwidth } \setlength {\cftchapternumwidth }{2em}
 \setlength {\cftchapterindent }{\cftlastnumwidth } \setlength {\cftchapternumwidth }{2em}
 \setlength {\cftchapterindent }{\cftlastnumwidth } \setlength {\cftchapternumwidth }{2em}
@@ -8,13 +8,13 @@
 \setlength {\cftchapterindent }{\cftlastnumwidth } \setlength {\cftchapternumwidth }{2em}
 \setlength {\cftchapterindent }{\cftlastnumwidth } \setlength {\cftchapternumwidth }{2em}
 \setlength {\cftchapterindent }{0em} \setlength {\cftchapternumwidth }{\cftlastnumwidth }
-\contentsline {chapter}{\chapternumberline {1}\MakeTextUppercase []{Introduction}}{19}{chapter.1}%
+\contentsline {chapter}{\chapternumberline {1}\MakeTextUppercase {Introduction}}{19}{chapter.1}%
 \contentsline {section}{\numberline {1.1}Motivation}{19}{section.1.1}%
 \contentsline {section}{\numberline {1.2}Objective}{20}{section.1.2}%
 \contentsline {section}{\numberline {1.3}Justification}{21}{section.1.3}%
 \contentsline {section}{\numberline {1.4}Organization of the report}{21}{section.1.4}%
 \setlength {\cftchapterindent }{0em} \setlength {\cftchapternumwidth }{\cftlastnumwidth }
-\contentsline {chapter}{\chapternumberline {2}\MakeTextUppercase []{Conceptual Aspects}}{23}{chapter.2}%
+\contentsline {chapter}{\chapternumberline {2}\MakeTextUppercase {Conceptual Aspects}}{23}{chapter.2}%
 \contentsline {section}{\numberline {2.1}Prices, positions, and returns}{23}{section.2.1}%
 \contentsline {section}{\numberline {2.2}Volatility and the lower tail}{23}{section.2.2}%
 \contentsline {section}{\numberline {2.3}From a return threshold to a monetary loss}{24}{section.2.3}%
@@ -29,15 +29,15 @@
 \contentsline {subsubsection}{\numberline {2.4.5.2}Updating the quantile}{30}{subsubsection.2.4.5.2}%
 \contentsline {subsection}{\numberline {2.4.6}What changes from one model to the next}{31}{subsection.2.4.6}%
 \setlength {\cftchapterindent }{0em} \setlength {\cftchapternumwidth }{\cftlastnumwidth }
-\contentsline {chapter}{\chapternumberline {3}\MakeTextUppercase []{Work Method}}{33}{chapter.3}%
+\contentsline {chapter}{\chapternumberline {3}\MakeTextUppercase {Work Method}}{33}{chapter.3}%
 \contentsline {section}{\numberline {3.1}Development process}{33}{section.3.1}%
 \contentsline {section}{\numberline {3.2}Evaluation criteria}{34}{section.3.2}%
 \setlength {\cftchapterindent }{0em} \setlength {\cftchapternumwidth }{\cftlastnumwidth }
-\contentsline {chapter}{\chapternumberline {4}\MakeTextUppercase []{Requirements Specification}}{35}{chapter.4}%
+\contentsline {chapter}{\chapternumberline {4}\MakeTextUppercase {Requirements Specification}}{35}{chapter.4}%
 \contentsline {section}{\numberline {4.1}Functional requirements}{35}{section.4.1}%
-\contentsline {section}{\numberline {4.2}Quality requirements and verification}{36}{section.4.2}%
+\contentsline {section}{\numberline {4.2}Non-functional requirements}{36}{section.4.2}%
 \setlength {\cftchapterindent }{0em} \setlength {\cftchapternumwidth }{\cftlastnumwidth }
-\contentsline {chapter}{\chapternumberline {5}\MakeTextUppercase []{Project Development}}{37}{chapter.5}%
+\contentsline {chapter}{\chapternumberline {5}\MakeTextUppercase {Project Development}}{37}{chapter.5}%
 \contentsline {section}{\numberline {5.1}Technologies used}{37}{section.5.1}%
 \contentsline {section}{\numberline {5.2}Design and implementation}{37}{section.5.2}%
 \contentsline {subsection}{\numberline {5.2.1}Running the matched comparison}{37}{subsection.5.2.1}%
@@ -67,10 +67,10 @@
 \contentsline {subsection}{\numberline {5.4.4}Robustness to degraded inputs}{50}{subsection.5.4.4}%
 \contentsline {subsection}{\numberline {5.4.5}Scope and limitations}{51}{subsection.5.4.5}%
 \setlength {\cftchapterindent }{0em} \setlength {\cftchapternumwidth }{\cftlastnumwidth }
-\contentsline {chapter}{\chapternumberline {6}\MakeTextUppercase []{Final Considerations}}{53}{chapter.6}%
+\contentsline {chapter}{\chapternumberline {6}\MakeTextUppercase {Final Considerations}}{53}{chapter.6}%
 \contentsline {section}{\numberline {6.1}Project conclusions}{53}{section.6.1}%
 \contentsline {section}{\numberline {6.2}Contributions}{53}{section.6.2}%
 \contentsline {section}{\numberline {6.3}Directions for further work}{53}{section.6.3}%
 \vspace {\cftbeforechapterskip }
 \setlength {\cftchapterindent }{\cftlastnumwidth } \setlength {\cftchapternumwidth }{2em}
-\contentsline {chapter}{\MakeTextUppercase []{REFERENCES}}{55}{section*.19}%
+\contentsline {chapter}{\MakeTextUppercase {REFERENCES}}{55}{section*.15}%
