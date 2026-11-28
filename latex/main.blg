@@ -1,68 +1,11 @@
-This is BibTeX, Version 0.99e
-Capacity: max_strings=200000, hash_size=200000, hash_prime=170003
+This is BibTeX, Version 0.99d
+Capacity: max_strings=35307, hash_size=35307, hash_prime=30011
 The top-level auxiliary file: main.aux
-Reallocating 'name_of_file' (item size: 1) to 16 items.
-Reallocating 'name_of_file' (item size: 1) to 26 items.
-Reallocating 'name_of_file' (item size: 1) to 12 items.
 The style file: abntex2-alf.bst
-Reallocating 'singl_function' (item size: 4) to 100 items.
-Reallocating 'singl_function' (item size: 4) to 100 items.
-Reallocating 'singl_function' (item size: 4) to 100 items.
-Reallocating 'singl_function' (item size: 4) to 100 items.
-Reallocating 'wiz_functions' (item size: 4) to 6000 items.
-Reallocating 'singl_function' (item size: 4) to 100 items.
-Reallocating 'singl_function' (item size: 4) to 100 items.
-Reallocating 'singl_function' (item size: 4) to 100 items.
-Reallocating 'wiz_functions' (item size: 4) to 9000 items.
 Database file #1: abntex2-options.bib
 Database file #2: abntex2-modelo-references.bib
-Reallocating 'singl_function' (item size: 4) to 100 items.
-Reallocating 'glb_str_end' (item size: 4) to 20 items.
-Reallocating 'glb_str_ptr' (item size: 4) to 20 items.
-Reallocating 'global_strs' (item size: 1) to 4000000 items.
 +---------------------------------------------------------+
 | Estilo bibliográfico abntex2-alf.bst versão v-1.9.7           |
 | Em caso de dúvidas ou problemas com este estilo procure |
 | http://www.abntex.net.br/                               |
 +---------------------------------------------------------+
-You've used 26 entries,
-            6714 wiz_defined-function locations,
-            1339 strings with 13178 characters,
-and the built_in function-call counts, 26148 in all, are:
-= -- 2431
-> -- 816
-< -- 298
-+ -- 583
-- -- 245
-* -- 1854
-:= -- 3360
-add.period$ -- 83
-call.type$ -- 26
-change.case$ -- 267
-chr.to.int$ -- 73
-cite$ -- 25
-duplicate$ -- 1707
-empty$ -- 1526
-format.name$ -- 1143
-if$ -- 5810
-int.to.chr$ -- 4
-int.to.str$ -- 0
-missing$ -- 452
-newline$ -- 128
-num.names$ -- 125
-pop$ -- 613
-preamble$ -- 1
-purify$ -- 102
-quote$ -- 0
-skip$ -- 1844
-stack$ -- 1
-substring$ -- 1209
-swap$ -- 767
-text.length$ -- 49
-text.prefix$ -- 0
-top$ -- 0
-type$ -- 0
-warning$ -- 0
-while$ -- 201
-width$ -- 0
-write$ -- 405
