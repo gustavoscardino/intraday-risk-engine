@@ -36,11 +36,6 @@
 \emph{Computational Statistics \& Data Analysis}, v.~51, n.~4, p. 2232--2245,
   2006.}
 
-\bibitem[Chen et al. 2023]{chen-bilokon-hales-kerr-2023}
-\abntrefinfo{Chen et al.}{CHEN et al.}{2023}
-{CHEN, Y. et al. \emph{Real-Time {VaR} Calculations for Crypto Derivatives in
-  {kdb+/q}}. 2023. ArXiv:2309.06393.}
-
 \bibitem[Christoffersen 1998]{christoffersen-1998}
 \abntrefinfo{Christoffersen}{CHRISTOFFERSEN}{1998}
 {CHRISTOFFERSEN, P.~F. Evaluating interval forecasts.
@@ -93,13 +88,6 @@ Dispon{\'\i}vel em: \url{https://www.jstor.org/stable/4615733}.}
 {KUPIEC, P.~H. Techniques for verifying the accuracy of risk measurement
   models.
 \emph{The Journal of Derivatives}, v.~3, n.~2, p. 73--84, 1995.}
-
-\bibitem[Moreira e Lemgruber 2004]{moreira-lemgruber-2004}
-\abntrefinfo{Moreira e Lemgruber}{MOREIRA; LEMGRUBER}{2004}
-{MOREIRA, J. M. d.~S.; LEMGRUBER, E.~F. O uso de dados de alta
-  freq{\"u}{\^e}ncia na estima{\c{c}}{\~a}o da volatilidade e do valor em risco
-  para o {IBOVESPA}.
-\emph{Revista Brasileira de Economia}, v.~58, n.~1, 2004.}
 
 \bibitem[Newey e West 1987]{newey-west-1987}
 \abntrefinfo{Newey e West}{NEWEY; WEST}{1987}
