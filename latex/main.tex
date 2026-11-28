@@ -41,11 +41,6 @@
 \usepackage[english,hyperpageref]{backref}	% citation back-references
 \usepackage[alf]{abntex2cite}	% ABNT-style citations
 \usepackage[final]{pdfpages}	% PDF inclusion
-\ifcsname l@portuguese\endcsname
-  \babelprovide[import,hyphenrules=portuguese]{brazilian}
-\else
-  \babelprovide[import,hyphenrules=unhyphenated]{brazilian}
-\fi
 
 % --------------------------------------------------------------------------
 % Settings
@@ -273,17 +268,6 @@ supporting its development.
 % \end{epigrafe}
 
 \setlength{\absparsep}{18pt} % paragraph spacing inside the abstract
-\begin{otherlanguage*}{brazilian}
-\begin{resumo}[RESUMO]
-O Value at Risk (VaR) é um limiar de perda para um horizonte de previsão e um nível de confiança especificados. Este trabalho compara quatro modelos para estimar o VaR intradiário a 99\%. Os modelos EWMA-Normal, EWMA com cauda da distribuição $t$ de Student e GARCH-$t$ usam previsões de volatilidade para estimar o limiar de retorno. O Realized-CAViaR atualiza esse limiar diretamente a partir da estimativa anterior e das variações recentes de preço. O sistema reproduz os preços em ordem cronológica e avalia os quatro modelos usando os mesmos retornos de 15 minutos para 15 ações simuladas e 15 ações negociadas na bolsa brasileira B3. O ajuste diário de cada modelo usa os 40 pregões anteriores. O GARCH-$t$ apresentou a menor perda quantílica média nos dois conjuntos de dados e a proporção de intervalos com perdas superiores ao VaR mais próxima da meta de 1\%. No teste com uma ação simulada e entradas já preparadas, o Realized-CAViaR teve o menor tempo médio de atualização e cálculo do VaR (10,5 ns). A mediana do tempo de ajuste diário foi a maior para o Realized-CAViaR (21,74 ms) e a menor para o EWMA-Normal (0,079 ms). Sob falhas combinadas, em ambos os conjuntos, mais de 10\% das previsões de cada modelo que puderam ser pareadas apresentaram uma diferença superior a 5\% em relação ao VaR de referência. Com os dados degradados, o sistema emitiu 2,42\% menos previsões para as ações simuladas e 3,56\% menos para as ações da B3.
-
-\vspace{\onelineskip}
-
-\noindent
-\textbf{Palavras-chave}: Value at Risk intradiário. avaliação de previsões. custo computacional. resiliência a falhas nos dados. mercado acionário.
-\end{resumo}
-\end{otherlanguage*}
-
 \begin{resumo}
 Value at Risk (VaR) is a loss threshold for a specified time horizon and confidence level. This study compares four models for 99\% intraday VaR. EWMA-Normal, EWMA with a Student-$t$ tail, and GARCH-$t$ use volatility forecasts to estimate the return threshold. Realized-CAViaR estimates the threshold directly from its previous estimate and recent price movements. The replay feeds prices to all four models in time order and scores them on the same 15-minute return targets for 15 simulated stocks and 15 equities traded on B3, the Brazilian stock exchange. Each model is fitted daily on the preceding 40 trading sessions. GARCH-$t$ had the lowest mean quantile loss on both datasets, and its share of intervals in which losses exceeded VaR was closest to the 1\% target. In a benchmark on one simulated stock with prepared inputs, Realized-CAViaR had the shortest mean time to update the model and calculate VaR (10.5 ns). Its median daily fitting time was the longest (21.74 ms), and EWMA-Normal's was the shortest (0.079 ms). Under combined feed faults, more than 10\% of forecasts that could be paired across the reference and degraded runs differed from their reference VaR by more than 5\%, for every model on both datasets. The degraded replays issued 2.42\% fewer forecasts for simulated stocks and 3.56\% fewer for B3 equities.
 
@@ -355,7 +339,15 @@ Value at Risk (VaR) is a loss threshold for a specified time horizon and confide
 
 \section{Motivation}
 
-Consider a stock position at 11:00. Its value at 11:15 is unknown, but recent prices provide information about how far it might fall. A 15-minute Value at Risk (VaR) forecast at 99\% confidence is a loss threshold. According to the model, the probability that the loss exceeds that threshold over the next 15 minutes is 1\%. When a new price arrives, the engine can revise that threshold for the next interval \cite{engle-manganelli-2004}.
+Consider a stock position at 11:00. Its value at 11:15 is unknown, but recent prices provide information about how far it might fall. A 15-minute Value at Risk (VaR) forecast at 99\% confidence is a loss threshold. According to the model, the probability that the loss exceeds that threshold over the next 15 minutes is 1\%. When a new price arrives, the engine can revise that threshold for the next interval \cite{engle-manganelli-2004}. Figure~\ref{fig:var-threshold} shows how the same forecast threshold identifies an exception among three possible outcomes.
+
+\begin{figure}[htbp]
+\centering
+\caption{A 15-minute loss threshold and three possible outcomes.}
+\label{fig:var-threshold}
+\includegraphics[width=\linewidth]{media/var-threshold.pdf}
+\legend{Source: illustrative position worth 4,950 Brazilian reais (BRL) with a VaR of BRL~49.50. The paths show possible outcomes.}
+\end{figure}
 
 One approach estimates how widely prices may move before deriving a loss threshold. RiskMetrics, a methodology documented by J.\ P.\ Morgan and Reuters, estimates volatility with a moving average that gives recent price movements more weight. The GARCH model also estimates volatility but sets separate weights for the latest move and the previous estimate \cite{riskmetrics-1996,bollerslev-1986}. CAViaR, developed by Engle and Manganelli, takes a second approach and estimates the threshold directly. Measures of variation in observed prices can help inform that estimate \cite{engle-manganelli-2004,barndorff-nielsen-shephard-2002,wang-gerlach-chen-2018}.
 
@@ -395,7 +387,15 @@ If the closing prices at 10:45 and 11:00 are BRL~50 and BRL~49.50, respectively,
 
 Volatility describes how widely returns vary. A series that stays near its mean return has low volatility. Variance measures the average squared distance from that mean, so large deviations in either direction increase it. The square root of variance is the standard deviation, which is expressed in the same units as the returns.
 
-A probability distribution describes which returns may occur and how likely they are. Its lower tail contains the most negative outcomes. Write $\tau$ (tau) for the probability assigned to this tail. At 99\% VaR confidence, $\tau=1-0.99=0.01$. The 1\% quantile is the return threshold with approximately 1\% of the probability below it. We write $q_{t+1}$ for the quantile forecast issued at the close of bar $t$. Its subscript identifies the bar it forecasts. If $q_{t+1}$ is $-0.01005$, the model assigns approximately a 1\% probability to a log return below that level during the next bar. Over many well-calibrated forecasts, about one in a hundred outcomes should fall below its own threshold.
+A probability distribution describes which returns may occur and how likely they are. Its lower tail contains the most negative outcomes. Write $\tau$ (tau) for the probability assigned to this tail. At 99\% VaR confidence, $\tau=1-0.99=0.01$. The 1\% quantile is the return threshold with approximately 1\% of the probability below it. We write $q_{t+1}$ for the quantile forecast issued at the close of bar $t$. Its subscript identifies the bar it forecasts. If $q_{t+1}$ is $-0.01005$, the model assigns approximately a 1\% probability to a log return below that level during the next bar. Over many well-calibrated forecasts, about one in a hundred outcomes should fall below its own threshold. In Figure~\ref{fig:return-lower-tail}, the probability below the threshold is the area under the curve to its left.
+
+\begin{figure}[htbp]
+\centering
+\caption{The 1\% lower tail of an illustrative return distribution.}
+\label{fig:return-lower-tail}
+\includegraphics[width=\linewidth]{media/return-lower-tail.pdf}
+\legend{Source: Normal example with zero mean and 0.4\% standard deviation. The shaded area represents 1\% of the total probability.}
+\end{figure}
 
 \section{From a return threshold to a monetary loss}
 
@@ -455,7 +455,15 @@ The EWMA-Normal model evaluated in the replay estimates $\lambda$ from the prece
 
 EWMA-$t$ takes the same $h_{t+1}$ and $\sigma_{t+1}$ as EWMA-Normal. The change is in $z_\tau$. A Student-$t$ distribution gives more probability to sufficiently extreme outcomes than a Normal distribution of the same variance. Its degrees of freedom $\nu$ (nu) control that tail thickness. Smaller values give heavier far tails. As $\nu$ grows, the distribution approaches the Normal.
 
-To use Equation~\ref{eq:scaled-quantile}, the distribution must have standard deviation one. An ordinary Student-$t$ variable with $\nu>2$ has variance $\nu/(\nu-2)$. Multiplying it by $\sqrt{(\nu-2)/\nu}$ divides out its standard deviation. The same factor rescales its quantiles \cite{bollerslev-1987}. For example, with $\nu=5$ the ordinary 1\% quantile is about $-3.365$. Multiplying by $\sqrt{3/5}$ gives $z_{0.01}\approx-2.606$ on the standardized scale.
+To use Equation~\ref{eq:scaled-quantile}, the distribution must have standard deviation one. An ordinary Student-$t$ variable with $\nu>2$ has variance $\nu/(\nu-2)$. Multiplying it by $\sqrt{(\nu-2)/\nu}$ divides out its standard deviation. The same factor rescales its quantiles \cite{bollerslev-1987}. For example, with $\nu=5$ the ordinary 1\% quantile is about $-3.365$. Multiplying by $\sqrt{3/5}$ gives $z_{0.01}\approx-2.606$ on the standardized scale. Figure~\ref{fig:distribution-tails} compares these cutoffs on the same standardized scale.
+
+\begin{figure}[htbp]
+\centering
+\caption{Lower tails of the Normal and standardized Student-\texorpdfstring{$t$}{t} distributions.}
+\label{fig:distribution-tails}
+\includegraphics[width=\linewidth]{media/normal-student-tails.pdf}
+\legend{Source: model distributions from this section. Both have variance one. Only the lower portion of each curve is shown.}
+\end{figure}
 
 Using this tail with the previous EWMA example keeps the standard deviation at about 0.459\%. The 1\% threshold is now about $-1.196\%$. The more negative return threshold comes entirely from the assumed distribution. In the experiment, the engine estimates $\nu$ from past returns after dividing each by the EWMA standard deviation predicted for its bar. These standardized returns show how large past movements were in units of the volatility forecast.
 
@@ -494,7 +502,15 @@ With all prices present, the hour ending at bar $t$ contains four 15-minute retu
   \label{eq:rv}
 \end{equation}
 
-Use the same final $-1.0\%$ return as in the EWMA and GARCH examples. Suppose the hour's four log returns, in order, are $+0.5\%$, $-0.5\%$, $+0.5\%$, and $-1.0\%$. Their sum is $R_t=-0.005$, a net log return of $-0.5\%$. Their squared returns sum to $RV_t=0.000175$. Taking its square root gives realized volatility of about 1.32\%, in the same return units as the net move magnitude $|R_t|=0.5\%$. The reversals make realized volatility larger than the net move suggests.
+Use the same final $-1.0\%$ return as in the EWMA and GARCH examples. Suppose the hour's four log returns, in order, are $+0.5\%$, $-0.5\%$, $+0.5\%$, and $-1.0\%$. Their sum is $R_t=-0.005$, a net log return of $-0.5\%$. Their squared returns sum to $RV_t=0.000175$. Taking its square root gives realized volatility of about 1.32\%, in the same return units as the net move magnitude $|R_t|=0.5\%$. The reversals make realized volatility larger than the net move suggests. Figure~\ref{fig:realized-features} shows which terms cancel in the signed sum and which accumulate in the squared sum.
+
+\begin{figure}[htbp]
+\centering
+\caption{Signed returns and squared returns from the same hour.}
+\label{fig:realized-features}
+\includegraphics[width=\linewidth]{media/realized-features.pdf}
+\legend{Source: worked example in this section. A total of 1.75 in squared percentage units equals 0.000175 in squared decimal-return units.}
+\end{figure}
 
 \needspace{16\baselineskip}
 \subsubsection{Updating the quantile}
@@ -743,6 +759,7 @@ Christoffersen's independence test counts transitions between adjacent scored ba
 
 The replay's conditional coverage statistic adds the Kupiec statistic from all scored targets to the independence statistic from eligible within-session pairs. The replay uses asymptotic chi-square reference distributions with one degree of freedom for each component test and two for the joint test. A rejection can reflect a wrong exception rate, dependence between consecutive results, or both. Rare exceptions and gaps leave fewer informative transitions, which can limit the precision of the independence and joint tests.
 
+\needspace{12\baselineskip}
 \subsubsection{Quantile loss measures the size of a miss}
 
 Exception counts give the same result for a small breach and a large breach. Quantile loss also uses the distance from the forecast. Let $u=r_{t+1}-q_{t+1}$ be the recorded return minus the forecast threshold. A negative $u$ means the return fell below the threshold. Write $\rho_\tau(u)$ for the loss assigned to that difference at lower-tail probability $\tau$:
@@ -755,7 +772,15 @@ Exception counts give the same result for a small breach and a large breach. Qua
   \label{eq:pinball}
 \end{equation}
 
-When the realized return is at or above the threshold, $u$ is the distance above it. That distance receives weight $\tau$. When the realized return is below the threshold, $-u$ is the size of the breach and receives weight $1-\tau$. For a $-1\%$ forecast, a realized return of $-2\%$ gives a loss of $0.99(0.01)=0.0099$. A realized return of 0\% is equally far away in the other direction and gives a loss of $0.01(0.01)=0.0001$.
+When the realized return is at or above the threshold, $u$ is the distance above it. That distance receives weight $\tau$. When the realized return is below the threshold, $-u$ is the size of the breach and receives weight $1-\tau$. For a $-1\%$ forecast, a realized return of $-2\%$ gives a loss of $0.99(0.01)=0.0099$. A realized return of 0\% is equally far away in the other direction and gives a loss of $0.01(0.01)=0.0001$. Figure~\ref{fig:quantile-loss} shows the different penalties for those equally distant outcomes.
+
+\begin{figure}[htbp]
+\centering
+\caption{Quantile-loss penalty on either side of the 1\% return threshold.}
+\label{fig:quantile-loss}
+\includegraphics[width=\linewidth]{media/quantile-loss.pdf}
+\legend{Source: Equation~\ref{eq:pinball} at $\tau=0.01$. One basis point (bp) is 0.01 percentage points.}
+\end{figure}
 
 Thresholds set too high can incur large penalties when returns fall below them. Thresholds set too low accumulate smaller penalties whenever returns remain above them. The balance of these penalties makes the 1\% quantile the forecast that minimizes expected quantile loss at $\tau=0.01$. Realized-CAViaR uses this objective in training, and all four models are scored with it on the observed test outcomes.
 
@@ -821,7 +846,15 @@ B3 & EWMA-Normal & 2.10\% & 1.2141 & 13 & 13 \\
 \legend{Source: matched comparison report. Test columns count rejections out of 15 stocks.}
 \end{table}
 
-GARCH-$t$ had the exception rate closest to 1\% and the lowest mean loss on both datasets. It had the lowest loss on 8 of 15 simulated stocks and 10 of 15 B3 stocks. All four models exceeded the 1\% exception target on B3. EWMA-$t$ reduced exception rates and mean loss relative to EWMA-Normal on both datasets. The two variants share a variance forecast, so this comparison isolates the effect of the assumed return distribution \cite{project-comparison}.
+GARCH-$t$ had the exception rate closest to 1\% and the lowest mean loss on both datasets. It had the lowest loss on 8 of 15 simulated stocks and 10 of 15 B3 stocks. All four models exceeded the 1\% exception target on B3. EWMA-$t$ reduced exception rates and mean loss relative to EWMA-Normal on both datasets. The two variants share a variance forecast, so this comparison isolates the effect of the assumed return distribution \cite{project-comparison}. Figure~\ref{fig:forecast-quality} compares both measures across the datasets. The dashed line marks the 1\% exception target.
+
+\begin{figure}[htbp]
+\centering
+\caption{Exception rates and mean quantile loss by model and dataset.}
+\label{fig:forecast-quality}
+\includegraphics[width=\linewidth]{media/forecast-quality.pdf}
+\legend{Source: matched comparison results \cite{project-comparison}. Exception rates pool the targets. Quantile loss gives equal weight to stocks.}
+\end{figure}
 
 The pooled Diebold--Mariano tests found no significant pairwise loss difference on simulated stocks after adjusting for multiple comparisons. On B3, GARCH-$t$ had lower pooled loss than EWMA-Normal by 0.0883~bp and EWMA-$t$ by 0.0520~bp, with adjusted $p$-values of 0.0009 and 0.0044. EWMA-$t$ had lower pooled loss than EWMA-Normal by 0.0362~bp, with an adjusted $p$-value of 0.0244. The tests left the remaining three B3 comparisons inconclusive \cite{project-comparison}.
 
@@ -849,7 +882,15 @@ Realized-CAViaR & 10.5 & 10.4 & 10.5 & 12.3 & 21.740 & 31.012 & 40 \\
 \legend{Source: matched XPET3 replay \cite{project-xpet3-cost}. Entries are medians of three run summaries, with 110 calibration sessions per run.}
 \end{table}
 
-EWMA-Normal had the shortest daily fit. Adding the Student-$t$ tail increased fitting cost while both EWMA variants had the same rounded mean model-stage time. GARCH-$t$ was faster than either EWMA variant at the model stage and slower to fit. Realized-CAViaR had the lowest model-stage time, the smallest numeric state, and the longest daily fit. End-to-end latency also includes feed controls, feature generation, scoring, and output handling.
+EWMA-Normal had the shortest daily fit. Adding the Student-$t$ tail increased fitting cost while both EWMA variants had the same rounded mean model-stage time. GARCH-$t$ was faster than either EWMA variant at the model stage and slower to fit. Realized-CAViaR had the lowest model-stage time, the smallest numeric state, and the longest daily fit. End-to-end latency also includes feed controls, feature generation, scoring, and output handling. Figure~\ref{fig:computational-cost} places the two timing rankings side by side.
+
+\begin{figure}[htbp]
+\centering
+\caption{Model-stage and daily fitting times for the four models.}
+\label{fig:computational-cost}
+\includegraphics[width=\linewidth]{media/computational-cost.pdf}
+\legend{Source: XPET3 timing results \cite{project-xpet3-cost}. The right panel uses a logarithmic axis so that both short and long fits are visible.}
+\end{figure}
 
 \subsection{Correctness and reproducibility}
 
@@ -882,7 +923,15 @@ Project tolerance & 1\% & 10\% & 10\% \\
 \legend{Source: matched single-stock replays \cite{project-feed-faults}. A pair is affected when VaR changes by more than 5\%. The faulty synthetic column includes forecasts present on only one feed as affected. The combined columns show shares among paired forecasts only.}
 \end{table}
 
-The faulty synthetic feed removed 359 of 39,566 reference forecasts, or 0.91\%. Combined faults removed 957 of 39,566 on simulated stocks (2.42\%) and 597 of 16,777 on B3 (3.56\%). These are issuance counts. The reference B3 count includes one forecast with no observed outcome for scoring. The same counts apply to all four models because the replay uses one eligibility rule.
+The faulty synthetic feed removed 359 of 39,566 reference forecasts, or 0.91\%. Combined faults removed 957 of 39,566 on simulated stocks (2.42\%) and 597 of 16,777 on B3 (3.56\%). These are issuance counts. The reference B3 count includes one forecast with no observed outcome for scoring. The same counts apply to all four models because the replay uses one eligibility rule. Figure~\ref{fig:feed-robustness} compares forecast changes with the allowed share under each scenario.
+
+\begin{figure}[htbp]
+\centering
+\caption{Affected forecast shares relative to the fault tolerances.}
+\label{fig:feed-robustness}
+\includegraphics[width=\linewidth]{media/feed-robustness.pdf}
+\legend{Source: matched feed-fault results \cite{project-feed-faults}. Dashed lines show the tolerances. Denominators follow Table~\ref{tab:faults}.}
+\end{figure}
 
 On the common set of paired forecasts with observed reference outcomes, the largest absolute change in aggregate exception rate was about 0.07 percentage points across the fault comparisons. Thus, similar exception rates can coexist with substantial changes in individual thresholds among forecasts issued on both feeds.
 
