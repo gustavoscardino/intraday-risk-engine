@@ -14,12 +14,14 @@
 <body>
 <header class="site-head">
   <div class="top">
-    <nav class="tabs" aria-label="Dashboard navigation">
+    <span class="nav-current" id="nav-current">Overview</span>
+    <button class="nav-toggle" type="button" aria-expanded="false" aria-controls="dashboard-nav">Menu</button>
+    <nav class="tabs" id="dashboard-nav" aria-label="Dashboard navigation">
       <a href="#overview" data-tab="overview">Overview</a>
-      <a href="#how" data-tab="how"><span class="nav-label-full">How they work</span><span class="nav-label-short">Models</span></a>
-      <a href="#compare" data-tab="compare"><span class="nav-label-full">Comparison</span><span class="nav-label-short">Compare</span></a>
-      <a href="#quality" data-tab="quality"><span class="nav-label-full">Architecture &amp; quality</span><span class="nav-label-short">Quality</span></a>
-      <a href="#replay" data-tab="replay"><span class="nav-label-full">Interactive replay</span><span class="nav-label-short">Replay</span></a>
+      <a href="#how" data-tab="how">How they work</a>
+      <a href="#compare" data-tab="compare">Comparison</a>
+      <a href="#quality" data-tab="quality">Architecture &amp; quality</a>
+      <a href="#replay" data-tab="replay">Interactive replay</a>
     </nav>
   </div>
 </header>

@@ -6,16 +6,21 @@ import { load } from '../data.js';
 import { DEFAULT_RUN, runComparison } from '../engine.js';
 import { Player, ReplaySource } from '../sources.js';
 import { masthead } from '../layout.js';
-import { BAD, MUTED, axis, baseOption, disposeChart, escapeHtml, makeChart, modelColor, modelLine, sortModels, wilson } from '../charts.js';
+import { BAD, MUTED, axis, baseOption, chartLegend, disposeChart, escapeHtml, makeChart, modelColor, modelLine, sortModels, wilson } from '../charts.js';
 
 const WINDOW = { synthetic: 40, b3_real: 40 };
 const SESSIONS = { synthetic: 150, b3_real: 87 };
 const SPEEDS = [5, 20, 60, 240];
 const VIEW = 240;  // bars visible while playing
+const RETURN_COLOR = '#c2c2c2';
 
 let el, datasets, chart = null, player = null, source = null, run = null;
-let params = { ...DEFAULT_RUN };
-let lambdaMode = 'estimated';
+const params = {
+  dataset: DEFAULT_RUN.dataset,
+  ticker: DEFAULT_RUN.ticker,
+  windowDays: DEFAULT_RUN.windowDays,
+  confidence: DEFAULT_RUN.confidence,
+};
 let speed = 20;
 let pos = 0;
 let busy = false;
@@ -35,63 +40,53 @@ export function render() {
   el.innerHTML = `
     ${masthead({ kicker: t('rp.kicker'), title: t('rp.title'), lead: t('rp.lead') })}
     <section class="page-section">
-    <h2>${t('rp.sec.setup')}</h2>
-    <div class="card">
-      <div class="controls">
-        <label class="field">${t('rp.dataset')}<select id="rp-ds">
-          ${['b3_real', 'synthetic'].map((d) => `<option value="${d}" ${d === ds ? 'selected' : ''}>${t(`ds.${d}`)}</option>`).join('')}</select></label>
-        <label class="field">${t('rp.ticker')}<select id="rp-ticker">
-          ${datasets[ds].map((a) => `<option value="${a.ticker}" ${a.ticker === params.ticker ? 'selected' : ''}>${escapeHtml(a.ticker)} · ${escapeHtml(a.name)}</option>`).join('')}</select></label>
-        <label class="field">${t('rp.conf')}<select id="rp-conf">
-          ${[0.95, 0.975, 0.99].map((c) => `<option value="${c}" ${c === params.confidence ? 'selected' : ''}>${fmt.pct(c, 1)}</option>`).join('')}</select></label>
-        <label class="field">${t('rp.window')}<input id="rp-window" type="number" min="5" max="${SESSIONS[ds] - 1}" value="${params.windowDays}"></label>
-        <label class="field">λ (EWMA)<select id="rp-lmode">
-          <option value="estimated" ${lambdaMode === 'estimated' ? 'selected' : ''}>${t('rp.lambda.est')}</option>
-          <option value="fixed" ${lambdaMode === 'fixed' ? 'selected' : ''}>${t('rp.lambda.fixed')}</option></select></label>
-        <label class="field">${t('rp.lambda.value')}<input id="rp-lambda" type="number" min="0.8" max="0.999" step="0.005" value="${params.lambda > 0 ? params.lambda : 0.94}" ${lambdaMode === 'fixed' ? '' : 'disabled'}></label>
-        <label class="field check"><input id="rp-diurnal" type="checkbox" ${params.diurnal ? 'checked' : ''}>${t('rp.diurnal')}</label>
-        <button class="btn" id="rp-run" ${busy ? 'disabled' : ''}>${t('rp.run')}</button>
-      </div>
-      <p class="status ${busy ? 'busy' : ''}" id="rp-status" style="margin-top:10px">${statusText()}</p>
-    </div>
-
-    </section>
-
-    <section class="page-section">
-    <h2>${t('rp.sec.play')}</h2>
-    <div class="grid grid-side" id="rp-main">
+      <h2>${t('rp.sec.setup')}</h2>
       <div class="card">
-        <div class="player">
-          <button class="btn" id="rp-play">${player?.playing ? t('rp.pause') : t('rp.play')}</button>
-          <button class="btn secondary" id="rp-end">${t('rp.end')}</button>
-          <label class="field" style="flex-direction:row;align-items:center;gap:6px">${t('rp.speed')}
-            <select id="rp-speed">${SPEEDS.map((s) => `<option value="${s}" ${s === speed ? 'selected' : ''}>${s} ${t('rp.perSec')}</option>`).join('')}</select></label>
-          <input id="rp-pos" type="range" min="0" max="${run ? run.forecasts.t.length - 1 : 0}" value="${pos}" aria-label="${escapeHtml(t('rp.position'))}">
-          <span class="small muted" id="rp-clock"></span>
+        <div class="controls replay-controls">
+          <label class="field">${t('rp.dataset')}<select id="rp-ds">
+            ${['b3_real', 'synthetic'].map((d) => `<option value="${d}" ${d === ds ? 'selected' : ''}>${t(`ds.${d}`)}</option>`).join('')}</select></label>
+          <label class="field">${t('rp.ticker')}<select id="rp-ticker">
+            ${datasets[ds].map((a) => `<option value="${a.ticker}" ${a.ticker === params.ticker ? 'selected' : ''}>${escapeHtml(a.ticker)} · ${escapeHtml(a.name)}</option>`).join('')}</select></label>
+          <label class="field">${t('rp.conf')}<select id="rp-conf">
+            ${[0.95, 0.975, 0.99].map((c) => `<option value="${c}" ${c === params.confidence ? 'selected' : ''}>${fmt.pct(c, 1)}</option>`).join('')}</select></label>
+          <label class="field">${t('rp.window')}<input id="rp-window" type="number" min="5" max="${SESSIONS[ds] - 1}" value="${params.windowDays}"></label>
+          <button class="btn" id="rp-run" type="button" ${busy ? 'disabled' : ''}>${t('rp.run')}</button>
         </div>
-        <div id="rp-chart" class="chart tall"></div>
-        <p class="small muted">${t('rp.chart.note')}</p>
-      </div>
-      <div class="card">
-        <h3>${t('rp.counters')}</h3>
-        <p class="small muted" id="rp-progress"></p>
-        <div class="counters" id="rp-counters"></div>
-      </div>
-    </div>
+        <p class="status ${busy ? 'busy' : ''}" id="rp-status" style="margin-top:10px">${statusText()}</p>
 
+        <div class="grid grid-side" id="rp-main">
+          <section class="forecast" aria-labelledby="rp-forecast-title">
+            <h2 id="rp-forecast-title">${t('rp.sec.play')}</h2>
+            <div class="player">
+              <button class="btn" id="rp-play">${player?.playing ? t('rp.pause') : t('rp.play')}</button>
+              <button class="btn secondary" id="rp-end">${t('rp.end')}</button>
+              <label class="field" style="flex-direction:row;align-items:center;gap:6px">${t('rp.speed')}
+                <select id="rp-speed">${SPEEDS.map((s) => `<option value="${s}" ${s === speed ? 'selected' : ''}>${s} ${t('rp.perSec')}</option>`).join('')}</select></label>
+              <input id="rp-pos" type="range" min="0" max="${run ? run.forecasts.t.length - 1 : 0}" value="${pos}" aria-label="${escapeHtml(t('rp.position'))}">
+              <span class="small muted" id="rp-clock"></span>
+            </div>
+            <div class="legend" id="rp-legend" role="group" aria-label="Forecast chart series"></div>
+            <div id="rp-chart" class="chart tall"></div>
+            <p class="small muted">${t('rp.chart.note')}</p>
+          </section>
+          <div class="card">
+            <h3>${t('rp.counters')}</h3>
+            <p class="small muted" id="rp-progress"></p>
+            <div class="counters" id="rp-counters"></div>
+          </div>
+        </div>
+      </div>
     </section>
 
     <section class="page-section">
-    <h2>${t('rp.sec.result')}</h2>
-    <p class="overview-intro">${t('rp.summary.note')}</p>
-    <div class="card">
-      <div class="table-wrap" id="rp-table"></div>
-    </div>
-    <aside class="var-example"><h2>${t('rp.how.title')}</h2><p>${t('rp.how')}</p></aside>
+      <h2>${t('rp.sec.result')}</h2>
+      <p class="overview-intro">${t('rp.summary.note')}</p>
+      <div class="card">
+        <div class="table-wrap" id="rp-table"></div>
+      </div>
+      <aside class="var-example"><h2>${t('rp.how.title')}</h2><p>${t('rp.how')}</p></aside>
     </section>`;
 
-  const narrow = window.matchMedia('(max-width: 960px)').matches;
-  if (narrow) el.querySelector('#rp-main').style.gridTemplateColumns = '1fr';
   bind();
   if (run) { setupChart(); draw(pos, true); table(); }
 }
@@ -111,15 +106,11 @@ function bind() {
     params.windowDays = WINDOW[params.dataset];
     render();
   });
-  $('#rp-lmode').addEventListener('change', (e) => { lambdaMode = e.target.value; $('#rp-lambda').disabled = lambdaMode !== 'fixed'; });
   $('#rp-run').addEventListener('click', () => {
     params.ticker = $('#rp-ticker').value;
     params.confidence = Number($('#rp-conf').value);
     const w = Math.round(Number($('#rp-window').value));
     params.windowDays = Math.min(SESSIONS[params.dataset] - 1, Math.max(5, Number.isFinite(w) ? w : WINDOW[params.dataset]));
-    const lam = Number($('#rp-lambda').value);
-    params.lambda = lambdaMode === 'fixed' && lam >= 0.8 && lam < 1 ? lam : 0;
-    params.diurnal = $('#rp-diurnal').checked;
     compute();
   });
   $('#rp-play').addEventListener('click', () => {
@@ -169,19 +160,26 @@ function setupChart() {
   const f = run.forecasts;
   const models = sortModels(run.models);
   const labels = f.t.map((x) => fmt.time(x + 900));
+  const series = [
+    { name: t('rp.chart.ret'), type: 'bar', data: [], barCategoryGap: '15%', large: false, itemStyle: { color: RETURN_COLOR } },
+    ...models.map((m) => ({ name: m, type: 'line', step: 'end', showSymbol: false, data: [],
+      lineStyle: { width: 2, color: modelColor(m), type: modelLine(m) }, itemStyle: { color: modelColor(m) } })),
+  ];
   chart.setOption(baseOption({
     animation: false,
-    legend: { type: 'scroll', top: 0, textStyle: { color: MUTED } },
-    grid: { left: 60, right: 24, top: 40, bottom: 70 },
+    legend: chartLegend(chart, el.querySelector('#rp-legend'), series),
+    grid: { left: 60, right: 24, top: 30, bottom: 70 },
     tooltip: { trigger: 'axis', formatter: tooltip },
     xAxis: { type: 'category', data: labels, ...axis({ axisLabel: { color: MUTED, hideOverlap: true } }) },
-    yAxis: { type: 'value', name: t('rp.chart.y'), ...axis({ axisLabel: { formatter: (v) => fmt.num(v, 1) + '%', color: MUTED } }) },
-    dataZoom: [{ type: 'slider', bottom: 18, height: 22 }, { type: 'inside' }],
-    series: [
-      { name: t('rp.chart.ret'), type: 'bar', data: [], barCategoryGap: '15%', large: false },
-      ...models.map((m) => ({ name: m, type: 'line', step: 'end', showSymbol: false, data: [],
-        lineStyle: { width: 2, color: modelColor(m), type: modelLine(m) }, itemStyle: { color: modelColor(m) } })),
+    yAxis: { type: 'value', name: t('rp.chart.y'), ...axis({
+      nameTextStyle: { color: MUTED, align: 'left' },
+      axisLabel: { formatter: (v) => fmt.num(v, 1) + '%', color: MUTED },
+    }) },
+    dataZoom: [
+      { type: 'slider', bottom: 18, height: 22, borderRadius: 0, handleIcon: 'path://M0 0h6v22H0z', moveHandleSize: 0 },
+      { type: 'inside' },
     ],
+    series,
   }), true);
 }
 
@@ -204,7 +202,7 @@ function draw(i, force = false) {
   const f = run.forecasts;
   const models = sortModels(run.models);
   const upto = (arr, map) => arr.map((v, k) => (k <= i ? map(v, k) : null));
-  const bars = upto(f.y, (v, k) => (v == null ? null : { value: 100 * v, itemStyle: { color: pre.anyHit[k] ? BAD : '#c2c2c2' } }));
+  const bars = upto(f.y, (v, k) => (v == null ? null : { value: 100 * v, itemStyle: { color: pre.anyHit[k] ? BAD : RETURN_COLOR } }));
   const series = [{ data: bars }, ...models.map((m) => ({ data: upto(f.q[run.models.indexOf(m)], (v) => 100 * v) }))];
   const playing = player?.playing;
   const opt = { series };
