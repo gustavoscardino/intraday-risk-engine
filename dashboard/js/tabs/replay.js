@@ -5,6 +5,7 @@ import { fmt, t } from '../i18n.js';
 import { load } from '../data.js';
 import { DEFAULT_RUN, runComparison } from '../engine.js';
 import { Player, ReplaySource } from '../sources.js';
+import { masthead } from '../layout.js';
 import { BAD, MUTED, axis, baseOption, disposeChart, escapeHtml, makeChart, modelColor, modelLine, sortModels, wilson } from '../charts.js';
 
 const WINDOW = { synthetic: 40, b3_real: 40 };
@@ -32,8 +33,9 @@ export function render() {
   if (chart) { disposeChart(chart); chart = null; }
   const ds = params.dataset;
   el.innerHTML = `
-    <h1>${t('rp.title')}</h1>
-    <p class="lead">${t('rp.lead')}</p>
+    ${masthead({ kicker: t('rp.kicker'), title: t('rp.title'), lead: t('rp.lead') })}
+    <section class="page-section">
+    <h2>${t('rp.sec.setup')}</h2>
     <div class="card">
       <div class="controls">
         <label class="field">${t('rp.dataset')}<select id="rp-ds">
@@ -53,7 +55,11 @@ export function render() {
       <p class="status ${busy ? 'busy' : ''}" id="rp-status" style="margin-top:10px">${statusText()}</p>
     </div>
 
-    <div class="section grid grid-side" id="rp-main">
+    </section>
+
+    <section class="page-section">
+    <h2>${t('rp.sec.play')}</h2>
+    <div class="grid grid-side" id="rp-main">
       <div class="card">
         <div class="player">
           <button class="btn" id="rp-play">${player?.playing ? t('rp.pause') : t('rp.play')}</button>
@@ -73,12 +79,16 @@ export function render() {
       </div>
     </div>
 
-    <div class="section card">
-      <h3>${t('rp.summary')}</h3>
-      <p class="small muted">${t('rp.summary.note')}</p>
+    </section>
+
+    <section class="page-section">
+    <h2>${t('rp.sec.result')}</h2>
+    <p class="overview-intro">${t('rp.summary.note')}</p>
+    <div class="card">
       <div class="table-wrap" id="rp-table"></div>
     </div>
-    <div class="note">${t('rp.how')}</div>`;
+    <aside class="var-example"><h2>${t('rp.how.title')}</h2><p>${t('rp.how')}</p></aside>
+    </section>`;
 
   const narrow = window.matchMedia('(max-width: 960px)').matches;
   if (narrow) el.querySelector('#rp-main').style.gridTemplateColumns = '1fr';
