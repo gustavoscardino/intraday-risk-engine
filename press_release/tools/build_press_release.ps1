@@ -1,6 +1,7 @@
-# Builds the press release from the PCS template, using Microsoft Word (COM), in the format of the
-# course example C04: theme = thesis title (Arial 14, centred), body in Times New Roman 12 justified,
-# a diagram of the system at the end, members and advisor with the label in the template colour.
+# Builds the press release from the PCS template, using Microsoft Word (COM), following the
+# structure of the course examples (C06, C15): theme = thesis title; a bold headline and a dateline;
+# a lead paragraph (who, what, main result), then context, approach, results and conclusion with the
+# advisor; a captioned figure; members and advisor side by side at the bottom.
 #
 #   powershell -ExecutionPolicy Bypass -File press_release\tools\build_press_release.ps1
 #
@@ -29,6 +30,7 @@ if (-not (Test-Path $png)) { python (Join-Path $PSScriptRoot "build_press_figure
 $cm = 28.3465
 $PURPLE = 16711782          # template label colour (#6600FF as a Word BGR value)
 $BLACK = 0
+$BODY_FONT, $BODY_PT = "Tahoma", 10
 
 Copy-Item $template $out -Force
 $word = New-Object -ComObject Word.Application
@@ -48,23 +50,38 @@ try {
     $theme = Find-Box "Digite o tema"
     $theme.TextFrame.TextRange.Text = ($c.theme_lines -join "`r")
     $tr = $theme.TextFrame.TextRange
-    $tr.Font.Name = "Arial"; $tr.Font.Size = 14; $tr.Font.Bold = $false; $tr.Font.Color = $PURPLE
+    $tr.Font.Name = $BODY_FONT; $tr.Font.Size = 13; $tr.Font.Bold = $true; $tr.Font.Color = $PURPLE
     $tr.ParagraphFormat.Alignment = 1
     $theme.Height = 1.3 * $cm
 
-    # Body: three paragraphs and the diagram, in the content box
+    # Body: headline, dateline, paragraphs, figure and caption
     $box = Find-Box "Insira o conte"
-    $box.TextFrame.TextRange.Text = (@($c.paragraphs) + "[[FIGURE]]") -join "`r"
+    $parts = @($c.headline, $c.dateline)
+    for ($i = 0; $i -lt $c.paragraphs.Count; $i++) {
+        $parts += $c.paragraphs[$i]
+        if ($i + 1 -eq $c.figure_after_paragraph) { $parts += "[[FIGURE]]"; $parts += $c.caption }
+    }
+    $box.TextFrame.TextRange.Text = $parts -join "`r"
     $range = $box.TextFrame.TextRange
-    $range.Font.Name = "Times New Roman"; $range.Font.Size = 12
+    $range.Font.Name = $BODY_FONT; $range.Font.Size = $BODY_PT
     $range.Font.Italic = $false; $range.Font.Bold = $false; $range.Font.Color = $BLACK
-    $range.ParagraphFormat.Alignment = 3          # justify
+    $range.ParagraphFormat.Alignment = 3                     # justify
     $range.ParagraphFormat.SpaceBefore = 0
-    $range.ParagraphFormat.SpaceAfter = 12
+    $range.ParagraphFormat.SpaceAfter = 4
+    $range.ParagraphFormat.FirstLineIndent = 1.0 * $cm      # indented paragraphs, as in C06 and C15
+
+    $paras = $range.Paragraphs
+    $head = $paras.Item(1)                                   # headline
+    $head.Range.Font.Bold = $true; $head.Range.Font.Size = 12
+    $head.Alignment = 0; $head.FirstLineIndent = 0; $head.SpaceAfter = 2
+    $date = $paras.Item(2)                                   # dateline
+    $date.Range.Font.Italic = $true
+    $date.Alignment = 0; $date.FirstLineIndent = 0; $date.SpaceAfter = 8
+
     foreach ($p in $range.Paragraphs) {
-        if ($p.Range.Text.Trim() -eq "[[FIGURE]]") {
-            $p.Alignment = 1
-            $p.SpaceAfter = 0
+        $t = $p.Range.Text.Trim()
+        if ($t -eq "[[FIGURE]]") {
+            $p.Alignment = 1; $p.FirstLineIndent = 0; $p.SpaceBefore = 4; $p.SpaceAfter = 2
             $r = $p.Range
             $r.MoveEnd(1, -1) | Out-Null
             $r.Text = ""
@@ -73,22 +90,42 @@ try {
             $pic.Width = $c.figure_width_cm * $cm
             $pic.AlternativeText = "Diagram of the replay engine: recorded prices, feed checks, four models refitted daily and a 99% VaR every 15 minutes, evaluated on forecast accuracy, computational cost and robustness."
         }
+        elseif ($t -eq $c.caption.Trim()) {
+            $p.Alignment = 1; $p.FirstLineIndent = 0; $p.SpaceAfter = 8
+            $p.Range.Font.Size = 9
+        }
     }
 
-    # Members and advisor: label in the template colour, names in black (no co-advisor line)
-    function Set-Labelled($box, [string]$label, [string]$value, [double]$widthCm) {
-        $box.Width = $widthCm * $cm
-        $box.TextFrame.TextRange.Text = $label + " " + $value
-        $r = $box.TextFrame.TextRange
-        $r.ParagraphFormat.Alignment = 0
-        $r.Font.Color = $PURPLE
-        # text boxes are a separate story: offset a copy of the box range, not $doc.Range()
-        $names = $r.Duplicate
-        $names.MoveStart(1, $label.Length + 1) | Out-Null
-        $names.Font.Color = $BLACK
-    }
-    Set-Labelled (Find-Box "Integrantes") "Integrantes:" $c.members 19.3
-    Set-Labelled (Find-Box "Orientador") "Professor(a) Orientador(a):" $c.advisor 14.3
+    # Footer, side by side: members stacked on the left, advisor on the right (no co-advisor line)
+    $members = Find-Box "Integrantes"
+    $advisor = Find-Box "Orientador"
+    $label = "Integrantes:"
+    $members.TextFrame.TextRange.Text = $label + "`t" + (@($c.members) -join ([string][char]11 + "`t"))
+    $mr = $members.TextFrame.TextRange
+    $mr.Font.Name = $BODY_FONT; $mr.Font.Size = $BODY_PT; $mr.Font.Color = $BLACK
+    $mr.ParagraphFormat.Alignment = 0
+    $mr.ParagraphFormat.FirstLineIndent = 0
+    $mr.ParagraphFormat.LeftIndent = 0
+    $mr.ParagraphFormat.TabStops.ClearAll()
+    $mr.ParagraphFormat.TabStops.Add(2.3 * $cm) | Out-Null
+    $lr = $mr.Duplicate; $lr.MoveEnd(1, - ($mr.Text.Length - $label.Length)) | Out-Null
+    $lr.Font.Color = $PURPLE
+    $members.Width = 9.5 * $cm
+    $members.Height = 1.5 * $cm
+
+    $alabel = "Professor(a) Orientador(a):"
+    $advisor.TextFrame.TextRange.Text = $alabel + " " + $c.advisor
+    $ar = $advisor.TextFrame.TextRange
+    $ar.Font.Name = $BODY_FONT; $ar.Font.Size = $BODY_PT; $ar.Font.Color = $BLACK
+    $ar.ParagraphFormat.Alignment = 0
+    $al = $ar.Duplicate; $al.MoveEnd(1, - ($ar.Text.Length - $alabel.Length)) | Out-Null
+    $al.Font.Color = $PURPLE
+    $advisor.Width = 9.5 * $cm
+    $advisor.Height = 0.6 * $cm
+    # The two template boxes are anchored differently; measure both from the page (1 = page)
+    foreach ($s in @($members, $advisor)) { $s.RelativeVerticalPosition = 1; $s.RelativeHorizontalPosition = 1 }
+    $advisor.Top = $members.Top
+    $advisor.Left = $members.Left + 10.0 * $cm
 
     $overflow = $box.TextFrame.Overflowing
     $doc.Save()

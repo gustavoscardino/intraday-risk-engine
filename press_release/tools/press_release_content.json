@@ -3,13 +3,23 @@
     "Intraday Value at Risk for Equities:",
     "Model Comparison and Risk Engine Evaluation"
   ],
+  "headline": "Engine developed at Poli-USP compares four models that forecast the 15-minute risk of stocks",
+  "dateline": "São Paulo, December 2026",
   "paragraphs": [
-    "Value at Risk (VaR) is a loss threshold that a position should exceed only with a small, chosen probability over a given horizon: at 99% confidence, losses should cross it in about 1% of the intervals. VaR is usually computed once a day, but intraday risk monitoring needs a new forecast for every short interval, such as every 15 minutes. Within a trading session, volatility follows a recurring intraday pattern, prices can arrive late or wrong, and each forecast must be ready before the next price arrives.",
-    "Several models can produce this threshold. The exponentially weighted moving average (EWMA) popularized by RiskMetrics and the GARCH model forecast volatility and scale a tail quantile, while Realized-CAViaR forecasts the quantile directly from realized measures of recent price variation. Previous intraday studies compared such models mainly by forecast accuracy. An engine that runs them during the trading session must also be judged by how much computation each forecast requires and by how its forecasts change when the price feed is faulty.",
-    "To address this gap, this work develops a C++ replay engine that feeds recorded 15-minute prices to four models (EWMA-Normal, EWMA with a Student-t tail, GARCH-t and Realized-CAViaR) in time order, so that every model forecasts the same intervals from the same inputs, with daily recalibration on the previous 40 sessions. On 15 stocks traded on B3, the Brazilian stock exchange, GARCH-t was the most accurate model, with exceptions in 1.45% of the intervals and the lowest loss for 10 of the 15 stocks; Realized-CAViaR could not be statistically separated from it. Every model updates in tens of nanoseconds, and injected feed faults changed 13% to 23% of the B3 forecasts while leaving the exception rates nearly unchanged."
+    "Gabriel Corteletti Prezotti Palassi, Gustavo Hess Vaz de Lima and Gustavo Scardino, students at the Polytechnic School of the University of São Paulo (Poli-USP), developed a software engine that estimates, every 15 minutes, how much a stock position could lose, and used it to compare four forecasting models under identical conditions. On stocks traded on B3, the Brazilian stock exchange, a GARCH model with heavy tails gave the most accurate forecasts.",
+    "The measure is Value at Risk (VaR): a loss threshold that should be exceeded in only 1% of the intervals at 99% confidence. During a trading session, volatility changes by the hour, prices can arrive late or wrong, and a forecast must be ready before the next price. Earlier studies compared intraday VaR models mainly by accuracy; an engine that runs them during the session must also be fast and cope with a faulty price feed.",
+    "The team built a C++ replay engine that feeds recorded prices to the four models in time order, so that all of them forecast the same intervals from the same information: two versions of the RiskMetrics moving average, GARCH-t and Realized-CAViaR, which predicts the threshold directly from the price swings of the last hour. The models are refitted daily on the previous 40 sessions and were tested on 15 simulated stocks and 15 B3 stocks.",
+    "On B3, GARCH-t came closest to the target, with exceptions in 1.45% of the intervals and the lowest forecast error for 10 of the 15 stocks. A Student-t tail cut the exceptions of the simplest model by 25%, and Realized-CAViaR came close to GARCH-t, but the statistical tests could not tell them apart. Every model updates in tens of nanoseconds. A deliberately corrupted price feed changed 13% to 23% of the forecasts, yet losses crossed the threshold about as often as before.",
+    "At a 15-minute horizon, the shape of the distribution mattered more than computing cost. Next, the team plans to test the engine with minute-by-minute prices and a live market feed. The work was supervised by Prof. Dr. Reginaldo Arakaki, of the Department of Computer Engineering and Digital Systems (PCS) at Poli-USP."
   ],
   "figure_png": "press_engine_diagram.png",
-  "figure_width_cm": 17.5,
-  "members": "Gabriel Corteletti Prezotti Palassi, Gustavo Hess Vaz de Lima, Gustavo Scardino",
+  "figure_after_paragraph": 3,
+  "figure_width_cm": 12.5,
+  "caption": "Figure 1: The replay engine and the three criteria used to compare the models.",
+  "members": [
+    "Gabriel Corteletti Prezotti Palassi",
+    "Gustavo Hess Vaz de Lima",
+    "Gustavo Scardino"
+  ],
   "advisor": "Prof. Dr. Reginaldo Arakaki"
 }
