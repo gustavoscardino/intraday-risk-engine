@@ -7,8 +7,8 @@ import { DEFAULT_RUN, runComparison } from '../engine.js';
 import { Player, ReplaySource } from '../sources.js';
 import { BAD, MUTED, axis, baseOption, escapeHtml, makeChart, modelColor, sortModels, wilson } from '../charts.js';
 
-const WINDOW = { synthetic: 60, b3_real: 30 };
-const SESSIONS = { synthetic: 150, b3_real: 60 };
+const WINDOW = { synthetic: 40, b3_real: 40 };
+const SESSIONS = { synthetic: 150, b3_real: 87 };
 const SPEEDS = [5, 20, 60, 240];
 const VIEW = 240;  // bars visible while playing
 

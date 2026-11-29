@@ -6,10 +6,9 @@ tool.
 
 ```
 data/
-├── synthetic/    fictitious market: 15 stocks, 150 sessions, with a portfolio, trades and options
+├── synthetic/    fictitious market: 15 stocks, 150 sessions, with scripted market events
 ├── b3_real/      real B3 data: 15 stocks, 87 sessions
 └── tools/        inject_faults.py: faulty copies of the datasets, to test robustness;
-                  feed_server.py: serves a dataset as a live market-data feed (TCP)
 ```
 
 ## `synthetic/` — fictitious market
@@ -29,11 +28,10 @@ data/
   - scripted events (listed in `scenario.csv`): a −9 standard-deviation crash with a circuit breaker
     and a −9% shock in one stock.
 - **Portfolio:** initial position (`portfolio_initial.csv`), 21 trades over the period (`fills.csv`)
-  and 4 European options (`options.csv`).
+  and 4 European options (`options.csv`), preserved with the portfolio inputs in [the archive](../archive/data/).
 - **`prices_15m_degraded.csv`:** the same market with a faulty data feed (missing bars, duplicated
   and out-of-order rows, a frozen price, bad ticks), to test robustness.
-- **`simulation_truth.csv`:** the true parameters of the generating process, to check whether an
-  estimator recovers what was simulated.
+- The generating process parameters are preserved in [`archive/data/synthetic/simulation_truth.csv`](../archive/data/synthetic/simulation_truth.csv).
 
 ## `b3_real/` — real B3 data
 
@@ -43,17 +41,12 @@ data/
   local time.
 - **Real imperfections are kept as they are:** bars without trades have no row; 2026-07-31 has bars
   only from 13:00 on, and 2026-10-26 and 2026-11-16 only from 11:00 on.
-- **Portfolio:** about BRL 700 thousand in each stock and a short position in B3SA3. No trades and
-  no options.
-- **To add more recent sessions:** `python garch_t/source/tools/fetch_b3_yahoo.py`. Yahoo keeps only
-  the last ~60 sessions of 15-minute bars, so the script keeps every session already in the file and
-  appends the new ones; run it at least every two months and the history keeps growing.
+- The earlier portfolio inputs and download script are in [`archive/`](../archive/). The thesis reproduces the versioned B3 snapshot.
 
 ## Faulty copies — testing robustness
 
 A real market-data feed fails in many ways. `tools/inject_faults.py` writes one faulty copy of a
-dataset per kind of problem, so each engine can be run on it and compared with its run on the clean
-data:
+dataset per kind of problem. The same stock can then be replayed on the clean and degraded feeds:
 
 ```
 python data/tools/inject_faults.py            # every scenario, for synthetic and b3_real
@@ -61,8 +54,8 @@ python data/tools/inject_faults.py --list     # what each scenario does
 python data/tools/inject_faults.py --data b3_real --only bad_ticks,stale
 ```
 
-Each copy is a complete dataset folder, `data/faults/<dataset>/<scenario>/`, that any engine reads
-with `--data` (for example `garch_t\bin\intraday_risk.exe --data data\faults\b3_real\stale`). Next
+Each copy is a complete dataset folder, `data/faults/<dataset>/<scenario>/`, that the replay reads
+with `--data`. For example, `single_stock/build/realized_caviar --data data/faults/b3_real/stale --ticker PETR4`. Next
 to the faulty `prices_15m.csv` it holds `faults.csv`, the list of every fault injected (`fault`,
 `timestamp` of the affected bar, `ticker`, `detail`), so a data-quality check can be scored against
 the truth.
@@ -87,7 +80,7 @@ The faults are drawn with a fixed seed, so the same command always writes the sa
 copies are not versioned (they take about 85 MB) and the script recreates them in a few seconds.
 The rows are in **arrival order**: an engine that reads the file as a feed sees late and
 out-of-order rows where they arrived. The ATAM evaluation runs every engine on every copy
-(`atam/results/faults/`).
+(`archive/atam/results/faults/`).
 
 ## File formats
 
@@ -104,6 +97,8 @@ A bar without trades has no row.
 
 **`assets.csv`** — `ticker`, `name`, `sector`, `market_beta` (true beta in the synthetic market;
 empty for B3).
+
+Portfolio positions, trades, options and simulated parameter truth are stored in [`archive/data/`](../archive/data/).
 
 **`portfolio_initial.csv`** — `ticker`, `quantity`: position at the start of the period, in shares
 (negative = short).

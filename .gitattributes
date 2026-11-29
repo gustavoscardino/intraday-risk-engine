@@ -1,0 +1,2 @@
+# Emscripten packages multiple input files into this byte-addressed archive.
+dashboard/engine/*.data binary

@@ -33,7 +33,7 @@ function call(fn, args) {
 }
 
 export const DEFAULT_RUN = {
-  dataset: 'b3_real', ticker: 'PETR4', windowDays: 30, confidence: 0.99,
+  dataset: 'b3_real', ticker: 'PETR4', windowDays: 40, confidence: 0.99,
   lambda: 0, diurnal: true, exposure: 100000, benchmarkUpdates: 200000,
 };
 

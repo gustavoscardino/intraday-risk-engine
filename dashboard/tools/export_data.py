@@ -1,17 +1,13 @@
 """Exports the repository's results to the dashboard's JSON files (dashboard/data/).
 
-Reads what the engines already wrote and versioned:
-  realized_caviar/comparison/   matched comparison over every stock (tools/compare_all.py)
-  ewma/results/, garch_t/results/   backtests of the portfolio engines
-  atam/results/                 architecture evaluation (scorecard, findings, robustness)
-  data/*/assets.csv             the stocks of each dataset
-and copies the architecture diagrams (architecture/*.svg) to dashboard/assets/.
+Reads the matched single-stock results, stock lists and architecture diagrams.
 Rerun it whenever those results change:
 
     python dashboard/tools/export_data.py
 """
 import csv
 import json
+import re
 import shutil
 import subprocess
 from datetime import date
@@ -58,44 +54,27 @@ def main():
     write("datasets.json", datasets)
 
     # ---- matched comparison (native engine, every stock)
-    comp = REPO / "realized_caviar" / "comparison"
+    comp = REPO / "single_stock" / "comparison"
     report = (comp / "report.txt").read_text(encoding="utf-8").splitlines()
     code_line = next((l for l in report if l.startswith("Code:")), "")
+    windows = dict(re.findall(r"(synthetic|b3_real) (\d+) sessions", report[2]))
     write("comparison.json", {
         "summary": typed(rows(comp / "summary.csv")),
         "by_stock": typed(rows(comp / "by_stock.csv")),
         "by_hour": typed(rows(comp / "by_hour.csv")),
         "diebold_mariano": typed(rows(comp / "diebold_mariano.csv")),
-        "windows": {"synthetic": 60, "b3_real": 30},
+        "windows": {dataset: int(windows[dataset]) for dataset in datasets},
         "code": code_line.replace("Code: ", ""),
     })
 
-    # ---- portfolio engines (their own backtests)
-    portfolio = {}
-    for engine, runs in (("ewma", ("synthetic", "synthetic_degraded", "synthetic_degraded_nodq", "b3_real")),
-                         ("garch_t", ("synthetic", "synthetic_degraded", "b3_real"))):
-        for run in runs:
-            path = REPO / engine / "results" / run / "backtest_summary.csv"
-            if path.exists():
-                portfolio.setdefault(engine, {})[run] = typed(rows(path))
-    write("portfolio.json", portfolio)
-
-    # ---- ATAM
-    atam = REPO / "atam" / "results"
-    write("atam.json", {
-        "utility_tree": typed(rows(REPO / "atam" / "utility_tree.csv")),
-        "scorecard": typed(rows(atam / "scorecard.csv")),
-        "findings": typed(rows(atam / "findings.csv")),
-        "degraded_feed": typed(rows(atam / "robustness" / "degraded_feed.csv")),
-        "model_stage": typed(rows(atam / "performance" / "model_stage_benchmark.csv")),
+    write("evaluation.json", {
+        "feed_faults": typed(rows(comp / "feed_faults.csv")),
+        "xpet3_cost": typed(rows(comp / "xpet3_cost.csv")),
     })
 
-    # ---- diagrams
-    for name in ("00_visao_geral", "01_fluxo_de_dados", "03_ciclo_15min", "04_modulos_garch_t", "05_realized_caviar", "02_modulos"):
-        src = REPO / "architecture" / f"{name}.svg"
-        if src.exists():
-            shutil.copyfile(src, ASSETS / f"{name}.svg")
-            print(f"  assets/{name}.svg")
+    for name in ("replay.svg", "evaluation.svg"):
+        shutil.copyfile(REPO / "architecture" / name, ASSETS / name)
+        print(f"  assets/{name}")
 
     write("meta.json", {"generated": date.today().isoformat(), "commit": commit})
 
