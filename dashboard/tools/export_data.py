@@ -9,8 +9,6 @@ import csv
 import json
 import re
 import shutil
-import subprocess
-from datetime import date
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[2]
@@ -43,7 +41,6 @@ def write(name, obj):
 def main():
     OUT.mkdir(parents=True, exist_ok=True)
     ASSETS.mkdir(parents=True, exist_ok=True)
-    commit = subprocess.run(["git", "-C", str(REPO), "rev-parse", "--short", "HEAD"], capture_output=True, text=True).stdout.strip()
     print("exporting dashboard data")
 
     # ---- datasets
@@ -56,7 +53,6 @@ def main():
     # ---- matched comparison (native engine, every stock)
     comp = REPO / "single_stock" / "comparison"
     report = (comp / "report.txt").read_text(encoding="utf-8").splitlines()
-    code_line = next((l for l in report if l.startswith("Code:")), "")
     windows = dict(re.findall(r"(synthetic|b3_real) (\d+) sessions", report[2]))
     write("comparison.json", {
         "summary": typed(rows(comp / "summary.csv")),
@@ -64,7 +60,6 @@ def main():
         "by_hour": typed(rows(comp / "by_hour.csv")),
         "diebold_mariano": typed(rows(comp / "diebold_mariano.csv")),
         "windows": {dataset: int(windows[dataset]) for dataset in datasets},
-        "code": code_line.replace("Code: ", ""),
     })
 
     write("evaluation.json", {
@@ -76,7 +71,6 @@ def main():
         shutil.copyfile(REPO / "architecture" / name, ASSETS / name)
         print(f"  assets/{name}")
 
-    write("meta.json", {"generated": date.today().isoformat(), "commit": commit})
 
 
 if __name__ == "__main__":

@@ -5,7 +5,7 @@ import { fmt, t } from '../i18n.js';
 import { load } from '../data.js';
 import { DEFAULT_RUN, runComparison } from '../engine.js';
 import { Player, ReplaySource } from '../sources.js';
-import { BAD, MUTED, axis, baseOption, escapeHtml, makeChart, modelColor, sortModels, wilson } from '../charts.js';
+import { BAD, MUTED, axis, baseOption, disposeChart, escapeHtml, makeChart, modelColor, modelLine, sortModels, wilson } from '../charts.js';
 
 const WINDOW = { synthetic: 40, b3_real: 40 };
 const SESSIONS = { synthetic: 150, b3_real: 87 };
@@ -29,7 +29,7 @@ export async function init(root) {
 }
 
 export function render() {
-  if (chart) { chart.dispose(); chart = null; }
+  if (chart) { disposeChart(chart); chart = null; }
   const ds = params.dataset;
   el.innerHTML = `
     <h1>${t('rp.title')}</h1>
@@ -170,7 +170,7 @@ function setupChart() {
     series: [
       { name: t('rp.chart.ret'), type: 'bar', data: [], barCategoryGap: '15%', large: false },
       ...models.map((m) => ({ name: m, type: 'line', step: 'end', showSymbol: false, data: [],
-        lineStyle: { width: m === 'Realized-CAViaR' ? 2.2 : 1.4, color: modelColor(m) }, itemStyle: { color: modelColor(m) } })),
+        lineStyle: { width: 2, color: modelColor(m), type: modelLine(m) }, itemStyle: { color: modelColor(m) } })),
     ],
   }), true);
 }
@@ -194,7 +194,7 @@ function draw(i, force = false) {
   const f = run.forecasts;
   const models = sortModels(run.models);
   const upto = (arr, map) => arr.map((v, k) => (k <= i ? map(v, k) : null));
-  const bars = upto(f.y, (v, k) => (v == null ? null : { value: 100 * v, itemStyle: { color: pre.anyHit[k] ? BAD : '#B9C2CF' } }));
+  const bars = upto(f.y, (v, k) => (v == null ? null : { value: 100 * v, itemStyle: { color: pre.anyHit[k] ? BAD : '#c2c2c2' } }));
   const series = [{ data: bars }, ...models.map((m) => ({ data: upto(f.q[run.models.indexOf(m)], (v) => 100 * v) }))];
   const playing = player?.playing;
   const opt = { series };

@@ -2,35 +2,55 @@
 /* global echarts */
 
 export const MODEL_COLORS = {
-  'Realized-CAViaR': '#E07A2E',
-  'EWMA-N': '#93B7E3',
-  'EWMA-N (ref)': '#A8B1BF',
-  'EWMA-t': '#3D7CC9',
-  'GARCH-t': '#1B3A6B',
+  'Realized-CAViaR': '#a04d1e',
+  'EWMA-N': '#285b99',
+  'EWMA-N (ref)': '#818181',
+  'EWMA-t': '#1b754f',
+  'GARCH-t': '#772d77',
 };
-export const modelColor = (m) => MODEL_COLORS[m] || '#8A94A6';
+export const modelColor = (m) => MODEL_COLORS[m] || '#666666';
+const MODEL_LINES = {
+  'EWMA-N': 'solid',
+  'EWMA-t': 'dashed',
+  'GARCH-t': 'dotted',
+  'Realized-CAViaR': [8, 3, 2, 3],
+};
+
+export const modelLine = (model) => MODEL_LINES[model] || 'solid';
 export const MODEL_ORDER = ['Realized-CAViaR', 'EWMA-N', 'EWMA-t', 'GARCH-t'];
 export const sortModels = (ms) => [...ms].sort((a, b) => (MODEL_ORDER.indexOf(a) + 99 * (MODEL_ORDER.indexOf(a) < 0)) - (MODEL_ORDER.indexOf(b) + 99 * (MODEL_ORDER.indexOf(b) < 0)));
 
-export const INK = '#14213D';
-export const INK2 = '#33415C';
-export const MUTED = '#5A6478';
-export const GRID = '#EEF1F5';
-export const ACCENT = '#B5561A';
-export const BAD = '#B42318';
+export const INK = '#202020';
+export const INK2 = '#383838';
+export const MUTED = '#565656';
+export const GRID = '#eeeeee';
+export const ACCENT = '#484848';
+export const BAD = '#a52e3a';
+
+const observers = new WeakMap();
 
 export function makeChart(el) {
   const chart = echarts.init(el, null, { renderer: 'canvas' });
-  new ResizeObserver(() => chart.resize()).observe(el);
+  const observer = new ResizeObserver(([entry]) => {
+    if (!chart.isDisposed() && entry.contentRect.width && entry.contentRect.height) chart.resize();
+  });
+  observer.observe(el);
+  observers.set(chart, observer);
   return chart;
+}
+
+export function disposeChart(chart) {
+  observers.get(chart)?.disconnect();
+  observers.delete(chart);
+  chart.dispose();
 }
 
 export const textStyle = { fontFamily: '"Segoe UI", system-ui, -apple-system, Roboto, Arial, sans-serif', color: INK2 };
 
 export function axis(extra = {}) {
   return {
-    axisLine: { lineStyle: { color: '#C9D0DB' } },
-    axisTick: { lineStyle: { color: '#C9D0DB' } },
+    axisLine: { lineStyle: { color: '#cccccc' } },
+    axisTick: { lineStyle: { color: '#cccccc' } },
     axisLabel: { color: MUTED },
     splitLine: { lineStyle: { color: GRID } },
     nameTextStyle: { color: MUTED },
@@ -41,9 +61,11 @@ export function axis(extra = {}) {
 export function baseOption(extra = {}) {
   return {
     textStyle,
-    animationDuration: 400,
+    color: Object.values(MODEL_COLORS),
+    animation: !window.matchMedia('(prefers-reduced-motion: reduce)').matches,
+    animationDuration: 300,
     grid: { left: 60, right: 24, top: 36, bottom: 44 },
-    tooltip: { trigger: 'axis', backgroundColor: '#fff', borderColor: '#D5DAE3', textStyle: { color: INK } },
+    tooltip: { trigger: 'axis', backgroundColor: '#fff', borderColor: '#d1d1d1', textStyle: { color: INK } },
     ...extra,
   };
 }

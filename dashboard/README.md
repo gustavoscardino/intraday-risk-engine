@@ -1,15 +1,14 @@
 # Painel: VaR intradiário
 
-Site estático (sem etapa de build) que apresenta o TCC. Ele tem seis abas:
+Site estático (sem etapa de build) que apresenta o TCC. Ele tem cinco abas:
 
-- **Visão geral**
+- **Visão geral:** resultados, desenho do estudo, método e limitações.
 - **Como funcionam:** gráficos interativos de cada modelo.
 - **Replay interativo:** o motor C++ compilado para WebAssembly roda no navegador.
 - **Comparação:** os resultados nativos das 30 ações, com Diebold–Mariano.
 - **Arquitetura e qualidade:** diagramas, custo computacional e resultados dos testes com falhas.
-- **Método e limitações**
 
-O painel tem duas línguas, português (padrão) e inglês, com um botão no topo.
+A interface pública do painel está em inglês.
 
 ## Rodar localmente
 
@@ -40,11 +39,11 @@ O `vercel.json` define o tipo `application/wasm` e o cache dos arquivos do motor
 
 ```text
 dashboard/
-├── index.html              página única com as seis abas
+├── index.html              página única com as cinco abas
 ├── css/style.css
 ├── js/
 │   ├── app.js              roteador por hash (#overview, #how, ...), carrega cada aba sob demanda
-│   ├── i18n.js, strings.js textos em PT e EN; t('chave', {variáveis})
+│   ├── i18n.js, strings.js textos em inglês; t('chave', {variáveis})
 │   ├── data.js             lê data/*.json
 │   ├── engine.js           cliente do worker: runComparison(), tailFactors()
 │   ├── engine.worker.js    carrega engine/rcaviar.js (WebAssembly) num Web Worker

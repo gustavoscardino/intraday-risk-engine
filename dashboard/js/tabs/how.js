@@ -1,9 +1,9 @@
 // How the models work: interactive explanations. EWMA weights and the GARCH shock response are
 // computed here from their formulas; the Normal x t tail uses the engine's own VaR/ES factors;
-// the CAViaR recursion and the intraday profile come from a real run of the WebAssembly engine.
+// the CAViaR recursion comes from a real run of the WebAssembly engine.
 import { fmt, t } from '../i18n.js';
 import { DEFAULT_RUN, runComparison, tailFactors } from '../engine.js';
-import { ACCENT, INK, MUTED, axis, baseOption, makeChart, modelColor, sortModels } from '../charts.js';
+import { ACCENT, INK, MUTED, axis, baseOption, disposeChart, makeChart, modelColor, modelLine, sortModels } from '../charts.js';
 
 let el;
 let charts = [];
@@ -17,7 +17,7 @@ export async function init(root) {
     .catch((e) => { const s = el.querySelector('#how-status'); if (s) s.textContent = `${t('app.error')}: ${e.message}`; });
 }
 
-function clear() { charts.forEach((c) => c.dispose()); charts = []; }
+function clear() { charts.forEach(disposeChart); charts = []; }
 const chart = (id) => { const c = makeChart(el.querySelector(id)); charts.push(c); return c; };
 
 export function render() {
@@ -27,7 +27,7 @@ export function render() {
     <p class="lead">${t('how.lead')}</p>
 
     <div class="section card">
-      <h2>1 · EWMA</h2>
+      <h2>EWMA</h2>
       <p>${t('how.ewma.text')}</p>
       <p class="formula">σ²(t) = λ · σ²(t−1) + (1 − λ) · r²(t)</p>
       <div class="slider-row"><label for="how-lambda">λ</label><input id="how-lambda" type="range" min="0.80" max="0.995" step="0.005" value="${state.lambda}"><output id="how-lambda-out"></output></div>
@@ -36,7 +36,7 @@ export function render() {
     </div>
 
     <div class="section card">
-      <h2>2 · GARCH(1,1)-t</h2>
+      <h2>GARCH(1,1)-t</h2>
       <p>${t('how.garch.text')}</p>
       <p class="formula">h(t) = ω + α · ε²(t−1) + β · h(t−1)&nbsp;&nbsp;&nbsp;&nbsp;ε = √h · z,&nbsp;&nbsp;z ~ t(ν)</p>
       <div class="grid grid-2">
@@ -48,10 +48,10 @@ export function render() {
     </div>
 
     <div class="section card">
-      <h2>3 · ${t('how.tail.title')}</h2>
+      <h2>${t('how.tail.title')}</h2>
       <p>${t('how.tail.text')}</p>
       <div class="controls">
-        <div class="slider-row" style="flex:1;min-width:260px"><label for="how-nu">ν</label><input id="how-nu" type="range" min="3" max="30" step="1" value="${state.nu}"><output id="how-nu-out"></output></div>
+        <div class="slider-row tail-slider"><label for="how-nu">ν</label><input id="how-nu" type="range" min="3" max="30" step="1" value="${state.nu}"><output id="how-nu-out"></output></div>
         <label class="field">${t('how.tail.conf')}
           <select id="how-conf">${[0.95, 0.975, 0.99].map((c) => `<option value="${c}" ${c === state.conf ? 'selected' : ''}>${fmt.pct(c, 1)}</option>`).join('')}</select></label>
       </div>
@@ -60,26 +60,19 @@ export function render() {
     </div>
 
     <div class="section card">
-      <h2>4 · Realized-CAViaR</h2>
+      <h2>Realized-CAViaR</h2>
       <p>${t('how.caviar.text')}</p>
       <p class="formula">q(t+1) = β₀ + β₁ · q(t) + β₂ · |R(t)| + β₃ · √RV(t)&nbsp;&nbsp;&nbsp;&nbsp;R = Σ r,&nbsp;&nbsp;RV = Σ r²&nbsp;&nbsp;(${t('how.caviar.window')})</p>
       <p class="status ${run ? '' : 'busy'}" id="how-status">${run ? t('how.example', { ticker: run.ticker, ms: fmt.num(run.elapsed_ms / 1000, 1) }) : t('how.loading')}</p>
       <div class="controls"><label class="field">${t('how.caviar.day')}<select id="how-day"></select></label></div>
       <div id="how-caviar" class="chart tall"></div>
       <p class="small" id="how-caviar-betas"></p>
-    </div>
-
-    <div class="section card">
-      <h2>5 · ${t('how.diurnal.title')}</h2>
-      <p>${t('how.diurnal.text')}</p>
-      <div id="how-diurnal" class="chart short"></div>
     </div>`;
 
   ewma();
   garch();
   tail();
   caviar();
-  diurnal();
 }
 
 // ---------------------------------------------------------------- EWMA weights
@@ -126,7 +119,7 @@ function garch() {
       tooltip: { trigger: 'axis', valueFormatter: (v) => fmt.num(v, 2) + '×' },
       xAxis: { type: 'category', data: k.map(String), name: t('how.garch.x'), nameLocation: 'middle', nameGap: 28, ...axis() },
       yAxis: { type: 'value', name: t('how.garch.y'), min: 0, ...axis() },
-      series: [{ type: 'line', data: h, showSymbol: false, lineStyle: { width: 2.5, color: modelColor('GARCH-t') }, areaStyle: { color: 'rgba(27,58,107,.08)' },
+      series: [{ type: 'line', data: h, showSymbol: false, lineStyle: { width: 2.5, color: modelColor('GARCH-t') }, areaStyle: { color: 'rgba(32,32,32,.08)' },
         markLine: { silent: true, symbol: 'none', lineStyle: { type: 'dashed', color: MUTED }, label: { formatter: t('how.garch.longrun'), color: MUTED, position: 'insideEndTop' }, data: [{ yAxis: 1 }] } }],
     }), true);
     el.querySelector('#how-garch-note').textContent = t('how.garch.note', { p: fmt.num(p, 3), half: fmt.num(Math.log(0.5) / Math.log(p), 1) });
@@ -179,7 +172,7 @@ function tail() {
       yAxis: { type: 'log', min: 1e-7, name: t('how.tail.y'), ...axis({ axisLabel: { formatter: (v) => v.toExponential(0), color: MUTED } }) },
       series: [
         { ...series(t('how.tail.normal'), modelColor('EWMA-N'), normalPdf, false), markLine: { silent: true, symbol: 'none', lineStyle: { type: 'dashed', width: 1.5 }, data: marks } },
-        series(t('how.tail.student', { nu }), modelColor('EWMA-t'), (z) => unitTPdf(z, nu), false),
+        series(t('how.tail.student', { nu }), modelColor('EWMA-t'), (z) => unitTPdf(z, nu), true),
       ],
     }), true);
     el.querySelector('#how-tail-note').innerHTML = n && s ? t('how.tail.note', {
@@ -221,10 +214,10 @@ function caviar() {
         { type: 'value', gridIndex: 1, name: t('how.caviar.y2'), ...axis() },
       ],
       series: [
-        { name: t('how.caviar.ret'), type: 'bar', data: idx.map((i) => pct(f.y[i])), itemStyle: { color: '#C9D0DB' }, xAxisIndex: 0, yAxisIndex: 0 },
+        { name: t('how.caviar.ret'), type: 'bar', data: idx.map((i) => pct(f.y[i])), itemStyle: { color: '#cccccc' }, xAxisIndex: 0, yAxisIndex: 0 },
         ...models.map((m) => ({ name: m, type: 'line', step: 'end', showSymbol: false, data: idx.map((i) => pct(f.q[run.models.indexOf(m)][i])),
-          lineStyle: { width: m === 'Realized-CAViaR' ? 3 : 1.5, color: modelColor(m) }, itemStyle: { color: modelColor(m) }, xAxisIndex: 0, yAxisIndex: 0 })),
-        { name: '|R|', type: 'bar', data: idx.map((i) => pct(Math.abs(f.R[i]))), itemStyle: { color: '#F2C29A' }, xAxisIndex: 1, yAxisIndex: 1 },
+          lineStyle: { width: 2.25, color: modelColor(m), type: modelLine(m) }, itemStyle: { color: modelColor(m) }, xAxisIndex: 0, yAxisIndex: 0 })),
+        { name: '|R|', type: 'bar', data: idx.map((i) => pct(Math.abs(f.R[i]))), itemStyle: { color: '#bdbdbd' }, xAxisIndex: 1, yAxisIndex: 1 },
         { name: '√RV', type: 'line', data: idx.map((i) => pct(Math.sqrt(f.RV[i]))), showSymbol: false, lineStyle: { color: ACCENT, width: 2 }, itemStyle: { color: ACCENT }, xAxisIndex: 1, yAxisIndex: 1 },
       ],
     }), true);
@@ -237,20 +230,6 @@ function caviar() {
   };
   sel.addEventListener('change', draw);
   draw();
-}
-
-// ---------------------------------------------------------------- intraday profile
-function diurnal() {
-  if (!run || !run.diurnal_profile.length) return;
-  const c = chart('#how-diurnal');
-  const labels = run.diurnal_profile.map((_, k) => { const m = 600 + 15 * (k + 1); return `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`; });
-  c.setOption(baseOption({
-    tooltip: { trigger: 'axis', valueFormatter: (v) => fmt.num(v, 2) + '×' },
-    xAxis: { type: 'category', data: labels, name: t('how.diurnal.x'), nameLocation: 'middle', nameGap: 28, ...axis() },
-    yAxis: { type: 'value', name: t('how.diurnal.y'), ...axis() },
-    series: [{ type: 'bar', data: run.diurnal_profile, itemStyle: { color: modelColor('GARCH-t') },
-      markLine: { silent: true, symbol: 'none', lineStyle: { type: 'dashed', color: MUTED }, label: { formatter: '1×', color: MUTED, position: 'insideEndTop' }, data: [{ yAxis: 1 }] } }],
-  }), true);
 }
 
 function medianOf(v) {

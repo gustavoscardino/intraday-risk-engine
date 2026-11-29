@@ -1,70 +1,226 @@
-// Overview: the research question, one card per model and the findings, computed from the
-// native comparison over every stock (data/comparison.json).
 import { fmt, t } from '../i18n.js';
-import { load, modelKey } from '../data.js';
-import { escapeHtml, modelColor, sortModels } from '../charts.js';
+import { load } from '../data.js';
+import { escapeHtml, modelColor } from '../charts.js';
 
-let el;
-let comp;
+const MODELS = ['EWMA-N', 'EWMA-t', 'GARCH-t', 'Realized-CAViaR'];
+const STEPS = ['prices', 'checks', 'update', 'threshold', 'score'];
+const TESTS = ['rate', 'coverage', 'clustering', 'loss', 'pairwise'];
+const TARGET = 0.01;
+let el, comparison, evaluation, chartMax;
+let dataset = 'b3_real';
+
+const modelLabel = (model) => model === 'EWMA-N' ? 'EWMA-Normal' : model;
 
 export async function init(root) {
   el = root;
-  comp = await load('comparison');
+  [comparison, evaluation] = await Promise.all([load('comparison'), load('evaluation')]);
+  chartMax = Math.max(.025, ...comparison.summary.map(({ rate }) => rate));
   render();
 }
 
-const row = (ds, m) => comp.summary.find((s) => s.dataset === ds && s.model === m);
-function card(m) {
-  const s = row('synthetic', m), b = row('b3_real', m);
-  return `<div class="card kpi">
-    <div class="model"><span class="dot" style="background:${modelColor(m)}"></span>${escapeHtml(m)}</div>
-    <p class="sub">${t(`model.${modelKey(m)}.short`)}</p>
-    <div class="big">${fmt.pct(s.rate)} <span class="sub">· ${fmt.pct(b.rate)}</span></div>
-    <p class="sub">${t('ov.kpi.rate')}</p>
-    <dl>
-      <dt>${t('ov.kpi.kupiec')}</dt><dd>${s.kupiec_rejections}/${s.stocks} · ${b.kupiec_rejections}/${b.stocks}</dd>
-      <dt>${t('ov.kpi.pinball')}</dt><dd>${fmt.num(1e4 * s.mean_pinball, 3)} · ${fmt.num(1e4 * b.mean_pinball, 3)}</dd>
-      <dt>${t('ov.kpi.best')}</dt><dd>${s.lowest_pinball_stocks} · ${b.lowest_pinball_stocks}</dd>
-      <dt>${t('ov.kpi.cost')}</dt><dd>${fmt.num(b.median_latency_ns, 0)} ns · ${fmt.int(b.state_bytes)} B</dd>
-    </dl>
+function rates() {
+  const summary = comparison.summary.filter((row) => row.dataset === dataset);
+  const closest = summary.reduce((best, row) =>
+    Math.abs(row.rate - TARGET) < Math.abs(best.rate - TARGET) ? row : best);
+  return MODELS.map((model) => {
+    const row = summary.find((item) => item.model === model);
+    return `<tr class="${row === closest ? 'closest' : ''}">
+      <th scope="row">${modelLabel(model)}</th>
+      <td class="rate-track-cell" aria-hidden="true">
+        <div class="rate-track" style="--model-color:${modelColor(model)}"><span style="width:${100 * row.rate / chartMax}%"></span></div>
+      </td>
+      <td class="rate-value">${fmt.pct(row.rate)}</td>
+    </tr>`;
+  }).join('');
+}
+
+function b3Results() {
+  const results = comparison.summary.filter((row) => row.dataset === 'b3_real');
+  const faults = evaluation.feed_faults.filter((row) => row.dataset === 'b3_real' && row.scenario === 'combined');
+  return MODELS.map((model) => {
+    const accuracy = results.find((row) => row.model === model);
+    const fault = faults.find((row) => row.model === model);
+    const cost = evaluation.xpet3_cost.filter((row) => row.model === model);
+    const middleRun = (key) => cost.map((row) => row[key]).sort((a, b) => a - b)[Math.floor(cost.length / 2)];
+    return {
+      ...accuracy,
+      update: middleRun('mean_ns'),
+      fit: middleRun('median_fit_ms'),
+      state: middleRun('state_bytes'),
+      affected: fault.shifted / fault.comparable,
+      missing: fault.clean_only / fault.clean,
+    };
+  });
+}
+
+function findings(results) {
+  const lowestLoss = results.reduce((best, row) => row.mean_pinball < best.mean_pinball ? row : best);
+  const normal = results.find(({ model }) => model === 'EWMA-N');
+  const student = results.find(({ model }) => model === 'EWMA-t');
+  const caviar = results.find(({ model }) => model === 'Realized-CAViaR');
+  const affected = results.map((row) => row.affected);
+  return [
+    {
+      key: 'accuracy',
+      number: `${lowestLoss.lowest_pinball_stocks} / ${lowestLoss.stocks}`,
+      body: t('ov.accuracy.body', { model: lowestLoss.model, rate: fmt.pct(lowestLoss.rate) }),
+      detail: t('ov.accuracy.detail', { drop: fmt.pct(1 - student.exceptions / normal.exceptions, 0) }),
+      href: '#compare',
+    },
+    {
+      key: 'cost',
+      number: `${fmt.num(caviar.update, 1)} ns`,
+      body: t('ov.cost.body', { fit: fmt.num(caviar.fit, 1) }),
+      detail: t('ov.cost.detail', { bytes: fmt.int(caviar.state) }),
+      href: '#quality/cost',
+    },
+    {
+      key: 'faults',
+      number: `${fmt.num(100 * Math.min(...affected), 0)}–${fmt.pct(Math.max(...affected), 0)}`,
+      body: t('ov.faults.body', { missing: fmt.pct(results[0].missing, 0) }),
+      detail: t('ov.faults.detail'),
+      href: '#quality/faults',
+    },
+  ];
+}
+
+function scorecard(results) {
+  const metrics = [
+    { key: 'loss', value: (row) => row.mean_pinball, format: (value) => fmt.num(value * 1e4, 3) },
+    { key: 'update', value: (row) => row.update, format: (value) => fmt.num(value, 1) },
+    { key: 'fit', value: (row) => row.fit, format: (value) => fmt.num(value, 2) },
+    { key: 'faults', value: (row) => row.affected, format: (value) => fmt.pct(value, 2) },
+  ].map((metric) => ({ ...metric, minimum: Math.min(...results.map(metric.value)) }));
+  return `<div class="card overview-scorecard">
+    <div class="table-wrap" tabindex="0" role="region" aria-labelledby="overview-scorecard">
+      <table aria-describedby="overview-scorecard-note">
+        <thead><tr>
+          <th scope="col">${t('tbl.model')}</th>
+          ${metrics.map(({ key }) => `<th scope="col" class="num">${t(`ov.score.${key}`)}</th>`).join('')}
+        </tr></thead>
+        <tbody>${results.map((row) => `<tr>
+          <th scope="row">${modelLabel(row.model)}</th>
+          ${metrics.map(({ value, format, minimum }) => {
+            const current = value(row);
+            const label = format(current);
+            return `<td class="num">${current === minimum ? `<strong>${label}</strong>` : label}</td>`;
+          }).join('')}
+        </tr>`).join('')}</tbody>
+      </table>
+    </div>
+    <p id="overview-scorecard-note">${t('ov.score.note')}</p>
   </div>`;
 }
 
 export function render() {
-  const models = sortModels([...new Set(comp.summary.map((s) => s.model))]);
-  const en = row('synthetic', 'EWMA-N'), et = row('synthetic', 'EWMA-t'), gs = row('synthetic', 'GARCH-t');
-  const best = [...comp.summary.filter((s) => s.dataset === 'b3_real')].sort((a, b) => a.mean_pinball - b.mean_pinball)[0];
-  const findings = [
-    t('ov.f.tail', { n: en.kupiec_rejections, t: et.kupiec_rejections, stocks: en.stocks, rn: fmt.pct(en.rate), rt: fmt.pct(et.rate) }),
-    t('ov.f.garch', { rate: fmt.pct(gs.rate), rej: gs.kupiec_rejections, stocks: gs.stocks }),
-    t('ov.f.b3', { best: escapeHtml(best.model), rate: fmt.pct(best.rate) }),
-    t('ov.f.caveat'),
-  ];
+  const total = ['b3_real', 'synthetic'].reduce((count, ds) =>
+    count + comparison.summary.find((row) => row.dataset === ds).stocks, 0);
+  const results = b3Results();
+
   el.innerHTML = `
-    <h1>${t('ov.title')}</h1>
-    <p class="lead">${t('ov.lead')}</p>
-    <div class="note callout">${t('ov.question')}</div>
-    <div class="section">
-      <h2>${t('ov.models')}</h2>
-      <p class="muted">${t('ov.models.lead')}</p>
-      <div class="grid grid-4">${models.map(card).join('')}</div>
-    </div>
-    <div class="section grid grid-2">
-      <div class="card"><h3>${t('ov.findings')}</h3><ul>${findings.map((f) => `<li>${f}</li>`).join('')}</ul></div>
-      <div class="card"><h3>${t('ov.where')}</h3>
-        <ul>
-          <li>${t('ov.go.how')}</li>
-          <li>${t('ov.go.replay')}</li>
-          <li>${t('ov.go.compare')}</li>
-          <li>${t('ov.go.quality')}</li>
-          <li>${t('ov.go.method')}</li>
-        </ul>
-        <p class="small muted">${t('ov.source', { code: escapeHtml(String(comp.code).replace(/\.+$/, '')) })}</p>
+    <header class="research-masthead">
+      <p class="research-affiliation">${t('ov.affiliation')}</p>
+      <h1>${t('ov.title')} <span>${t('ov.subtitle')}</span></h1>
+      <p class="research-byline">Gabriel Corteletti Prezotti Palassi, Gustavo Hess Vaz de Lima, Gustavo Scardino</p>
+      <nav class="research-links" aria-label="${escapeHtml(t('ov.contents'))}">
+        <a href="#overview/methodology">${t('ov.method')}</a>
+        <a href="#overview/results">${t('ov.findings')}</a>
+        <a href="#replay">${t('ov.replay')}</a>
+      </nav>
+    </header>
+
+    <section class="overview-section research-abstract" aria-labelledby="overview-abstract">
+      <h2 id="overview-abstract">${t('ov.abstract.title')}</h2>
+      <p>${t('ov.abstract.body')}</p>
+      <p>${t('ov.abstract.results')}</p>
+      <p>${t('ov.definition')}</p>
+    </section>
+
+    <dl class="study-facts">
+      <div><dt>${t('ov.stocks')}</dt><dd>${fmt.int(total)}</dd></div>
+      <div><dt>${t('ov.horizon')}</dt><dd>${t('ov.minutes')}</dd></div>
+      <div><dt>${t('ov.window')}</dt><dd>${fmt.int(comparison.windows.b3_real)}</dd></div>
+      <div><dt>${t('ov.confidence')}</dt><dd>${fmt.pct(1 - TARGET, 0)}</dd></div>
+    </dl>
+
+    <aside class="var-example">
+      <h2>${t('ov.example.title')}</h2>
+      <p>${t('ov.example.body')}</p>
+    </aside>
+
+    <section class="overview-section" id="overview-methodology" aria-labelledby="overview-method">
+      <h2 id="overview-method">${t('ov.method')}</h2>
+      <p class="overview-intro">${t('ov.design.body')}</p>
+      <ol class="overview-flow" aria-label="${escapeHtml(t('ov.flow.label'))}">
+        ${STEPS.map((step) => `<li>${t(`ov.flow.${step}`)}</li>`).join('')}
+      </ol>
+      <section class="card overview-tests">
+        <h3>${t('ov.eval.title')}</h3>
+        <dl>
+          ${TESTS.map((test) => `<div>
+            <dt>${t(`ov.test.${test}.title`)}</dt>
+            <dd>${t(`ov.test.${test}.body`)}</dd>
+          </div>`).join('')}
+        </dl>
+      </section>
+      <div class="grid grid-2 overview-method-notes">
+        <section class="card overview-limits">
+          <h3>${t('ov.limits.title')}</h3>
+          <p>${t('ov.limits.body')}</p>
+        </section>
+        <section class="card overview-limits">
+          <h3>${t('ov.inject.title')}</h3>
+          <p>${t('ov.inject.body')}</p>
+        </section>
       </div>
-    </div>
-    <div class="section">
-      <h2>${t('ov.arch')}</h2>
-      <p class="muted">${t('ov.arch.lead')}</p>
-      <img class="diagram" src="assets/replay.svg" alt="${escapeHtml(t('ov.arch.alt'))}">
-    </div>`;
+    </section>
+
+    <section class="overview-section" aria-labelledby="overview-models">
+      <h2 id="overview-models">${t('ov.models.title')}</h2>
+      <p class="overview-intro">${t('ov.models.intro')}</p>
+      <div class="grid grid-2 model-grid">
+        ${MODELS.map((model, i) => `<article class="card overview-model">
+          <h3>${modelLabel(model)}</h3>
+          <p>${t(`ov.models.${['normal', 'student', 'garch', 'caviar'][i]}`)}</p>
+        </article>`).join('')}
+      </div>
+      <a class="text-link overview-more" href="#how">${t('ov.models.link')} <span aria-hidden="true">↗</span></a>
+    </section>
+
+    <section class="overview-section" id="overview-results" aria-labelledby="overview-findings">
+      <h2 id="overview-findings">${t('ov.findings')}</h2>
+      <figure class="rate-panel" aria-labelledby="overview-rate-title" style="--target-position:${100 * TARGET / chartMax}%">
+        <div class="rate-panel-head">
+          <figcaption id="overview-rate-title">${t('ov.rate')}</figcaption>
+          <div class="rate-tabs" role="group" aria-label="${escapeHtml(t('rp.dataset'))}">
+            ${['b3_real', 'synthetic'].map((ds) => `<button type="button" data-rate-dataset="${ds}" aria-pressed="${ds === dataset}">${t(`ov.dataset.${ds}`)}</button>`).join('')}
+          </div>
+        </div>
+        <p class="rate-description">${t('ov.rate.note')}</p>
+        <table class="rate-table" aria-labelledby="overview-rate-title" aria-describedby="overview-rate-target">
+          <tbody>${rates()}</tbody>
+        </table>
+        <div class="rate-legend" id="overview-rate-target"><span aria-hidden="true"></span>${t('ov.target')}</div>
+      </figure>
+      <div class="grid grid-3 findings-grid">
+        ${findings(results).map(({ key, number, body, detail, href }) => `<article class="card result-card">
+          <h3>${t(`ov.${key}.title`)}</h3>
+          <p class="result-number">${number}</p>
+          <p class="result-body">${body}</p>
+          <p class="result-body result-detail">${detail}</p>
+          <a class="text-link" href="${href}">${t(`ov.${key}.link`)} <span aria-hidden="true">↗</span></a>
+        </article>`).join('')}
+      </div>
+      <h3 class="scorecard-title" id="overview-scorecard">${t('ov.score.title')}</h3>
+      ${scorecard(results)}
+      <p class="overview-evidence">${t('ov.score.interpretation')}</p>
+    </section>`;
+
+  const buttons = el.querySelectorAll('[data-rate-dataset]');
+  const tableBody = el.querySelector('.rate-table tbody');
+  buttons.forEach((button) => button.addEventListener('click', () => {
+    dataset = button.dataset.rateDataset;
+    buttons.forEach((option) => option.setAttribute('aria-pressed', String(option === button)));
+    tableBody.innerHTML = rates();
+  }));
 }

@@ -5,6 +5,7 @@ import { escapeHtml, sortModels } from '../charts.js';
 
 let el;
 let evaluation;
+const openDiagrams = new Set();
 
 export async function init(root) {
   el = root;
@@ -38,25 +39,33 @@ export function render() {
   el.innerHTML = `
     <h1>${t('q.title')}</h1>
     <p class="lead">${t('q.lead')}</p>
-    <div class="section card">
-      <h2>${t('q.diagrams')}</h2>
-      <div class="grid grid-2">
-        <img class="diagram" src="assets/replay.svg" alt="${escapeHtml(t('q.diagram.replay'))}">
-        <img class="diagram" src="assets/evaluation.svg" alt="${escapeHtml(t('q.diagram.evaluation'))}">
-      </div>
-    </div>
-    <div class="section card">
+    <div class="section card" id="quality-cost">
       <h2>${t('q.cost')}</h2>
       <p class="muted">${t('q.cost.note')}</p>
       <div class="table-wrap"><table><thead><tr><th>${t('tbl.model')}</th>
         <th class="num">${t('q.cost.update')}</th><th class="num">${t('q.cost.fit')}</th></tr></thead>
         <tbody>${costRows()}</tbody></table></div>
     </div>
-    <div class="section card">
+    <div class="section card" id="quality-faults">
       <h2>${t('q.robust')}</h2>
       <p class="muted">${t('q.robust.note')}</p>
       <div class="table-wrap"><table><thead><tr><th>${t('q.dataset')}</th><th>${t('q.scenario')}</th><th>${t('tbl.model')}</th>
         <th class="num">${t('q.affected')}</th><th class="num">${t('q.missing')}</th></tr></thead>
         <tbody>${faultRows()}</tbody></table></div>
-    </div>`;
+    </div>
+    <section class="section">
+      <h2>${t('q.diagrams')}</h2>
+      <div class="diagram-list">
+        ${['replay', 'evaluation'].map((diagram) => `<details class="card" data-diagram="${diagram}" ${openDiagrams.has(diagram) ? 'open' : ''}>
+          <summary>${t(`q.diagram.${diagram}`)}</summary>
+          <img class="diagram" src="assets/${diagram}.svg" alt="${escapeHtml(t(`q.diagram.${diagram}`))}">
+        </details>`).join('')}
+      </div>
+    </section>`;
+  el.querySelectorAll('details[data-diagram]').forEach((details) => {
+    details.addEventListener('toggle', () => {
+      if (details.open) openDiagrams.add(details.dataset.diagram);
+      else openDiagrams.delete(details.dataset.diagram);
+    });
+  });
 }
