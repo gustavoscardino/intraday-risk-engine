@@ -10,6 +10,3 @@ export function load(name) {
   }
   return cache.get(name);
 }
-
-// Short key of a model name, for strings and colors: "Realized-CAViaR" -> "realizedcaviar".
-export const modelKey = (m) => m.toLowerCase().replace(/[^a-z]/g, '');

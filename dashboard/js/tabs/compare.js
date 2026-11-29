@@ -2,7 +2,7 @@
 // interval, per-stock pinball loss, Diebold-Mariano tests, quality x cost, and time of day.
 import { fmt, t } from '../i18n.js';
 import { load } from '../data.js';
-import { MUTED, axis, baseOption, escapeHtml, makeChart, modelColor, sortModels, wilson } from '../charts.js';
+import { MUTED, axis, baseOption, disposeChart, escapeHtml, makeChart, modelColor, modelLine, sortModels, wilson } from '../charts.js';
 
 let el, comp, charts = [];
 let ds = 'b3_real';
@@ -16,7 +16,7 @@ export async function init(root) {
 const chart = (id) => { const c = makeChart(el.querySelector(id)); charts.push(c); return c; };
 
 export function render() {
-  charts.forEach((c) => c.dispose());
+  charts.forEach(disposeChart);
   charts = [];
   const sum = comp.summary.filter((s) => s.dataset === ds);
   const models = sortModels(sum.map((s) => s.model));
@@ -47,8 +47,7 @@ export function render() {
     <div class="section card">
       <h3>${t('cmp.heat')}</h3><p class="small muted">${t('cmp.heat.note')}</p>
       <div id="c-heat" class="chart" style="height:${Math.max(360, 26 * stocks + 90)}px"></div>
-    </div>
-    <p class="small muted">${t('ov.source', { code: escapeHtml(String(comp.code).replace(/\.+$/, '')) })}</p>`;
+    </div>`;
 
   el.querySelectorAll('[data-ds]').forEach((b) => b.addEventListener('click', () => { ds = b.dataset.ds; render(); }));
   rate(sum, models);
@@ -79,23 +78,33 @@ function rate(sum, models) {
   const data = models.map((m) => { const s = sum.find((x) => x.model === m); const [lo, hi] = wilson(s.exceptions, s.n); return { m, r: s.rate, lo, hi }; });
   const expected = sum[0].expected_rate;
   c.setOption(baseOption({
-    tooltip: { trigger: 'item', formatter: (p) => { const d = data[p.dataIndex]; return `<b>${escapeHtml(d.m)}</b><br>${fmt.pct(d.r)} [${fmt.pct(d.lo)}–${fmt.pct(d.hi)}]`; } },
-    xAxis: { type: 'category', data: models, ...axis({ axisLabel: { color: MUTED, interval: 0 } }) },
-    yAxis: { type: 'value', min: 0, ...axis({ axisLabel: { formatter: (v) => fmt.pct(v, 1), color: MUTED } }) },
+    grid: { left: 105, right: 26, top: 30, bottom: 42 },
+    tooltip: { trigger: 'item', formatter: (p) => {
+      const d = data[p.dataIndex];
+      return `<b>${escapeHtml(d.m)}</b><br>${fmt.pct(d.r)} [${fmt.pct(d.lo)}–${fmt.pct(d.hi)}]`;
+    } },
+    xAxis: { type: 'value', min: 0, ...axis({ axisLabel: { formatter: (v) => fmt.pct(v, 1), color: MUTED } }) },
+    yAxis: { type: 'category', inverse: true, data: models, ...axis({
+      axisLabel: { color: MUTED, interval: 0, fontSize: 11 },
+      axisTick: { show: false },
+      axisLine: { show: false },
+    }) },
     series: [
-      { type: 'bar', data: data.map((d) => ({ value: d.r, itemStyle: { color: modelColor(d.m) } })), barWidth: '45%',
-        label: { show: true, position: 'insideTop', formatter: (p) => fmt.pct(p.value), color: '#fff', fontWeight: 700 },
-        markLine: { silent: true, symbol: 'none', lineStyle: { type: 'dashed', color: '#B5561A', width: 2 },
-          label: { formatter: t('cmp.expected', { r: fmt.pct(expected, 0) }), color: '#B5561A', position: 'insideEndTop' }, data: [{ yAxis: expected }] } },
+      { type: 'bar', data: data.map((d) => ({ value: d.r, itemStyle: { color: modelColor(d.m), borderRadius: [0, 4, 4, 0] } })),
+        barMaxWidth: 32,
+        label: { show: true, position: 'insideLeft', formatter: (p) => fmt.pct(p.value), color: '#fff', fontWeight: 700 },
+        markLine: { silent: true, symbol: 'none', lineStyle: { type: 'dashed', color: '#484848', width: 2 },
+          label: { show: false }, data: [{ xAxis: expected }] } },
       { type: 'custom', name: 'CI', renderItem: (params, api) => {
-        const x = api.value(0), lo = api.coord([x, api.value(1)]), hi = api.coord([x, api.value(2)]), w = api.size([1, 0])[0] * 0.12;
-        const style = { stroke: '#14213D', lineWidth: 1.5 };
+        const y = api.value(0), lo = api.coord([api.value(1), y]), hi = api.coord([api.value(2), y]);
+        const h = Math.min(6, api.size([0, 1])[1] * 0.12);
+        const style = { stroke: '#202020', lineWidth: 1.5 };
         return { type: 'group', children: [
           { type: 'line', shape: { x1: lo[0], y1: lo[1], x2: hi[0], y2: hi[1] }, style },
-          { type: 'line', shape: { x1: lo[0] - w, y1: lo[1], x2: lo[0] + w, y2: lo[1] }, style },
-          { type: 'line', shape: { x1: hi[0] - w, y1: hi[1], x2: hi[0] + w, y2: hi[1] }, style },
+          { type: 'line', shape: { x1: lo[0], y1: lo[1] - h, x2: lo[0], y2: lo[1] + h }, style },
+          { type: 'line', shape: { x1: hi[0], y1: hi[1] - h, x2: hi[0], y2: hi[1] + h }, style },
         ] };
-      }, data: data.map((d, i) => [i, d.lo, d.hi]), z: 10, tooltip: { show: false } },
+      }, data: data.map((d, i) => [i, d.lo, d.hi]), encode: { x: [1, 2], y: 0 }, z: 10, tooltip: { show: false } },
     ],
   }));
 }
@@ -110,7 +119,7 @@ function cost(sum, models) {
     series: models.map((m) => {
       const s = sum.find((x) => x.model === m);
       return { name: m, type: 'scatter', symbolSize: 22, data: [[s.median_latency_ns, 1e4 * s.mean_pinball]], itemStyle: { color: modelColor(m), borderColor: '#fff', borderWidth: 2 },
-        label: { show: true, position: 'right', formatter: m, color: '#14213D', fontWeight: 600 } };
+        label: { show: true, position: 'top', formatter: m, color: '#202020', fontWeight: 600 } };
     }),
   }));
 }
@@ -136,9 +145,9 @@ function dm(models) {
     xAxis: { type: 'category', data: models, position: 'bottom', ...axis({ axisLabel: { color: MUTED, interval: 0, rotate: 20 } }), splitArea: { show: false } },
     yAxis: { type: 'category', data: models, inverse: true, ...axis({ axisLabel: { color: MUTED } }) },
     visualMap: { type: 'piecewise', show: false, dimension: 2, pieces: [
-      { value: 1, color: '#9CC3E8' }, { value: -1, color: '#F2C29A' }, { value: 0, color: '#EEF1F5' }] },
+      { value: 1, color: '#bababa' }, { value: -1, color: '#bababa' }, { value: 0, color: '#f1f1f1' }] },
     series: [{ type: 'heatmap', data: cells.map((x) => (x[2] == null ? [x[0], x[1], null] : x)),
-      label: { show: true, formatter: (p) => p.value[3] || '', color: '#14213D', fontSize: 12 }, itemStyle: { borderColor: '#fff', borderWidth: 2 } }],
+      label: { show: true, formatter: (p) => p.value[3] || '', color: '#202020', fontSize: 12 }, itemStyle: { borderColor: '#fff', borderWidth: 2 } }],
   }));
 }
 
@@ -154,8 +163,8 @@ function hour(models) {
     xAxis: { type: 'category', data: hours.map((h) => `${h}h–${h + 1}h`), ...axis() },
     yAxis: { type: 'value', min: 0, ...axis({ axisLabel: { formatter: (v) => fmt.pct(v, 1), color: MUTED } }) },
     series: models.map((m, k) => ({ name: m, type: 'line', symbolSize: 7, data: hours.map((h) => rows.find((r) => r.model === m && r.hour === h)?.rate ?? null),
-      lineStyle: { color: modelColor(m), width: 2 }, itemStyle: { color: modelColor(m) },
-      ...(k === 0 ? { markLine: { silent: true, symbol: 'none', lineStyle: { type: 'dashed', color: '#B5561A' }, label: { formatter: fmt.pct(expected, 0), color: '#B5561A' }, data: [{ yAxis: expected }] } } : {}) })),
+      lineStyle: { color: modelColor(m), type: modelLine(m), width: 2 }, itemStyle: { color: modelColor(m) },
+      ...(k === 0 ? { markLine: { silent: true, symbol: 'none', lineStyle: { type: 'dashed', color: '#484848' }, label: { formatter: fmt.pct(expected, 0), color: '#484848' }, data: [{ yAxis: expected }] } } : {}) })),
   }));
 }
 
@@ -182,8 +191,8 @@ function heat(models) {
     xAxis: { type: 'category', data: models, ...axis({ axisLabel: { color: MUTED, interval: 0 } }) },
     yAxis: { type: 'category', data: tickers, inverse: true, ...axis({ axisLabel: { color: MUTED } }) },
     visualMap: { dimension: 2, min: 0, max: Math.max(5, Math.ceil(max)), calculable: false, orient: 'horizontal', left: 'center', bottom: 6, itemHeight: 160,
-      inRange: { color: ['#FFFFFF', '#FBE3CF', '#F2A65F', '#B5561A'] }, text: [`+${Math.ceil(max)}%`, t('cmp.heat.best')], textStyle: { color: MUTED } },
-    series: [{ type: 'heatmap', data, label: { show: true, formatter: (p) => (p.value[2] < 0.05 ? '★' : `+${fmt.num(p.value[2], 1)}%`), color: '#14213D', fontSize: 11 },
+      inRange: { color: ['#FFFFFF', '#e8e8e8', '#bcbcbc', '#909090'] }, text: [`+${Math.ceil(max)}%`, t('cmp.heat.best')], textStyle: { color: MUTED } },
+    series: [{ type: 'heatmap', data, label: { show: true, formatter: (p) => (p.value[2] < 0.05 ? '★' : `+${fmt.num(p.value[2], 1)}%`), color: '#202020', fontSize: 11 },
       itemStyle: { borderColor: '#fff', borderWidth: 1 } }],
   }));
 }
