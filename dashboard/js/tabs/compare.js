@@ -40,7 +40,7 @@ export function render() {
 
     <div class="section grid grid-2">
       <div class="card"><h3>${t('cmp.dm')}</h3><p class="small muted">${t('cmp.dm.note')}</p><div id="c-dm" class="chart"></div>
-        <p class="small">${t('cmp.dm.bonf')}</p></div>
+      </div>
       <div class="card"><h3>${t('cmp.hour')}</h3><p class="small muted">${t('cmp.hour.note')}</p><div id="c-hour" class="chart"></div></div>
     </div>
 
@@ -118,21 +118,19 @@ function cost(sum, models) {
 function dm(models) {
   const c = chart('#c-dm');
   const pooled = comp.diebold_mariano.filter((r) => r.dataset === ds && r.scope === 'pooled');
-  const pairs = models.length * (models.length - 1) / 2;
-  const bonf = 0.05 / pairs;
   const cells = [];
   models.forEach((a, i) => models.forEach((b, j) => {
     if (i === j) { cells.push([j, i, null, '']); return; }
     const r = pooled.find((x) => (x.model_a === a && x.model_b === b) || (x.model_a === b && x.model_b === a));
     const diff = r.model_a === a ? r.mean_loss_diff : -r.mean_loss_diff;  // row model minus column model
-    const sig = r.p_value < 0.05;
-    cells.push([j, i, sig ? (diff < 0 ? 1 : -1) : 0, `${diff < 0 ? '▲' : '▼'} p ${fmt.p(r.p_value)}${r.p_value < bonf ? ' *' : ''}`, r.p_value, diff]);
+    const sig = r.p_holm < 0.05;
+    cells.push([j, i, sig ? (diff < 0 ? 1 : -1) : 0, `${diff < 0 ? '▲' : '▼'} p ${fmt.p(r.p_holm)}`, r.p_holm, diff]);
   }));
   c.setOption(baseOption({
     tooltip: { trigger: 'item', formatter: (p) => {
       if (p.value[2] == null) return '';
       const a = models[p.value[1]], b = models[p.value[0]];
-      return `${escapeHtml(a)} × ${escapeHtml(b)}<br>${t('cmp.dm.diff')}: ${fmt.num(1e4 * p.value[5], 4)} bp<br>p = ${fmt.p(p.value[4])}`;
+      return `${escapeHtml(a)} × ${escapeHtml(b)}<br>${t('cmp.dm.diff')}: ${fmt.num(1e4 * p.value[5], 4)} bp<br>p (Holm) = ${fmt.p(p.value[4])}`;
     } },
     grid: { left: 120, right: 20, top: 20, bottom: 70 },
     xAxis: { type: 'category', data: models, position: 'bottom', ...axis({ axisLabel: { color: MUTED, interval: 0, rotate: 20 } }), splitArea: { show: false } },

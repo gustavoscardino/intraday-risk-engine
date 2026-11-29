@@ -1,0 +1,25 @@
+---
+title: Single-stock replay
+config:
+  theme: neutral
+  flowchart:
+    htmlLabels: false
+---
+flowchart TB
+    prices["Recorded 15-minute prices and stock list"]
+    prepare["Align timestamps and screen price moves"]
+    history["Screened prices for the selected stock"]
+    observed["Observed next-bar return from recorded prices"]
+    fit["Fit all four models daily on the previous 40 sessions"]
+    subgraph models["One stock per run"]
+        direction LR
+        normal["EWMA-Normal"]
+        student["EWMA-t"]
+        garch["GARCH-t"]
+        caviar["Realized-CAViaR"]
+    end
+    forecasts["99% VaR for the same next 15-minute interval"]
+    score["Pair forecasts with observed returns when available"]
+    prices --> prepare --> history --> fit --> models
+    prices --> observed --> score
+    models --> forecasts --> score

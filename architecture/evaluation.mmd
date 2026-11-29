@@ -1,0 +1,21 @@
+---
+title: Single-stock evaluation
+config:
+  theme: neutral
+  flowchart:
+    htmlLabels: false
+---
+flowchart TB
+    replay["Matched replay on 15 simulated and 15 B3 stocks"]
+    subgraph evaluation["Three evaluation criteria"]
+        direction LR
+        accuracy["Forecast accuracy"]
+        cost["Computational cost"]
+        faults["Feed resilience"]
+    end
+    loss["Exceedances, quantile loss and paired loss tests"]
+    timing["XPET3 benchmark: model updates with prepared inputs and separate daily fits"]
+    pair["Reference and degraded replays: VaR shifts and missing forecasts"]
+    replay --> accuracy --> loss
+    replay --> cost --> timing
+    replay --> faults --> pair

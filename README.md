@@ -1,22 +1,27 @@
-# intraday-risk-engine
+# Intraday Value at Risk for Equities
 
-Low-latency streaming engine for intraday risk.
+This capstone compares **EWMA-Normal, EWMA-t, GARCH-t and Realized-CAViaR** in a shared single-stock replay. Every model estimates 99% Value at Risk for the same next 15-minute interval. The study uses 15 simulated stocks and 15 B3 stocks and evaluates forecast accuracy, computational cost and resilience to degraded price feeds.
 
-## Modules
+[Read the thesis](docs/thesis/main.pdf) · [View the architecture](architecture/) · [See the experimental results](single_stock/comparison/) · [Read the ATAM](single_stock/atam/)
 
-| Folder | What it is |
+| Directory | Contents |
 |---|---|
-| [`common/`](common/) | code shared by the three engines: the common model interface, the RiskMetrics baseline and the jump filter |
-| [`ewma/`](ewma/) | portfolio engine with the EWMA models (EWMA-N (ref), EWMA-N, EWMA-t) and a data-quality layer |
-| [`garch_t/`](garch_t/) | portfolio engine: GARCH(1,1)-t per asset, dynamic correlation, EVT tail, option book by Monte Carlo |
-| [`realized_caviar/`](realized_caviar/) | single-instrument engine: Realized-CAViaR against matched EWMA-N, EWMA-t and GARCH-t baselines |
-| [`data/`](data/) | the shared datasets (synthetic market, B3 sample) and the tools that degrade and serve them |
-| [`atam/`](atam/) | the architecture evaluation (ATAM) of the three engines: scenarios, measurements, scorecard, findings |
-| [`architecture/`](architecture/) | diagrams of the system |
+| [`single_stock/`](single_stock/) | C++ replay, model orchestration, tests, experiment scripts and published tables |
+| [`common/`](common/) | Shared numerical, market-data and price-screening code |
+| [`data/`](data/) | Versioned price datasets, stock lists and fault injection |
+| [`architecture/`](architecture/) | Diagrams of the replay and evaluation |
+| [`dashboard/`](dashboard/) | Bilingual results, model explanations and interactive replay |
+| [`docs/`](docs/) | Thesis, press release, banner, course guidelines and presentation materials |
+| [`archive/`](archive/) | Earlier portfolio engines, architecture evaluation, diagrams and live-feed experiments |
 
-Each engine builds with its own `build.bat` / `build.sh` (CMake, a C++17 compiler) and runs its tests
-with `ctest`; each README lists its options and its results.
+## Build and run the thesis comparison
 
-## Dashboard
+Install CMake, a C++20 compiler and Python 3.10 or newer. From the repository root, build and test the replay and run it across both datasets:
 
-[`dashboard/`](dashboard/) is a static site (no build step) that explains the models, shows the comparison and runs the C++ engine in the browser via WebAssembly. It is available in Portuguese and English. Run it locally with `python -m http.server 8080 -d dashboard`; it is published to GitHub Pages by `.github/workflows/pages.yml` on every push to `main`. See [dashboard/README.md](dashboard/README.md).
+```sh
+single_stock/run_comparison.sh
+```
+
+On Windows, run `single_stock\run_comparison.bat`. The [replay guide](single_stock/README.md) gives single-stock commands and the procedure for regenerating the fault results. The results directory also contains the three XPET3 timing runs used in the thesis.
+
+Start the dashboard locally with `python -m http.server 8080 -d dashboard` and open <http://localhost:8080>. The dashboard includes a prebuilt WebAssembly replay. The published thesis results come from the native runs.
