@@ -72,15 +72,15 @@ def main():
 
     # Replay engine: prices -> checks -> four models -> VaR
     top = (c(0.1), c(0.1), W - c(0.1), c(3.55))
-    y_in = panel(d, top, "Replay engine (C++): every model forecasts the same 15-minute targets", BLUE, BLUE_TINT)
+    y_in = panel(d, top, "From recorded prices to 15-minute forecasts", BLUE, BLUE_TINT)
     by0, by1 = y_in + c(0.35), top[3] - c(0.35)
     boxes = [
         (c(0.45), c(3.65), [("Recorded", lab, INK), ("prices", lab, INK)]),
-        (c(4.45), c(7.65), [("Feed checks", lab, INK), ("bad ticks, gaps", small, INK)]),
-        (c(8.45), c(14.25), [("Four models, refitted daily", lab, INK),
+        (c(4.45), c(7.65), [("Price checks", lab, INK), ("Errors and gaps", small, INK)]),
+        (c(8.45), c(14.25), [("Four forecasting models", lab, INK),
                              ("EWMA-Normal \u00b7 EWMA-t", small, INK),
                              ("GARCH-t \u00b7 Realized-CAViaR", small, INK)]),
-        (c(15.05), W - c(0.45), [("99% VaR", font(True, 11), WHITE), ("every 15 min", bold_small, WHITE)]),
+        (c(15.05), W - c(0.45), [("99% VaR", lab, WHITE), ("Loss threshold", bold_small, WHITE)]),
     ]
     for i, (x0, x1, lines) in enumerate(boxes):
         last = i == len(boxes) - 1
@@ -89,15 +89,15 @@ def main():
             ym = (by0 + by1) // 2
             arrow(d, (x1 + c(0.08), ym), (boxes[i + 1][0] - c(0.08), ym))
 
-    # Evaluation: three questions, scored against the next return
+    # Evaluation criteria for the four models
     bottom = (c(0.1), c(4.15), W - c(0.1), H - c(0.1))
-    y_in = panel(d, bottom, "Evaluation against the observed next return", RUST, RUST_TINT)
+    y_in = panel(d, bottom, "What the study measures", RUST, RUST_TINT)
     vx = (boxes[-1][0] + boxes[-1][1]) // 2
     arrow(d, (vx, top[3] + c(0.02)), (vx, bottom[1] - c(0.02)), RUST)
     ey0, ey1 = y_in + c(0.25), bottom[3] - c(0.25)
-    items = [("Forecast accuracy", "exceptions and quantile loss"),
-             ("Computational cost", "per update and per daily fit"),
-             ("Robustness", "clean vs. faulty price feed")]
+    items = [("Forecast accuracy", "Forecasts compared with losses"),
+             ("Computational cost", "Update and daily fitting times"),
+             ("Resilience to feed faults", "Forecasts with and without faults")]
     gap = c(0.5)
     bw = (bottom[2] - bottom[0] - c(0.7) - 2 * gap) / 3
     for i, (title, sub) in enumerate(items):

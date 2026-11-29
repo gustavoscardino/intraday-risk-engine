@@ -7,7 +7,7 @@
 #
 # Reads  press_release\Press_Release_PCS3860_QUADRIMESTRAL_2026_Grupo_CXX.docx (official template)
 #        press_release\tools\press_release_content.json                     (the text, UTF-8)
-#        press_release\build\press_engine_diagram.png  (drawn by build_press_figure.py if missing)
+#        press_release\build\press_engine_diagram.png  (drawn by build_press_figure.py)
 # Writes press_release\Press_Release_PCS3860_QUADRIMESTRAL_2026_Grupo_C17.docx
 #        press_release\build\Press_Release_C17.pdf                           (preview)
 #
@@ -25,7 +25,8 @@ $pdf = Join-Path $build "Press_Release_C17.pdf"
 
 $c = Get-Content -Raw -Encoding UTF8 (Join-Path $PSScriptRoot "press_release_content.json") | ConvertFrom-Json
 $png = Join-Path $build $c.figure_png
-if (-not (Test-Path $png)) { python (Join-Path $PSScriptRoot "build_press_figure.py") | Out-Null }
+python (Join-Path $PSScriptRoot "build_press_figure.py") | Out-Null
+if ($LASTEXITCODE -ne 0 -or -not (Test-Path $png)) { throw "Failed to draw the press release figure" }
 
 $cm = 28.3465
 $PURPLE = 16711782          # template label colour (#6600FF as a Word BGR value)
@@ -46,13 +47,23 @@ try {
         throw "text box with '$needle' not found"
     }
 
+    # Fit the institutional header above the theme band with a font shared by the body.
+    $header = Find-Box "Projeto de Formatura"
+    $hr = $header.TextFrame.TextRange
+    $hr.Font.Name = $BODY_FONT
+    $hr.Paragraphs.Item(1).Range.Font.Size = 14
+    $hr.Paragraphs.Item(2).Range.Font.Size = 12
+    $hr.Paragraphs.Item(3).Range.Font.Size = 4
+    $hr.Paragraphs.Item(4).Range.Font.Size = 11
+
     # Theme: the thesis title, two centred lines
     $theme = Find-Box "Digite o tema"
     $theme.TextFrame.TextRange.Text = ($c.theme_lines -join "`r")
     $tr = $theme.TextFrame.TextRange
-    $tr.Font.Name = $BODY_FONT; $tr.Font.Size = 13; $tr.Font.Bold = $true; $tr.Font.Color = $PURPLE
+    $tr.Font.Name = $BODY_FONT; $tr.Font.Size = 12; $tr.Font.Bold = $true; $tr.Font.Color = $PURPLE
     $tr.ParagraphFormat.Alignment = 1
     $theme.Height = 1.3 * $cm
+    $theme.Top -= 4
 
     # Body: headline, dateline, paragraphs, figure and caption
     $box = Find-Box "Insira o conte"
@@ -88,7 +99,7 @@ try {
             $pic = $doc.InlineShapes.AddPicture($png, $false, $true, $r)
             $pic.LockAspectRatio = -1
             $pic.Width = $c.figure_width_cm * $cm
-            $pic.AlternativeText = "Diagram of the replay engine: recorded prices, feed checks, four models refitted daily and a 99% VaR every 15 minutes, evaluated on forecast accuracy, computational cost and robustness."
+            $pic.AlternativeText = $c.figure_alt
         }
         elseif ($t -eq $c.caption.Trim()) {
             $p.Alignment = 1; $p.FirstLineIndent = 0; $p.SpaceAfter = 8
