@@ -45,6 +45,25 @@ export function disposeChart(chart) {
   chart.dispose();
 }
 
+export function chartLegend(chart, element, series) {
+  const buttons = series.map(({ name, type, itemStyle, lineStyle }) => {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.textContent = name;
+    button.setAttribute('aria-pressed', 'true');
+    button.style.setProperty('--series-color', itemStyle.color);
+    button.dataset.swatch = Array.isArray(lineStyle?.type) ? 'dash-dot' : lineStyle?.type || type;
+    button.addEventListener('click', () => chart.dispatchAction({ type: 'legendToggleSelect', name }));
+    return button;
+  });
+  element.replaceChildren(...buttons);
+  chart.on('legendselectchanged', ({ selected }) => {
+    buttons.forEach((button) => button.setAttribute('aria-pressed', String(selected[button.textContent])));
+  });
+  // Keep ECharts' series selection while letting the DOM lay out the buttons.
+  return { show: false, data: series.map(({ name }) => name) };
+}
+
 export const textStyle = { fontFamily: '"Segoe UI", system-ui, -apple-system, Roboto, Arial, sans-serif', color: INK2 };
 
 export function axis(extra = {}) {
@@ -65,8 +84,9 @@ export function baseOption(extra = {}) {
     animation: !window.matchMedia('(prefers-reduced-motion: reduce)').matches,
     animationDuration: 300,
     grid: { left: 60, right: 24, top: 36, bottom: 44 },
-    tooltip: { trigger: 'axis', backgroundColor: '#fff', borderColor: '#d1d1d1', textStyle: { color: INK } },
     ...extra,
+    tooltip: { trigger: 'axis', backgroundColor: '#fff', borderColor: '#d1d1d1', textStyle: { color: INK },
+      className: 'chart-tooltip', extraCssText: 'border-radius:0;', ...extra.tooltip },
   };
 }
 

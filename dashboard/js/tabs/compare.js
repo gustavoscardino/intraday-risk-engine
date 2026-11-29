@@ -3,7 +3,7 @@
 import { fmt, t } from '../i18n.js';
 import { load } from '../data.js';
 import { masthead } from '../layout.js';
-import { MUTED, axis, baseOption, disposeChart, escapeHtml, makeChart, modelColor, modelLine, sortModels, wilson } from '../charts.js';
+import { MUTED, axis, baseOption, chartLegend, disposeChart, escapeHtml, makeChart, modelColor, modelLine, sortModels, wilson } from '../charts.js';
 
 let el, comp, charts = [];
 let ds = 'b3_real';
@@ -34,7 +34,10 @@ export function render() {
       <h2>${t('cmp.sec.coverage')}</h2>
       <div class="grid grid-2">
         <div class="card"><h3>${t('cmp.rate')}</h3><p class="small muted">${t('cmp.rate.note')}</p><div id="c-rate" class="chart"></div></div>
-        <div class="card"><h3>${t('cmp.hour')}</h3><p class="small muted">${t('cmp.hour.note')}</p><div id="c-hour" class="chart"></div></div>
+        <div class="card"><h3>${t('cmp.hour')}</h3><p class="small muted">${t('cmp.hour.note')}</p>
+          <div class="legend" id="c-hour-legend" role="group" aria-label="Hourly exception chart series"></div>
+          <div id="c-hour" class="chart"></div>
+        </div>
       </div>
     </section>
 
@@ -98,7 +101,7 @@ function rate(sum, models) {
       axisLine: { show: false },
     }) },
     series: [
-      { type: 'bar', data: data.map((d) => ({ value: d.r, itemStyle: { color: modelColor(d.m), borderRadius: [0, 4, 4, 0] } })),
+      { type: 'bar', data: data.map((d) => ({ value: d.r, itemStyle: { color: modelColor(d.m) } })),
         barMaxWidth: 32,
         label: { show: true, position: 'insideLeft', formatter: (p) => fmt.pct(p.value), color: '#fff', fontWeight: 700 },
         markLine: { silent: true, symbol: 'none', lineStyle: { type: 'dashed', color: '#484848', width: 2 },
@@ -164,15 +167,16 @@ function hour(models) {
   const rows = comp.by_hour.filter((r) => r.dataset === ds);
   const hours = [...new Set(rows.map((r) => r.hour))].sort((a, b) => a - b);
   const expected = comp.summary.find((s) => s.dataset === ds).expected_rate;
+  const series = models.map((m, k) => ({ name: m, type: 'line', symbolSize: 7, data: hours.map((h) => rows.find((r) => r.model === m && r.hour === h)?.rate ?? null),
+    lineStyle: { color: modelColor(m), type: modelLine(m), width: 2 }, itemStyle: { color: modelColor(m) },
+    ...(k === 0 ? { markLine: { silent: true, symbol: 'none', lineStyle: { type: 'dashed', color: '#484848' }, label: { formatter: fmt.pct(expected, 0), color: '#484848' }, data: [{ yAxis: expected }] } } : {}) }));
   c.setOption(baseOption({
-    legend: { top: 0, textStyle: { color: MUTED } },
+    legend: chartLegend(c, el.querySelector('#c-hour-legend'), series),
     tooltip: { trigger: 'axis', valueFormatter: (v) => fmt.pct(v) },
-    grid: { left: 60, right: 24, top: 44, bottom: 44 },
+    grid: { left: 60, right: 24, top: 20, bottom: 44 },
     xAxis: { type: 'category', data: hours.map((h) => `${h}h–${h + 1}h`), ...axis() },
     yAxis: { type: 'value', min: 0, ...axis({ axisLabel: { formatter: (v) => fmt.pct(v, 1), color: MUTED } }) },
-    series: models.map((m, k) => ({ name: m, type: 'line', symbolSize: 7, data: hours.map((h) => rows.find((r) => r.model === m && r.hour === h)?.rate ?? null),
-      lineStyle: { color: modelColor(m), type: modelLine(m), width: 2 }, itemStyle: { color: modelColor(m) },
-      ...(k === 0 ? { markLine: { silent: true, symbol: 'none', lineStyle: { type: 'dashed', color: '#484848' }, label: { formatter: fmt.pct(expected, 0), color: '#484848' }, data: [{ yAxis: expected }] } } : {}) })),
+    series,
   }));
 }
 

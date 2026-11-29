@@ -4,7 +4,7 @@
 import { fmt, t } from '../i18n.js';
 import { DEFAULT_RUN, runComparison, tailFactors } from '../engine.js';
 import { masthead } from '../layout.js';
-import { ACCENT, INK, MUTED, axis, baseOption, disposeChart, makeChart, modelColor, modelLine, sortModels } from '../charts.js';
+import { ACCENT, INK, MUTED, axis, baseOption, chartLegend, disposeChart, makeChart, modelColor, modelLine, sortModels } from '../charts.js';
 
 let el;
 let charts = [];
@@ -72,6 +72,7 @@ export function render() {
       <p class="formula">q(t+1) = β₀ + β₁ · q(t) + β₂ · |R(t)| + β₃ · √RV(t)&nbsp;&nbsp;&nbsp;&nbsp;R = Σ r,&nbsp;&nbsp;RV = Σ r²&nbsp;&nbsp;(${t('how.caviar.window')})</p>
       <p class="status ${run ? '' : 'busy'}" id="how-status">${run ? t('how.example', { ticker: run.ticker, ms: fmt.num(run.elapsed_ms / 1000, 1) }) : t('how.loading')}</p>
       <div class="controls"><label class="field">${t('how.caviar.day')}<select id="how-day"></select></label></div>
+      <div class="legend" id="how-caviar-legend" role="group" aria-label="Realized-CAViaR chart series"></div>
       <div id="how-caviar" class="chart tall"></div>
       <p class="small" id="how-caviar-betas"></p>
       </div>
@@ -202,33 +203,43 @@ function caviar() {
   if (state.day == null || !days.includes(state.day)) state.day = days[Math.min(days.length - 1, 5)];
   sel.innerHTML = days.map((d) => `<option value="${d}" ${d === state.day ? 'selected' : ''}>${fmt.date(d * 86400)}</option>`).join('');
   const c = chart('#how-caviar');
+  const models = sortModels(run.models);
+  const series = [
+    { name: t('how.caviar.ret'), type: 'bar', itemStyle: { color: '#cccccc' }, xAxisIndex: 0, yAxisIndex: 0 },
+    ...models.map((m) => ({ name: m, type: 'line', step: 'end', showSymbol: false,
+      lineStyle: { width: 2.25, color: modelColor(m), type: modelLine(m) }, itemStyle: { color: modelColor(m) }, xAxisIndex: 0, yAxisIndex: 0 })),
+    { name: '|R|', type: 'bar', itemStyle: { color: '#bdbdbd' }, xAxisIndex: 1, yAxisIndex: 1 },
+    { name: '√RV', type: 'line', showSymbol: false, lineStyle: { color: ACCENT, width: 2 }, itemStyle: { color: ACCENT }, xAxisIndex: 1, yAxisIndex: 1 },
+  ];
+  c.setOption(baseOption({
+    animation: false,
+    legend: chartLegend(c, el.querySelector('#how-caviar-legend'), series),
+    tooltip: { trigger: 'axis', valueFormatter: (v) => (v == null ? '–' : fmt.num(v, 3) + '%') },
+    grid: [{ left: 60, right: 24, top: 30, height: '52%' }, { left: 60, right: 24, top: '72%', bottom: 44 }],
+    xAxis: [
+      { type: 'category', gridIndex: 0, ...axis({ axisLabel: { show: false } }) },
+      { type: 'category', gridIndex: 1, name: t('how.caviar.x'), nameLocation: 'middle', nameGap: 26, ...axis({ axisLabel: { color: MUTED, hideOverlap: true } }) },
+    ],
+    yAxis: [
+      { type: 'value', gridIndex: 0, name: t('how.caviar.y1'), ...axis({ nameTextStyle: { color: MUTED, align: 'left' } }) },
+      { type: 'value', gridIndex: 1, name: t('how.caviar.y2'), ...axis({ nameTextStyle: { color: MUTED, align: 'left' } }) },
+    ],
+    series,
+  }));
   const draw = () => {
     state.day = Number(sel.value);
     const idx = f.t.map((x, i) => [x, i]).filter(([x]) => Math.floor(x / 86400) === state.day).map(([, i]) => i);
     const labels = idx.map((i) => fmt.time(f.t[i] + 900, false));
-    const models = sortModels(run.models);
     const pct = (v) => (v == null ? null : 100 * v);
-    c.setOption(baseOption({
-      animation: false,
-      legend: { top: 0, textStyle: { color: MUTED } },
-      tooltip: { trigger: 'axis', valueFormatter: (v) => (v == null ? '–' : fmt.num(v, 3) + '%') },
-      grid: [{ left: 60, right: 24, top: 40, height: '52%' }, { left: 60, right: 24, top: '72%', bottom: 36 }],
-      xAxis: [
-        { type: 'category', data: labels, gridIndex: 0, ...axis({ axisLabel: { show: false } }) },
-        { type: 'category', data: labels, gridIndex: 1, name: t('how.caviar.x'), nameLocation: 'middle', nameGap: 26, ...axis() },
-      ],
-      yAxis: [
-        { type: 'value', gridIndex: 0, name: t('how.caviar.y1'), ...axis() },
-        { type: 'value', gridIndex: 1, name: t('how.caviar.y2'), ...axis() },
-      ],
+    c.setOption({
+      xAxis: [{ data: labels }, { data: labels }],
       series: [
-        { name: t('how.caviar.ret'), type: 'bar', data: idx.map((i) => pct(f.y[i])), itemStyle: { color: '#cccccc' }, xAxisIndex: 0, yAxisIndex: 0 },
-        ...models.map((m) => ({ name: m, type: 'line', step: 'end', showSymbol: false, data: idx.map((i) => pct(f.q[run.models.indexOf(m)][i])),
-          lineStyle: { width: 2.25, color: modelColor(m), type: modelLine(m) }, itemStyle: { color: modelColor(m) }, xAxisIndex: 0, yAxisIndex: 0 })),
-        { name: '|R|', type: 'bar', data: idx.map((i) => pct(Math.abs(f.R[i]))), itemStyle: { color: '#bdbdbd' }, xAxisIndex: 1, yAxisIndex: 1 },
-        { name: '√RV', type: 'line', data: idx.map((i) => pct(Math.sqrt(f.RV[i]))), showSymbol: false, lineStyle: { color: ACCENT, width: 2 }, itemStyle: { color: ACCENT }, xAxisIndex: 1, yAxisIndex: 1 },
+        { data: idx.map((i) => pct(f.y[i])) },
+        ...models.map((m) => ({ data: idx.map((i) => pct(f.q[run.models.indexOf(m)][i])) })),
+        { data: idx.map((i) => pct(Math.abs(f.R[i]))) },
+        { data: idx.map((i) => pct(Math.sqrt(f.RV[i]))) },
       ],
-    }), true);
+    });
     const first = f.t[idx[0]];
     const cal = [...run.calibrations].filter((x) => x.t <= first).pop() || run.calibrations[0];
     const [b0, b1, b2, b3] = cal.caviar;
