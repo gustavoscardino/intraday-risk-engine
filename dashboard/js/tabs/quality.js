@@ -2,6 +2,7 @@
 import { fmt, t } from '../i18n.js';
 import { load } from '../data.js';
 import { escapeHtml, sortModels } from '../charts.js';
+import { masthead } from '../layout.js';
 
 let el;
 let evaluation;
@@ -37,23 +38,22 @@ function faultRows() {
 
 export function render() {
   el.innerHTML = `
-    <h1>${t('q.title')}</h1>
-    <p class="lead">${t('q.lead')}</p>
-    <div class="section card" id="quality-cost">
+    ${masthead({ kicker: t('q.kicker'), title: t('q.title'), lead: t('q.lead') })}
+    <section class="page-section" id="quality-cost">
       <h2>${t('q.cost')}</h2>
-      <p class="muted">${t('q.cost.note')}</p>
-      <div class="table-wrap"><table><thead><tr><th>${t('tbl.model')}</th>
+      <p class="overview-intro">${t('q.cost.note')}</p>
+      <div class="card"><div class="table-wrap"><table><thead><tr><th>${t('tbl.model')}</th>
         <th class="num">${t('q.cost.update')}</th><th class="num">${t('q.cost.fit')}</th></tr></thead>
-        <tbody>${costRows()}</tbody></table></div>
-    </div>
-    <div class="section card" id="quality-faults">
+        <tbody>${costRows()}</tbody></table></div></div>
+    </section>
+    <section class="page-section" id="quality-faults">
       <h2>${t('q.robust')}</h2>
-      <p class="muted">${t('q.robust.note')}</p>
-      <div class="table-wrap"><table><thead><tr><th>${t('q.dataset')}</th><th>${t('q.scenario')}</th><th>${t('tbl.model')}</th>
+      <p class="overview-intro">${t('q.robust.note')}</p>
+      <div class="card"><div class="table-wrap"><table><thead><tr><th>${t('q.dataset')}</th><th>${t('q.scenario')}</th><th>${t('tbl.model')}</th>
         <th class="num">${t('q.affected')}</th><th class="num">${t('q.missing')}</th></tr></thead>
-        <tbody>${faultRows()}</tbody></table></div>
-    </div>
-    <section class="section">
+        <tbody>${faultRows()}</tbody></table></div></div>
+    </section>
+    <section class="page-section">
       <h2>${t('q.diagrams')}</h2>
       <div class="diagram-list">
         ${['replay', 'evaluation'].map((diagram) => `<details class="card" data-diagram="${diagram}" ${openDiagrams.has(diagram) ? 'open' : ''}>

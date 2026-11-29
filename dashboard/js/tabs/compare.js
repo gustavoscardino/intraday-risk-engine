@@ -2,6 +2,7 @@
 // interval, per-stock pinball loss, Diebold-Mariano tests, quality x cost, and time of day.
 import { fmt, t } from '../i18n.js';
 import { load } from '../data.js';
+import { masthead } from '../layout.js';
 import { MUTED, axis, baseOption, disposeChart, escapeHtml, makeChart, modelColor, modelLine, sortModels, wilson } from '../charts.js';
 
 let el, comp, charts = [];
@@ -22,32 +23,39 @@ export function render() {
   const models = sortModels(sum.map((s) => s.model));
   const stocks = sum[0]?.stocks ?? 0;
   el.innerHTML = `
-    <h1>${t('cmp.title')}</h1>
-    <p class="lead">${t('cmp.lead', { w: comp.windows[ds], stocks })}</p>
-    <div class="seg" role="group" aria-label="${escapeHtml(t('rp.dataset'))}">
-      ${['b3_real', 'synthetic'].map((d) => `<button type="button" data-ds="${d}" aria-pressed="${d === ds}">${t(`ds.${d}`)}</button>`).join('')}
-    </div>
-
-    <div class="section grid grid-2">
-      <div class="card"><h3>${t('cmp.rate')}</h3><p class="small muted">${t('cmp.rate.note')}</p><div id="c-rate" class="chart"></div></div>
-      <div class="card"><h3>${t('cmp.cost')}</h3><p class="small muted">${t('cmp.cost.note')}</p><div id="c-cost" class="chart"></div></div>
-    </div>
-
-    <div class="section card">
-      <h3>${t('cmp.table')}</h3>
-      <div class="table-wrap">${summaryTable(sum, models)}</div>
-    </div>
-
-    <div class="section grid grid-2">
-      <div class="card"><h3>${t('cmp.dm')}</h3><p class="small muted">${t('cmp.dm.note')}</p><div id="c-dm" class="chart"></div>
+    ${masthead({ kicker: t('cmp.kicker'), title: t('cmp.title'), lead: t('cmp.lead', { w: comp.windows[ds], stocks }) })}
+    <div class="page-toolbar">
+      <div class="seg" role="group" aria-label="${escapeHtml(t('rp.dataset'))}">
+        ${['b3_real', 'synthetic'].map((d) => `<button type="button" data-ds="${d}" aria-pressed="${d === ds}">${t(`ds.${d}`)}</button>`).join('')}
       </div>
-      <div class="card"><h3>${t('cmp.hour')}</h3><p class="small muted">${t('cmp.hour.note')}</p><div id="c-hour" class="chart"></div></div>
     </div>
 
-    <div class="section card">
-      <h3>${t('cmp.heat')}</h3><p class="small muted">${t('cmp.heat.note')}</p>
-      <div id="c-heat" class="chart" style="height:${Math.max(360, 26 * stocks + 90)}px"></div>
-    </div>`;
+    <section class="page-section">
+      <h2>${t('cmp.sec.coverage')}</h2>
+      <div class="grid grid-2">
+        <div class="card"><h3>${t('cmp.rate')}</h3><p class="small muted">${t('cmp.rate.note')}</p><div id="c-rate" class="chart"></div></div>
+        <div class="card"><h3>${t('cmp.hour')}</h3><p class="small muted">${t('cmp.hour.note')}</p><div id="c-hour" class="chart"></div></div>
+      </div>
+    </section>
+
+    <section class="page-section">
+      <h2>${t('cmp.sec.loss')}</h2>
+      <div class="grid grid-2">
+        <div class="card"><h3>${t('cmp.cost')}</h3><p class="small muted">${t('cmp.cost.note')}</p><div id="c-cost" class="chart"></div></div>
+        <div class="card"><h3>${t('cmp.dm')}</h3><p class="small muted">${t('cmp.dm.note')}</p><div id="c-dm" class="chart"></div></div>
+      </div>
+      <div class="card stack">
+        <h3>${t('cmp.heat')}</h3><p class="small muted">${t('cmp.heat.note')}</p>
+        <div id="c-heat" class="chart" style="height:${Math.max(360, 26 * stocks + 90)}px"></div>
+      </div>
+    </section>
+
+    <section class="page-section">
+      <h2>${t('cmp.sec.table')}</h2>
+      <div class="card">
+        <div class="table-wrap">${summaryTable(sum, models)}</div>
+      </div>
+    </section>`;
 
   el.querySelectorAll('[data-ds]').forEach((b) => b.addEventListener('click', () => { ds = b.dataset.ds; render(); }));
   rate(sum, models);

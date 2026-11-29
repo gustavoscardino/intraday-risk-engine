@@ -3,6 +3,7 @@
 // the CAViaR recursion comes from a real run of the WebAssembly engine.
 import { fmt, t } from '../i18n.js';
 import { DEFAULT_RUN, runComparison, tailFactors } from '../engine.js';
+import { masthead } from '../layout.js';
 import { ACCENT, INK, MUTED, axis, baseOption, disposeChart, makeChart, modelColor, modelLine, sortModels } from '../charts.js';
 
 let el;
@@ -23,21 +24,23 @@ const chart = (id) => { const c = makeChart(el.querySelector(id)); charts.push(c
 export function render() {
   clear();
   el.innerHTML = `
-    <h1>${t('how.title')}</h1>
-    <p class="lead">${t('how.lead')}</p>
+    ${masthead({ kicker: t('how.kicker'), title: t('how.title'), lead: t('how.lead') })}
 
-    <div class="section card">
+    <section class="page-section">
       <h2>EWMA</h2>
-      <p>${t('how.ewma.text')}</p>
+      <p class="overview-intro">${t('how.ewma.text')}</p>
+      <div class="card">
       <p class="formula">σ²(t) = λ · σ²(t−1) + (1 − λ) · r²(t)</p>
       <div class="slider-row"><label for="how-lambda">λ</label><input id="how-lambda" type="range" min="0.80" max="0.995" step="0.005" value="${state.lambda}"><output id="how-lambda-out"></output></div>
       <div id="how-ewma" class="chart short"></div>
       <p class="small muted" id="how-ewma-note"></p>
-    </div>
+      </div>
+    </section>
 
-    <div class="section card">
+    <section class="page-section">
       <h2>GARCH(1,1)-t</h2>
-      <p>${t('how.garch.text')}</p>
+      <p class="overview-intro">${t('how.garch.text')}</p>
+      <div class="card">
       <p class="formula">h(t) = ω + α · ε²(t−1) + β · h(t−1)&nbsp;&nbsp;&nbsp;&nbsp;ε = √h · z,&nbsp;&nbsp;z ~ t(ν)</p>
       <div class="grid grid-2">
         <div class="slider-row"><label for="how-alpha">α</label><input id="how-alpha" type="range" min="0.01" max="0.25" step="0.01" value="${state.alpha}"><output id="how-alpha-out"></output></div>
@@ -45,11 +48,13 @@ export function render() {
       </div>
       <div id="how-garch" class="chart short"></div>
       <p class="small muted" id="how-garch-note"></p>
-    </div>
+      </div>
+    </section>
 
-    <div class="section card">
+    <section class="page-section">
       <h2>${t('how.tail.title')}</h2>
-      <p>${t('how.tail.text')}</p>
+      <p class="overview-intro">${t('how.tail.text')}</p>
+      <div class="card">
       <div class="controls">
         <div class="slider-row tail-slider"><label for="how-nu">ν</label><input id="how-nu" type="range" min="3" max="30" step="1" value="${state.nu}"><output id="how-nu-out"></output></div>
         <label class="field">${t('how.tail.conf')}
@@ -57,17 +62,20 @@ export function render() {
       </div>
       <div id="how-tail" class="chart"></div>
       <p class="small" id="how-tail-note"></p>
-    </div>
+      </div>
+    </section>
 
-    <div class="section card">
+    <section class="page-section">
       <h2>Realized-CAViaR</h2>
-      <p>${t('how.caviar.text')}</p>
+      <p class="overview-intro">${t('how.caviar.text')}</p>
+      <div class="card">
       <p class="formula">q(t+1) = β₀ + β₁ · q(t) + β₂ · |R(t)| + β₃ · √RV(t)&nbsp;&nbsp;&nbsp;&nbsp;R = Σ r,&nbsp;&nbsp;RV = Σ r²&nbsp;&nbsp;(${t('how.caviar.window')})</p>
       <p class="status ${run ? '' : 'busy'}" id="how-status">${run ? t('how.example', { ticker: run.ticker, ms: fmt.num(run.elapsed_ms / 1000, 1) }) : t('how.loading')}</p>
       <div class="controls"><label class="field">${t('how.caviar.day')}<select id="how-day"></select></label></div>
       <div id="how-caviar" class="chart tall"></div>
       <p class="small" id="how-caviar-betas"></p>
-    </div>`;
+      </div>
+    </section>`;
 
   ewma();
   garch();

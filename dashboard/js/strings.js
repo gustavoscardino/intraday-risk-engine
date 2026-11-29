@@ -9,7 +9,7 @@ export const STRINGS = {
 
   'ov.title': 'Intraday Value at Risk for Equities',
   'ov.subtitle': 'Model Comparison and Risk Engine Evaluation',
-  'ov.affiliation': 'Poli-USP · Undergraduate research · 2026',
+  'ov.affiliation': 'Poli-USP · 2026',
   'ov.contents': 'Sections of the study',
   'ov.abstract.title': 'Abstract',
   'ov.abstract.body': 'This study compares four models for estimating Value at Risk (VaR) on stock positions over a 15-minute horizon. Each model forecasts the same intervals for simulated and B3-listed stocks. The study evaluates forecast quality, the cost of updating and fitting each model, and how forecasts respond to faults in the price records.',
@@ -80,6 +80,7 @@ export const STRINGS = {
   'ov.inject.title': 'What changed in the fault tests?',
   'ov.inject.body': 'The replay ran on reference prices and on copies with missing, duplicated, reordered, frozen or incorrect prices. The comparison counts both changes in matched VaR values and forecasts missing from the degraded run.',
 
+  'how.kicker': 'The four models',
   'how.title': 'How the models work',
   'how.lead': 'The first three are volatility models: they estimate the standard deviation of the next return and multiply it by a factor of the distribution. Realized-CAViaR skips volatility and estimates the quantile directly.',
   'how.ewma.text': 'EWMA updates the variance as a weighted average: the latest return weighs (1 − λ) and older returns fade geometrically. A high λ means a long memory and a slowly changing volatility. Move the slider to see the weights.',
@@ -111,7 +112,11 @@ export const STRINGS = {
   'how.caviar.ret': 'realized return',
   'how.caviar.betas': 'Coefficients calibrated for this session: β₀ = {b0} bp, β₁ = {b1}, β₂ = {b2}, β₃ = {b3}. With β₃ different from zero, realized variance does enter the forecast.',
 
+  'rp.kicker': 'Run it in your browser',
   'rp.title': 'Interactive replay',
+  'rp.sec.setup': 'Choose a stock',
+  'rp.sec.play': 'Watch the forecasts',
+  'rp.sec.result': 'Backtest of this run',
   'rp.lead': 'Pick a stock and the parameters: the C++ engine, compiled to WebAssembly, computes the four models right now in your browser, with daily recalibration. Then press play to watch the forecasts bar by bar.',
   'rp.dataset': 'Dataset',
   'rp.ticker': 'Stock',
@@ -132,7 +137,8 @@ export const STRINGS = {
   'rp.counters': 'Exceptions so far',
   'rp.summary': 'Result of the full run',
   'rp.summary.note': 'Backtest of every evaluated forecast of this stock. The cost per update was measured just now in your browser (batches of 1000 updates).',
-  'rp.how': 'How it works: the engine\'s C++ for the single-stock replay is compiled to WebAssembly and runs in a background worker, with the price data embedded. The result is identical to the native engine\'s.',
+  'rp.how.title': 'How it works',
+  'rp.how': 'The engine\'s C++ for the single-stock replay is compiled to WebAssembly and runs in a background worker, with the price data embedded. The result is identical to the native engine\'s.',
   'rp.computing': 'Computing {ticker} in your browser (daily recalibration of the four models)…',
   'rp.done': 'Computed in {s} s in your browser · {ticker} · {n} forecasts · {c} daily recalibrations · {w}-session window.',
   'rp.chart.y': 'return (%)',
@@ -151,7 +157,11 @@ export const STRINGS = {
   'tbl.cc': 'Christoffersen rejects',
   'tbl.lowest': 'Lowest loss',
 
+  'cmp.kicker': 'Results',
   'cmp.title': 'Comparison over 30 stocks',
+  'cmp.sec.coverage': 'How often losses exceeded VaR',
+  'cmp.sec.loss': 'Forecast loss and cost',
+  'cmp.sec.table': 'All backtest statistics',
   'cmp.lead': 'Matched 99% VaR forecasts for {stocks} stocks in this dataset. Every model uses the same 15-minute intervals and a {w}-session fitting window.',
   'cmp.rate': 'VaR exceedance rate',
   'cmp.rate.note': 'Bars show the share of losses that exceeded VaR. Whiskers show 95% Wilson intervals and the dashed line marks the 1% target.',
@@ -170,6 +180,7 @@ export const STRINGS = {
   'cmp.heat.excess': 'loss above the best',
   'cmp.heat.best': 'best',
 
+  'q.kicker': 'Engine evaluation',
   'q.title': 'Architecture and quality',
   'q.lead': 'How the single-stock replay compares four models and measures computational cost and resilience to price feed faults.',
   'q.diagrams': 'Replay and evaluation diagrams',
