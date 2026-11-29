@@ -47,6 +47,173 @@ FIG_INSET = 2.4                  # right-column figures are narrower than the co
 HEAD_H, AFTER_HEAD, BLOCK_GAP, SECTION_GAP = 2.4, 0.6, 0.5, 1.0
 
 
+# Glossary under the model cards: (symbol, meaning) pairs
+GLOSSARY = [
+    ("t", "current 15-minute bar"),
+    ("r, x", "bar return (x: adjusted for time of day)"),
+    ("h", "forecast variance"),
+    ("σ = √h", "forecast volatility"),
+    ("λ", "EWMA decay"),
+    ("ω, a, b", "GARCH weights"),
+    ("z(1%)", "1% quantile of the Normal or Student-t"),
+    ("ν", "Student-t degrees of freedom (tail thickness)"),
+    ("q", "1% return quantile, the VaR threshold"),
+    ("R, RV", "net return and realized variance of the last hour"),
+    ("β₀–β₃", "fitted CAViaR coefficients"),
+]
+GLOSSARY_OLD_START = "t: current 15-minute bar"
+
+
+# Method: what each test answers (question, [(text, bold), ...])
+SCORING_HEADER = ("What we ask", "How we test it")
+SCORING_ROWS = [
+    ("How often do losses beat the VaR?", [("Exception rate", True), (" (target: 1% of bars)", False)]),
+    ("Is that rate consistent with 1%?", [("Kupiec", True), (" test", False)]),
+    ("Do exceptions come in clusters?", [("Christoffersen", True), (" test", False)]),
+    ("How far do the forecasts miss?", [("Quantile loss", True), (": a breach weighs 99× more", False)]),
+    ("Is one model really better?", [("Diebold–Mariano", True), (", Holm-corrected", False)]),
+]
+SCORING_PT, SCORING_ROW_H, SCORING_COL0 = 23, 1.4, 15.0
+VAR_FIG_W = 21.0                 # width of the motivation figure (cm)
+
+
+def scoring_table(slide, x, y, w):
+    """Two-column table under Method; returns the y of its bottom edge (cm)."""
+    n = len(SCORING_ROWS) + 1
+    gf = slide.shapes.add_table(n, 2, Cm(x), Cm(y), Cm(w), Cm(n * SCORING_ROW_H))
+    gf.name = "Scoring table"
+    table = gf.table
+    table.columns[0].width = Cm(SCORING_COL0)
+    table.columns[1].width = Cm(w - SCORING_COL0)
+    table.first_row = True
+    table.horz_banding = False
+    rows = [[[(SCORING_HEADER[0], True)], [(SCORING_HEADER[1], True)]]] + \
+           [[[(q, False)], runs] for q, runs in SCORING_ROWS]
+    for i, cells in enumerate(rows):
+        table.rows[i].height = Cm(SCORING_ROW_H)
+        for j, runs in enumerate(cells):
+            cell = table.cell(i, j)
+            cell.fill.solid()
+            cell.fill.fore_color.rgb = rgb(BLUE if i == 0 else (BLUE_TINT if i % 2 else "FFFFFF"))
+            cell.margin_left = cell.margin_right = Cm(0.35)
+            cell.margin_top = cell.margin_bottom = Cm(0.1)
+            cell.vertical_anchor = MSO_ANCHOR.MIDDLE
+            p = cell.text_frame.paragraphs[0]
+            for k, (text, bold) in enumerate(runs):
+                r = p.runs[0] if (k == 0 and p.runs) else p.add_run()
+                r.text = text
+                r.font.name, r.font.size = BODY, Pt(SCORING_PT)
+                r.font.bold = bold or i == 0
+                r.font.color.rgb = rgb("FFFFFF" if i == 0 else INK)
+    return y + n * SCORING_ROW_H
+
+
+# Results (right column) -------------------------------------------------------------
+# Headline numbers, all from the B3 sample (thesis tables: accuracy and Diebold-Mariano)
+STATS_B3 = [
+    ("1.45%", "GARCH-t exception rate on B3 (target 1%)"),
+    ("−25%", "B3 exceptions, EWMA-t vs. EWMA-Normal"),   # 2.10% -> 1.58%
+    ("10 / 15", "B3 stocks where GARCH-t had the lowest loss"),
+]
+ACCURACY_TEXT = [
+    ("GARCH-t", {"bold": True, "color": BLUE}),
+    (" was the most accurate model on both datasets, and on B3 it clearly beat both EWMA models. ", {}),
+    ("Realized-CAViaR", {"bold": True, "color": RUST}),
+    (" came close, but the tests could not separate it from any other model.", {}),
+]
+ROBUST_MEASURE = [
+    ("What we measure: ", {"bold": True}),
+    ("each stock is replayed twice, on the clean feed and on a copy with injected faults (missing, "
+     "duplicated, out-of-order, frozen and wrong prices). A forecast is affected when its VaR moves "
+     "more than 5%.", {}),
+]
+ROBUST_CAPTION = ("Share of affected forecasts per model. Dashed lines: tolerance (1% for the faulty synthetic "
+                  "feed, 10% for combined faults).")
+ROBUST_TEXT = [
+    ("What we found: ", {"bold": True}),
+    ("faults changed many VaR values, beyond the tolerance for every model: 13% of B3 forecasts for ", {}),
+    ("GARCH-t", {"bold": True, "color": BLUE}), (", the most stable, and 23% for ", {}),
+    ("Realized-CAViaR", {"bold": True, "color": RUST}),
+    (", the least.", {}),
+]
+# Who wins what: B3 loss, model-stage update, median daily fit, B3 combined-fault share
+SCORECARD_HEADER = ["Model", "B3 loss (bp)", "Update (ns)", "Fit (ms)", "Faulty feed"]
+SCORECARD_ROWS = [
+    # a trailing "^" marks the best value in the column (printed in bold, the "^" is dropped)
+    ("EWMA-Normal", BLUE, ["1.214", "19.7", "0.08^", "16.5%"]),
+    ("EWMA-t", BLUE, ["1.181", "19.7", "0.18", "16.8%"]),
+    ("GARCH-t", BLUE, ["1.129^", "16.3", "1.26", "13.2%^"]),
+    ("Realized-CAViaR", RUST, ["1.170*", "10.5^", "21.7", "22.6%"]),
+]
+SCORECARD_COLS = [9.85, 5.75, 5.75, 5.75, 5.75]
+SCORECARD_PT, SCORECARD_ROW_H, SCORECARD_HEAD_H = 22, 1.2, 1.3
+SCORECARD_NOTE = ("Bold: best in each column. * Not significantly different from any other model. Fit: median "
+                  "daily refit. Faulty feed: B3 forecasts whose VaR moved more than 5% under combined faults.")
+CONCLUSION_TEXT = [
+    ("Realized-CAViaR", {"bold": True, "color": RUST}),
+    (" updates fastest but is the most fault-sensitive; ", {}),
+    ("GARCH-t", {"bold": True, "color": BLUE}),
+    (" is the most accurate and the least affected by faults.", {}),
+]
+RIGHT_SECTION_GAP = 0.8
+STAT_H, STAT_NUM_PT, STAT_LABEL_PT, STAT_PAD = 3.6, 38, 18, 0.2   # highlight cards (cm / pt)
+FOOTER_DROP = 1.8                # footer moved down from the template position (cm)
+RIGHT_FIG_W = 24.0               # width of the three right-column figures (cm)
+
+
+def scorecard_table(slide, x, y, w):
+    """Model x criterion table for the Conclusions; a trailing '^' marks the best value (bold)."""
+    n = len(SCORECARD_ROWS) + 1
+    height = SCORECARD_HEAD_H + len(SCORECARD_ROWS) * SCORECARD_ROW_H
+    gf = slide.shapes.add_table(n, len(SCORECARD_HEADER), Cm(x), Cm(y), Cm(w), Cm(height))
+    gf.name = "Scorecard table"
+    table = gf.table
+    scale = w / sum(SCORECARD_COLS)
+    for j, cw in enumerate(SCORECARD_COLS):
+        table.columns[j].width = Cm(cw * scale)
+    table.first_row = True
+    table.horz_banding = False
+    for i in range(n):
+        table.rows[i].height = Cm(SCORECARD_HEAD_H if i == 0 else SCORECARD_ROW_H)
+        for j in range(len(SCORECARD_HEADER)):
+            cell = table.cell(i, j)
+            cell.fill.solid()
+            cell.fill.fore_color.rgb = rgb(BLUE if i == 0 else (BLUE_TINT if i % 2 else "FFFFFF"))
+            cell.margin_left = cell.margin_right = Cm(0.3)
+            cell.margin_top = cell.margin_bottom = Cm(0.08)
+            cell.vertical_anchor = MSO_ANCHOR.MIDDLE
+            p = cell.text_frame.paragraphs[0]
+            p.alignment = PP_ALIGN.LEFT if j == 0 else PP_ALIGN.CENTER
+            r = p.add_run()
+            if i == 0:
+                text, bold, color = SCORECARD_HEADER[j], True, "FFFFFF"
+            else:
+                name, ncolor, values = SCORECARD_ROWS[i - 1]
+                if j == 0:
+                    text, bold, color = name, True, ncolor
+                else:
+                    raw = values[j - 1]
+                    text, bold, color = raw.rstrip("^"), raw.endswith("^"), INK
+            r.text = text
+            r.font.name, r.font.size = BODY, Pt(SCORECARD_PT if i else 20)
+            r.font.bold = bold
+            r.font.color.rgb = rgb(color)
+    return y + height
+
+
+def glossary_runs():
+    """(text, bold) runs: symbol in bold, then its meaning, items separated by a middle dot."""
+    runs = []
+    for i, (sym, meaning) in enumerate(GLOSSARY):
+        runs.append((sym.replace(" ", " "), True))   # keep "σ = √h" on one line
+        runs.append((": " + meaning + (" · " if i < len(GLOSSARY) - 1 else "."), False))
+    return runs
+
+
+def glossary_text():
+    return "".join(t for t, _ in glossary_runs())
+
+
 def rgb(h):
     return RGBColor.from_string(h)
 
@@ -245,11 +412,11 @@ def fill_template(slide):
     # Footer side by side, as in the course examples: advisor on the left, members on the right
     members_label = next(sh for sh in slide.shapes if sh.has_text_frame and sh.text_frame.text.strip() == "Integrantes:")
     advisor = advisor_boxes[0]
-    label.left, label.top, label.width = Cm(1.6), Cm(100.0), Cm(17.6)
+    label.left, label.top, label.width = Cm(1.6), Cm(100.0 + FOOTER_DROP), Cm(17.6)
     label.text_frame.word_wrap = False
-    advisor.left, advisor.top, advisor.width = Cm(19.6), Cm(100.25), Cm(17.0)
-    members_label.left, members_label.top = Cm(39.0), Cm(98.2)
-    members.left, members.top, members.width = Cm(47.6), Cm(97.75), Cm(24.0)
+    advisor.left, advisor.top, advisor.width = Cm(19.6), Cm(100.25 + FOOTER_DROP), Cm(17.0)
+    members_label.left, members_label.top = Cm(39.0), Cm(98.2 + FOOTER_DROP)
+    members.left, members.top, members.width = Cm(47.6), Cm(97.75 + FOOTER_DROP), Cm(24.0)
 
 
 def _fix_line_breaks(shape):
@@ -270,13 +437,15 @@ def left_column(s):
           "over the next 15 minutes. ", {}),
          ("Value at Risk (VaR)", {"bold": True, "color": BLUE}),
          (" is that loss threshold: at 99% confidence, losses should exceed it in only 1% of intervals.", {})],
-        [("Intraday, volatility shifts through the session, quotes can be wrong, and each forecast must be "
-          "ready before the next price arrives.", {})],
     ], name="Motivation text")
     y += BLOCK_GAP
-    y = figure(s, x + 3.5, y, w - 7, "var-threshold",
+    y = figure(s, x + (w - VAR_FIG_W) / 2, y, VAR_FIG_W, "var-threshold",
                "A 15-minute VaR of BRL 49.50 on a BRL 4,950 position: a loss of BRL 60 is an exception.",
                "Position value from 11:00 to 11:15 with three outcomes; the one below the threshold is a VaR exception.")
+    y += BLOCK_GAP
+    y = para_block(s, x, y, w, "Earlier intraday VaR studies compared models on accuracy alone. This project also "
+                   "measures what each model costs to run and how it behaves when the price feed fails, with every "
+                   "model forecasting the same targets.")
     y += SECTION_GAP
 
     y = header(s, x, y, "Objective")
@@ -295,26 +464,33 @@ def left_column(s):
 
     y = header(s, x, y, "The four models")
     cw, ch, cg = (w - 1.0) / 2, 6.6, 1.0
+    # Every card shows two lines: the input or variance recurrence, then the 1% quantile
+    h_ewma = "h\u209c\u208a\u2081 = \u03bb h\u209c + (1 \u2212 \u03bb) x\u209c\u00b2"
+    h_garch = "h\u209c\u208a\u2081 = \u03c9 + a x\u209c\u00b2 + b h\u209c"
+    q_normal = "q\u209c\u208a\u2081 = \u03c3\u209c\u208a\u2081 \u00b7 z(1%)"
+    q_student = "q\u209c\u208a\u2081 = \u03c3\u209c\u208a\u2081 \u00b7 z(1%; \u03bd)"
+    features = "R\u209c = \u03a3 r,  RV\u209c = \u03a3 r\u00b2  (last hour)"
+    q_caviar = "q\u209c\u208a\u2081 = \u03b2\u2080 + \u03b2\u2081q\u209c + \u03b2\u2082|R\u209c| + \u03b2\u2083\u221aRV\u209c"
     cards = [
-        ("EWMA-Normal", "RiskMetrics-style volatility, Normal tail", "h\u209c\u208a\u2081 = \u03bb h\u209c + (1 \u2212 \u03bb) x\u209c\u00b2", BLUE, BLUE_TINT),
-        ("EWMA-t", "Same variance, Student-t tail", "q = \u03c3 \u00b7 z(\u03bd)", BLUE, BLUE_TINT),
-        ("GARCH-t", "Shock and memory weighted apart", "h\u209c\u208a\u2081 = \u03c9 + a x\u209c\u00b2 + b h\u209c", BLUE, BLUE_TINT),
-        ("Realized-CAViaR", "Forecasts the 1% quantile directly", "q\u209c\u208a\u2081 = \u03b2\u2080 + \u03b2\u2081q\u209c + \u03b2\u2082|R\u209c| + \u03b2\u2083\u221aRV\u209c", RUST, RUST_TINT),
+        ("EWMA-Normal", "RiskMetrics-style volatility, Normal tail", (h_ewma, q_normal), BLUE, BLUE_TINT),
+        ("EWMA-t", "Same variance, Student-t tail", (h_ewma, q_student), BLUE, BLUE_TINT),
+        ("GARCH-t", "Shock and memory weighted apart", (h_garch, q_student), BLUE, BLUE_TINT),
+        ("Realized-CAViaR", "Forecasts the 1% quantile directly", (features, q_caviar), RUST, RUST_TINT),
     ]
-    for i, (name, desc, eq, color, tint) in enumerate(cards):
+    for i, (name, desc, (eq1, eq2), color, tint) in enumerate(cards):
         cx = x + (i % 2) * (cw + cg)
         cy = y + (i // 2) * (ch + 0.8)
         rect(s, cx, cy, cw, ch, tint, radius=0.08, name=f"Card: {name}")
         textbox(s, cx + 0.7, cy + 0.6, cw - 1.2, ch - 1.2, [
             (plain(name, pt=32, bold=True, color=color), {"space_after": 6}),
             (plain(desc, pt=24, color=INK), {"space_after": 12}),
-            (plain(eq, pt=25, font="Cambria Math", color=INK), {}),
+            (plain(eq1, pt=25, font="Cambria Math", color=INK), {"space_after": 6}),
+            (plain(eq2, pt=25, font="Cambria Math", color=INK), {}),
         ], name=f"Card text: {name}")
     y += 2 * ch + 0.8
     y += 0.4
-    y = para_block(s, x, y, w, "The first three forecast volatility and scale a tail quantile; "
-                   "Realized-CAViaR uses the last hour's net return R and realized variance RV.", pt=SMALL_PT,
-                   color=MUTED, italic=True)
+    y = rich_block(s, x, y, w, [[(t, {"bold": True} if b else {"color": MUTED}) for t, b in glossary_runs()]],
+                   pt=SMALL_PT, name="Glossary")
     y += SECTION_GAP
 
     y = header(s, x, y, "Method")
@@ -344,9 +520,10 @@ def left_column(s):
     y += 3.6 + 0.8
     y = rich_block(s, x, y, w, [
         [("Data: ", {"bold": True}), ("15 simulated stocks (150 sessions) and 15 B3 stocks (87 sessions), 15-minute bars.", {})],
-        [("Calibration: ", {"bold": True}), ("daily refit on the previous 40 sessions; every model forecasts the same targets.", {})],
-        [("Scoring: ", {"bold": True}), ("exception rate, Kupiec and Christoffersen tests, quantile loss, Diebold\u2013Mariano with Holm correction.", {})],
+        [("Calibration: ", {"bold": True}), ("daily refit on the previous 40 sessions.", {})],
     ], bullet=True)
+    y += BLOCK_GAP
+    y = scoring_table(s, x, y, w)
     return y
 
 
@@ -354,33 +531,27 @@ def right_column(s):
     x, w = COLS[1], COL_W
     y = Y0
 
+    fx, fw = x + (w - RIGHT_FIG_W) / 2, RIGHT_FIG_W
     y = header(s, x, y, "Results: forecast accuracy")
-    stats = [("1.00%", "GARCH-t exception rate, simulated (target 1%)"),
-             ("13 / 15", "stocks where Kupiec rejects EWMA-Normal"),
-             ("3 of 6", "model pairs with different loss on B3")]
     bw = (w - 2 * 0.8) / 3
-    bh = 5.6
-    for i, (num, label) in enumerate(stats):
+    bh = STAT_H
+    for i, (num, label) in enumerate(STATS_B3):
         bx = x + i * (bw + 0.8)
         rect(s, bx, y, bw, bh, BLUE_TINT, radius=0.08, name=f"Stat: {num}")
-        textbox(s, bx + 0.5, y + 0.5, bw - 1.0, bh - 1.0, [
-            (plain(num, pt=54, bold=True, color=BLUE), {"align": PP_ALIGN.CENTER, "space_after": 4}),
-            (plain(label, pt=20, color=INK), {"align": PP_ALIGN.CENTER}),
+        textbox(s, bx + 0.5, y + STAT_PAD, bw - 1.0, bh - 2 * STAT_PAD, [
+            (plain(num, pt=STAT_NUM_PT, bold=True, color=BLUE), {"align": PP_ALIGN.CENTER, "space_after": 4}),
+            (plain(label, pt=STAT_LABEL_PT, color=INK), {"align": PP_ALIGN.CENTER}),
         ], name=f"Stat text: {num}")
     y += bh + BLOCK_GAP
-    y = figure(s, x + FIG_INSET, y, w - 2 * FIG_INSET, "forecast-quality",
+    y = figure(s, fx, y, fw, "forecast-quality",
                "Pooled exception rates (dashed line: 1% target) and mean quantile loss per model.",
-               "Dot plot of exception rate and mean quantile loss for the four models on simulated and B3 data.")
+               "Bar chart of exception rate and mean quantile loss for the four models on simulated and B3 data.")
     y += 0.4
-    y = rich_block(s, x, y, w, [
-        [("GARCH-t", {"bold": True, "color": BLUE}),
-         (" had the lowest loss on both datasets. The Student-t tail alone (EWMA-t vs. EWMA-Normal) "
-          "cut exceptions and loss.", {})],
-    ])
-    y += SECTION_GAP
+    y = rich_block(s, x, y, w, [ACCURACY_TEXT])
+    y += RIGHT_SECTION_GAP
 
     y = header(s, x, y, "Computational cost")
-    y = figure(s, x + FIG_INSET, y, w - 2 * FIG_INSET, "computational-cost",
+    y = figure(s, fx, y, fw, "computational-cost",
                "Mean time per forecast step and median daily fit on one simulated stock (XPET3).",
                "Model-stage time per forecast in nanoseconds and daily calibration time in milliseconds per model.")
     y += 0.4
@@ -389,25 +560,23 @@ def right_column(s):
          (" updates fastest (10.5 ns, 40 bytes of state) but takes longest to refit (21.7 ms). "
           "All four are far within a 15-minute budget.", {})],
     ])
-    y += SECTION_GAP
+    y += RIGHT_SECTION_GAP
 
     y = header(s, x, y, "Robustness to feed faults")
-    y = figure(s, x + FIG_INSET, y, w - 2 * FIG_INSET, "feed-robustness",
-               "Share of forecasts whose VaR changed by more than 5% (dashed line: tolerance).",
+    y = rich_block(s, x, y, w, [ROBUST_MEASURE], name="Robustness measure")
+    y += 0.4
+    y = figure(s, fx, y, fw, "feed-robustness", ROBUST_CAPTION,
                "Bar chart of the share of forecasts affected by feed faults for each model and scenario.")
     y += 0.4
-    y = rich_block(s, x, y, w, [
-        [("Every model exceeded the tolerance. ", {"bold": True}),
-         ("GARCH-t changed least; Realized-CAViaR, built on the last hour of prices, changed most (22.5%).", {})],
-    ])
-    y += SECTION_GAP
+    y = rich_block(s, x, y, w, [ROBUST_TEXT])
+    y += RIGHT_SECTION_GAP
 
     y = header(s, x, y, "Conclusions")
-    y = rich_block(s, x, y, w, [
-        [("GARCH-t gave the most accurate forecasts; its gap to Realized-CAViaR was not significant.", {})],
-        [("Cost does not decide the choice: updates take nanoseconds, fits milliseconds.", {})],
-        [("Next: finer price data for realized measures and a live feed.", {})],
-    ], bullet=True)
+    y = scorecard_table(s, x, y, w)
+    y += 0.3
+    y = para_block(s, x, y, w, SCORECARD_NOTE, pt=SMALL_PT, color=MUTED, italic=True, name="Scorecard note")
+    y += 0.4
+    y = rich_block(s, x, y, w, [CONCLUSION_TEXT], name="Conclusion text")
     return y
 
 
