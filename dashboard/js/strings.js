@@ -7,8 +7,8 @@ export const STRINGS = {
   'ds.b3_real': 'Real B3',
 
 
-  'ov.title': 'Intraday Value at Risk for Equities',
-  'ov.subtitle': 'Model Comparison and Risk Engine Evaluation',
+  'ov.title': 'Intraday Value at Risk for Equities:',
+  'ov.subtitle': 'Model Comparison and Evaluation of Computational Cost and Feed Resilience',
   'ov.affiliation': 'Poli-USP · 2026',
   'ov.contents': 'Sections of the study',
   'ov.abstract.title': 'Abstract',
