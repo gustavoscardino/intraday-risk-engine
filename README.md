@@ -1,4 +1,4 @@
-# Intraday Value at Risk for Equities
+# Intraday Value at Risk for Equities: Model Comparison and Evaluation of Computational Cost and Feed Resilience
 
 This capstone compares **EWMA-Normal, EWMA-t, GARCH-t and Realized-CAViaR** in a shared single-stock replay. Every model estimates 99% Value at Risk for the same next 15-minute interval. The study uses 15 simulated stocks and 15 B3 stocks and evaluates forecast accuracy, computational cost and resilience to degraded price feeds.
 

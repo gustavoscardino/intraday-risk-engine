@@ -11,6 +11,7 @@ with the real fonts (Pillow) so that the layout stacks blocks without overflow.
 """
 import os
 import subprocess
+from copy import deepcopy
 from pathlib import Path
 
 from lxml import etree
@@ -375,9 +376,14 @@ def fill_template(slide):
     tema.top, tema.height = Cm(16.1), Cm(3.6)
     tf.word_wrap = True
     tf.vertical_anchor = MSO_ANCHOR.MIDDLE
-    run = tf.paragraphs[0].runs[0]
-    run.text = "Intraday Value at Risk for Equities: Model Comparison and Risk Engine Evaluation"
-    run.font.size = Pt(42)
+    paragraph = tf.paragraphs[0]
+    run = paragraph.runs[0]
+    run.text = "Intraday Value at Risk for Equities:"
+    run.font.size = Pt(39)
+    paragraph.add_line_break()
+    subtitle = paragraph.add_run()
+    subtitle.text = "Model Comparison and Evaluation of Computational Cost and Feed Resilience"
+    subtitle._r.insert(0, deepcopy(run._r.rPr))
 
     # Members: one per line (the template has three "- " runs in one paragraph)
     members = by_text["-  -  -"][0] if "-  -  -" in by_text else next(
