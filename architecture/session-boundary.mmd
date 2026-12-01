@@ -1,0 +1,31 @@
+---
+config:
+  theme: base
+  themeVariables:
+    primaryColor: "#edf2f4"
+    primaryBorderColor: "#8a9ca5"
+    primaryTextColor: "#172c39"
+    noteBkgColor: "#edf2f4"
+    noteBorderColor: "#8a9ca5"
+    noteTextColor: "#172c39"
+  sequence:
+    mirrorActors: false
+    actorMargin: 30
+    diagramMarginX: 10
+    diagramMarginY: 10
+    boxMargin: 8
+    messageMargin: 22
+    messageAlign: left
+---
+sequenceDiagram
+    participant H as Market data
+    participant R as Forecast replay
+    participant S as Outcome scoring
+
+    H->>R: Last 40 sessions
+    Note over R: Refit before open
+    R->>S: 10:00 · VaR for 10:00–10:15
+    H->>S: 10:15 · First bar return
+    Note over S: Score opening VaR
+    H->>R: 10:15 · First bar return
+    Note over R: Update model states

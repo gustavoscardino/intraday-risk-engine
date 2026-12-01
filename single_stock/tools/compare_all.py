@@ -9,6 +9,8 @@ default would depend on the length of the file), and consolidates:
                        model-stage latency and state size
   by_stock.csv         the backtest of every stock and model
   by_hour.csv          exceptions per hour of the target start, pooled over the stocks
+  by_period.csv        full session, opening hour and matched post-opening results
+  primary_comparison.csv  session-block interval for the primary paired B3 comparison
   diebold_mariano.csv  every pair of models: per stock and pooled, the mean pinball-loss
                        difference, the DM statistic (Newey-West variance), its p-value and the
                        Holm-adjusted p-value (multiple comparisons)
@@ -26,6 +28,8 @@ import itertools
 import math
 import os
 import platform
+import random
+import statistics
 import subprocess
 import sys
 from collections import defaultdict
@@ -88,14 +92,50 @@ def holm(p_values):
     return adjusted
 
 
+def opening(target):
+    """Targets are bar closes in the exchange clock, encoded as epoch seconds."""
+    return (target - 900) % 86400 < 11 * 3600
+
+
+def forecast_errors(path):
+    errors = defaultdict(dict)
+    for row in read(path / "forecasts.csv"):
+        if row["evaluated"] == "1":
+            errors[row["model"]][int(row["target_time"])] = float(row["target_return"]) - float(row["quantile"])
+    return errors
+
+
+def loss(error, tau):
+    return error * (tau - (error < 0))
+
+
+def session_bootstrap(blocks, draws=10000, width=5):
+    """Circular moving-block bootstrap of session totals. Stocks and bars stay together."""
+    rng = random.Random(2026)
+    n = len(blocks)
+    sims = []
+    for _ in range(draws):
+        indices = []
+        while len(indices) < n:
+            start = rng.randrange(n)
+            indices.extend((start + j) % n for j in range(min(width, n-len(indices))))
+        sims.append(sum(blocks[i][0] for i in indices) / sum(blocks[i][1] for i in indices))
+    sims.sort()
+    return sims[int(draws*.025)], sims[int(draws*.975)]
+
+
 def run_stock(exe, dataset, ticker, confidence, raw_root):
     out = raw_root / dataset / ticker
     cmd = [str(exe), "--data", str(REPO / "data" / dataset), "--ticker", ticker,
-           "--window-days", str(WINDOWS[dataset]), "--confidence", str(confidence), "--out", str(out)]
+           "--window-days", str(WINDOWS[dataset]), "--confidence", str(confidence), "--no-jump-filter", "--out", str(out)]
     proc = subprocess.run(cmd, capture_output=True, text=True)
     if proc.returncode != 0:
         raise RuntimeError(f"{dataset} {ticker}: {proc.stderr.strip()}")
-    return dataset, ticker, out
+    legacy = out.with_name(ticker + "-session-only")
+    proc = subprocess.run(cmd[:-1] + [str(legacy), "--session-only"], capture_output=True, text=True)
+    if proc.returncode != 0:
+        raise RuntimeError(f"{dataset} {ticker} session-only: {proc.stderr.strip()}")
+    return dataset, ticker, out, legacy
 
 
 def main():
@@ -119,12 +159,15 @@ def main():
     print(f"{len(jobs)} runs ({', '.join(f'{d}: window {WINDOWS[d]} sessions' for d in datasets)}), {args.jobs} at a time")
     runs = []
     with concurrent.futures.ThreadPoolExecutor(args.jobs) as pool:
-        for ds, ticker, out in pool.map(lambda j: run_stock(exe, j[0], j[1], args.confidence, raw_root), jobs):
-            runs.append((ds, ticker, out))
+        for ds, ticker, out, legacy in pool.map(lambda j: run_stock(exe, j[0], j[1], args.confidence, raw_root), jobs):
+            runs.append((ds, ticker, out, legacy))
             print(f"  {ds:9} {ticker}")
 
     by_stock, by_hour, losses, latency = [], defaultdict(lambda: [0, 0]), {}, defaultdict(list)
-    for ds, ticker, out in runs:
+    period_errors = defaultdict(list)
+    period_issuance = defaultdict(lambda: [0, 0])
+    primary_daily = defaultdict(lambda: [0, 0])
+    for ds, ticker, out, legacy in runs:
         for r in read(out / "backtest_summary.csv"):
             by_stock.append({"dataset": ds, "ticker": ticker, **r})
         for r in read(out / "backtest_by_hour.csv"):
@@ -132,14 +175,35 @@ def main():
             acc[0] += int(r["n"]); acc[1] += int(r["exceptions"])
         for r in read(out / "benchmark.csv"):
             latency[(ds, r["model"])].append((float(r["mean_ns"]), int(r["state_bytes"])))
-        # per-forecast pinball loss of the evaluated targets (the runs use a positive exposure)
-        series = defaultdict(dict)
-        for r in read(out / "forecasts.csv"):
-            if r["evaluated"] != "1":
-                continue
-            y, q = float(r["target_return"]), float(r["quantile"])
-            series[r["model"]][int(r["target_time"])] = (y - q) * (tau - (y < q))
+        current, reference = forecast_errors(out), forecast_errors(legacy)
+        series = {m: {t: loss(e, tau) for t, e in errors.items()} for m, errors in current.items()}
         losses[(ds, ticker)] = series
+        common = set.intersection(*(set(current[m]) for m in ORDER))
+        if any(set(current[m]) != common for m in ORDER):
+            raise ValueError(f"{ds} {ticker}: evaluated targets differ across models")
+        overlap = common & set.intersection(*(set(reference[m]) for m in ORDER))
+        selections = {
+            "full": sorted(common),
+            "opening": sorted(t for t in common if opening(t)),
+            "post_opening": sorted(t for t in common if not opening(t)),
+            "post_opening_matched": sorted(t for t in overlap if not opening(t)),
+        }
+        for m in ORDER:
+            for period, timestamps in selections.items():
+                period_errors[ds, period, "full_session", m].extend(current[m][t] for t in timestamps)
+            period_errors[ds, "post_opening_matched", "session_only", m].extend(
+                reference[m][t] for t in selections["post_opening_matched"])
+        for row in read(out / "availability.csv"):
+            periods = ["full", "opening" if opening(int(row["target_time"])) else "post_opening"]
+            for period in periods:
+                count = period_issuance[ds, period, row["model"]]
+                count[0] += 1
+                count[1] += row["status"] == "issued"
+        if ds == "b3_real":
+            for t in common:
+                day = primary_daily[t // 86400]
+                day[0] += series["Realized-CAViaR"][t] - series["GARCH-t"][t]
+                day[1] += 1
         for r in read(out / "backtest_summary.csv"):  # sanity: same loss as the engine reports
             s = series[r["model"]]
             assert math.isclose(sum(s.values()) / len(s), float(r["mean_pinball"]), rel_tol=1e-9), (ds, ticker, r["model"])
@@ -200,12 +264,32 @@ def main():
         for r, p in zip(rows, holm([r["p_value"] for r in rows])):
             r["p_holm"] = p
 
+    periods = []
+    for (ds, period, version, model), errors in period_errors.items():
+        if not errors:
+            continue
+        issued = period_issuance.get((ds, period, model)) if version == "full_session" else None
+        hits = sum(error < 0 for error in errors)
+        periods.append({"dataset": ds, "period": period, "version": version, "model": model,
+                        "scheduled": issued[0] if issued else "", "issued": issued[1] if issued else "",
+                        "n": len(errors), "exceptions": hits, "rate": hits / len(errors),
+                        "mean_pinball": statistics.fmean(loss(error, tau) for error in errors)})
+    primary = []
+    if primary_daily:
+        blocks = [primary_daily[t] for t in sorted(primary_daily)]
+        n = sum(count for _, count in blocks)
+        lo, hi = session_bootstrap(blocks)
+        primary.append(dict(dataset="b3_real", period="full", model_a="Realized-CAViaR", model_b="GARCH-t",
+                            n=n, sessions=len(blocks), block_sessions=5, draws=10000,
+                            mean_loss_diff_bp=1e4*sum(total for total, _ in blocks)/n,
+                            ci95_low_bp=1e4*lo, ci95_high_bp=1e4*hi))
+
     # ---- outputs
     args.out.mkdir(parents=True, exist_ok=True)
 
     def write(name, rows, fields):
         with open(args.out / name, "w", newline="", encoding="utf-8") as f:
-            w = csv.DictWriter(f, fieldnames=fields, extrasaction="ignore")
+            w = csv.DictWriter(f, fieldnames=fields, extrasaction="ignore", lineterminator="\n")
             w.writeheader()
             for r in rows:
                 w.writerow({k: (f"{v:.6g}" if isinstance(v, float) else v) for k, v in r.items()})
@@ -215,13 +299,17 @@ def main():
     write("by_hour.csv", [{"dataset": ds, "model": m, "hour": h, "n": v[0], "exceptions": v[1], "rate": v[1] / v[0]}
                           for (ds, m, h), v in sorted(by_hour.items())], ["dataset", "model", "hour", "n", "exceptions", "rate"])
     write("diebold_mariano.csv", dm_rows, list(dm_rows[0]))
+    write("by_period.csv", periods, list(periods[0]))
+    if primary:
+        write("primary_comparison.csv", primary, list(primary[0]))
 
     lines = [
         "Matched comparison: Realized-CAViaR, EWMA-N, EWMA-t and GARCH-t on every stock",
         f"VaR confidence {args.confidence:g} (expected exception rate {tau:.2%}); daily rolling calibration;",
         "estimation window fixed per dataset: " + ", ".join(f"{d} {WINDOWS[d]} sessions" for d in datasets) + ".",
         f"Code: commit {commit}{' with uncommitted changes' if dirty else ''}; machine: {platform.processor() or platform.machine()}.",
-        "Targets: 15-minute bars from 11:00 to 17:00 (CAViaR needs one hour of the session); every model on the same targets.",
+        "Reference archives use the recorded prices; jump screening is studied in the fault experiment.",
+        "Targets: scheduled 15-minute bars from 10:00 to 17:00 with identical observed outcomes for all four models.",
         "",
     ]
     for ds in datasets:
@@ -244,6 +332,16 @@ def main():
             lines.append(f"    {r['model_a'] + ' vs ' + r['model_b']:34} {1e4 * r['mean_loss_diff']:17.4f} {r['dm_stat']:7.2f} {r['p_value']:8.4f}"
                          f" {r['p_holm']:8.4f}   {counts('p_value')} | {counts('p_holm')}")
         lines.append("")
+    lines.append("Opening-hour and post-opening matched results (pinball in bp):")
+    for r in periods:
+        if r["period"] != "full":
+            lines.append(f"  {r['dataset']:9} {r['period']:22} {r['version']:12} {r['model']:16} "
+                         f"{r['n']:6} {r['exceptions']:4} {r['rate']:6.2%} {1e4*r['mean_pinball']:.4f}")
+    if primary:
+        r = primary[0]
+        lines.append(f"B3 full-session paired CAViaR minus GARCH-t: {r['mean_loss_diff_bp']:.4f} bp "
+                     f"(95% interval {r['ci95_low_bp']:.4f} to {r['ci95_high_bp']:.4f} bp; "
+                     f"{r['sessions']} sessions, five-session blocks).")
     lines += [
         "Notes: the pooled test uses, at each target time, the mean loss difference over the stocks (it accounts",
         "for the stocks moving together). p-values are asymptotic (normal), Newey-West variance with Bartlett weights.",

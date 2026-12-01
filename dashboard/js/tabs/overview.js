@@ -77,7 +77,7 @@ function findings(results) {
     {
       key: 'faults',
       number: `${fmt.num(100 * Math.min(...affected), 0)}–${fmt.pct(Math.max(...affected), 0)}`,
-      body: t('ov.faults.body', { missing: fmt.pct(results[0].missing, 0) }),
+      body: t('ov.faults.body', { missing: fmt.pct(caviar.missing, 1) }),
       detail: t('ov.faults.detail'),
       href: '#quality/faults',
     },

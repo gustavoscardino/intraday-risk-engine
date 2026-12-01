@@ -51,6 +51,7 @@ additional CLI arguments to both runs.
 | `--data FOLDER --ticker SYMBOL` | 15-minute dataset and selected stock | required |
 | `--prices FILE` | alternate 15-minute price CSV | `prices_15m.csv` |
 | `--out FOLDER` | output folder | `results/synthetic` |
+| `--session-only` | same-session reference and matched issuance after the first hour | off |
 | `--window-days N` | initial and rolling training sessions in shared mode | 40 (half the sessions if fewer) |
 | `--refit once\|daily` | common calibration schedule for all models | daily |
 | `--exposure E` | signed monetary exposure, negative for shorts | 100000 |
@@ -64,32 +65,26 @@ The [five-second experiment](../archive/high_frequency/) has its own entry point
 
 ## Timing and comparison
 
-The replay uses the existing loader and return conventions: first bar
-`log(close/open)`, then intraday close-to-close. The full asset grid is loaded,
-but only the selected instrument is modeled. No target crosses the session
-close. A missing price inside the feature hour merges the two returns around it
-(the squared returns of any partition of the hour add up to an unbiased realized
-variance) and leaves the aggregate return exact, so one missing bar no longer
-removes four forecasts and a two-bar halt after a shock does not hide it; a
-window with three or more missing prices, or without the price at its start or
-end, is skipped. A missing future target does not suppress an observed feature update. Baselines process every available
-bar, including session warmup, and missing grid slots advance GARCH by its
-conditional expectation. GARCH uses zero-mean standardized t innovations; no
-EVT. These are single-instrument baselines, not the enriched portfolio outputs
-of the other executables.
+The standard replay schedules the 28 15-minute targets from 10:00 to 17:00 on each
+reference session date. The opening return is `log(close/open)`; later targets use intraday
+close-to-close returns. When an endpoint is missing, the corresponding outcome is unscored.
+Alternate price files use the reference dates and the same grid.
 
-**Jump filter (shared mode, default on).** The causal jump filter shared by the
-three engines (`common/include/riskcommon/jump_filter.hpp`) runs over every stock
-of the file before the features are built, so its market-move rule sees the whole
-market: an isolated jump is held one bar, removed if the next bar undoes it (a
-bad tick), let in at full size otherwise. The features, the baselines' returns
-and the targets the models are fitted on come from the filtered prices; the
-forecasts are scored on the targets as printed (`target_return` in
-`forecasts.csv`), as in the portfolio engines, so the filter never changes the
-outcomes. Its decisions are written to `jump_events.csv` and counted in
-`report.txt`. On the degraded synthetic feed it removes the bad ticks before they
-enter |R| and RV (a unit test checks that the realized variances come back to
-those of the clean feed).
+The variance models start at the open with the states fitted through the previous close and
+the target slot's scale factor. Realized-CAViaR starts with the last four completed trading
+returns from the previous session. Each new bar replaces the oldest return. No overnight gap
+is treated as an intraday return. Up to two interior missing prices can be bridged when each
+session segment has observed endpoints. Merging returns preserves the aggregate move and can
+change realized variance.
+
+In the fault experiment, the shared jump filter flags isolated jumps and waits for the next
+valid same-session observation. Confirmed prices enter the state at confirmation time. The
+variance models continue to issue on missing inputs using held EWMA variance or expected GARCH
+variance. Realized-CAViaR withholds when its features or latest price are unavailable.
+`availability.csv` reports issuance and outcome availability per model and slot.
+The clean accuracy comparison uses the reference archives with `--no-jump-filter`. Fault
+scenarios apply screening on both sides and score paired forecasts on the same reference
+outcomes.
 
 **Diurnal profile (shared mode, default on).** Intraday volatility is U-shaped:
 the first bars of a session are several times more volatile than midday. At each
@@ -110,11 +105,10 @@ repository's definitions: **EWMA-N (ref)** is RiskMetrics (`--diurnal off
 --lambda .94`: fixed lambda, raw returns); **EWMA-N** has the estimated lambda
 and/or the U profile.
 
-**Opening hour.** CAViaR needs one hour of returns of the same session, so the
-first targets of each session start at 11:00 (the 10:00-10:45 bars are never
-targets). All models are scored on the same targets, so the comparison is fair,
-but it does not cover the opening hour. `report.txt` states the evaluated range
-and `backtest_by_hour.csv` breaks the coverage down by hour.
+**Accuracy by session period.** The comparison reports matching observed outcomes for the full
+session, 10:00–11:00 and 11:00 onward. The `--session-only` reference uses the original feature
+and issuance rules. Its post-opening results are paired against the full-session version
+on identical stock-bar outcomes.
 
 Daily mode fits at the first forecast of each new session, using only labels
 whose targets ended before that session. The training window rolls by N
@@ -151,6 +145,9 @@ consolidated tables in the versioned folder `comparison/`:
 | `report.txt` | the tables below, readable, with the configuration and the commit |
 | `summary.csv` | per dataset and model: exceptions pooled over the stocks, Kupiec / CC rejections, mean pinball, stocks with the lowest loss, latency, state size |
 | `by_stock.csv` | the backtest of every stock and model |
+| `by_period.csv` | issued and scored counts, exceptions, and pooled pinball loss by session period and replay rule |
+| `primary_comparison.csv` | B3 paired CAViaR minus GARCH-t loss with a five-session block-bootstrap interval |
+| `shock_response.csv` | issuance and timing of the first screened forecast and recovery on scripted shocks |
 | `by_hour.csv` | exceptions per hour of the target start, pooled over the stocks |
 | `diebold_mariano.csv` | every pair of models, per stock and pooled: mean pinball-loss difference, DM statistic, p-value and Holm-adjusted p-value |
 | `feed_faults.csv` | matched counts and forecast availability on clean and degraded records |
@@ -173,7 +170,7 @@ python3 single_stock/tools/compare_feed_faults.py --binary single_stock/build/re
   --out single_stock/comparison/feed_faults.csv
 ```
 
-The fault script replays the published datasets using the thesis settings. The XPET3
+The fault script replays the published datasets using the thesis settings. It runs combined and individual faults. File-order faults measure archived record order because the loader sorts by market timestamp. The XPET3
 timing experiment runs the XPET3 replay with the same study settings and the native benchmark defaults
 (2,000,000 updates in batches of 1,000) and records update and fit timings separately.
 

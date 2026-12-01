@@ -92,7 +92,8 @@ struct BarRow {
 
 // Aligns rows on a common time grid (sorted by time; duplicated (time, ticker) pairs keep
 // the first occurrence; unknown tickers are counted and skipped).
-BarPanel build_panel(const std::vector<BarRow>& rows, const std::vector<std::string>& tickers);
+BarPanel build_panel(const std::vector<BarRow>& rows, const std::vector<std::string>& tickers,
+                     bool fill_missing_open = true);
 
 // Long format with columns timestamp,ticker,open,high,low,close,volume (aliases accepted:
 // datetime/time for timestamp, separate date + time columns, symbol/asset for ticker; open,
@@ -100,7 +101,8 @@ BarPanel build_panel(const std::vector<BarRow>& rows, const std::vector<std::str
 // their parsed time, so the file order does not matter. Duplicated (time, ticker) rows keep
 // the first occurrence; unparseable rows are counted and skipped.
 BarPanel load_bars_csv(const std::string& path, const std::vector<std::string>& tickers,
-                       int exchange_utc_offset_min = -180, const SessionSpec* resample = nullptr);
+                       int exchange_utc_offset_min = -180, const SessionSpec* resample = nullptr,
+                       bool fill_missing_open = true);
 
 // Samples finer than the bar grid (e.g. 5-second prices) aggregated into the bars of `grid`: a row
 // stamped at instant tau belongs to the bar closing at the first grid time >= tau (bars are stamped

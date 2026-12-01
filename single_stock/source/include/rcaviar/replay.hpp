@@ -11,6 +11,7 @@ struct ReplayInput {
     std::vector<double> returns;
     // Shared mode: session slot of each return and bars per session, for the diurnal profile.
     std::vector<int> return_slots;
+    std::vector<std::int64_t> return_confirmations;
     int bars_per_day=0;
     std::int64_t cutoff=0;
     int horizon_seconds=300;
@@ -37,7 +38,10 @@ struct Forecast {
     // Quantiles are on signed returns: r for longs, -r for shorts.
     // Models: 0 Realized-CAViaR, 1 EWMA-N, 2 GARCH-t, 3 EWMA-t (same EWMA sigma as 1, t tail).
     std::array<double,4> quantile{}, var{};
-    bool evaluated=false;
+    bool evaluated=false;  // an observed outcome shared by every requested model
+    bool caviar_issued=true;
+    bool held_price=false;
+    int target_slot=-1;
 };
 struct BaselineCalibration {
     std::size_t phase=0;

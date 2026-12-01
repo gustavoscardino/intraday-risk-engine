@@ -59,7 +59,7 @@ GLOSSARY = [
     ("z(1%)", "1% quantile of the Normal or Student-t"),
     ("ν", "Student-t degrees of freedom (tail thickness)"),
     ("q", "1% return quantile, the VaR threshold"),
-    ("R, RV", "net return and realized variance of the last hour"),
+    ("R, RV", "net return and realized variance of the last four bars"),
     ("β₀–β₃", "fitted CAViaR coefficients"),
 ]
 GLOSSARY_OLD_START = "t: current 15-minute bar"
@@ -112,15 +112,15 @@ def scoring_table(slide, x, y, w):
 # Results (right column) -------------------------------------------------------------
 # Headline numbers, all from the B3 sample (thesis tables: accuracy and Diebold-Mariano)
 STATS_B3 = [
-    ("1.45%", "GARCH-t exception rate on B3 (target 1%)"),
-    ("−25%", "B3 exceptions, EWMA-t vs. EWMA-Normal"),   # 2.10% -> 1.58%
-    ("10 / 15", "B3 stocks where GARCH-t had the lowest loss"),
+    ("1.38%", "GARCH-t exception rate on B3 (target 1%)"),
+    ("−25%", "B3 exceptions, EWMA-t vs. EWMA-Normal"),   # 2.02% -> 1.51%
+    ("14 / 15", "B3 stocks where GARCH-t had the lowest loss"),
 ]
 ACCURACY_TEXT = [
     ("GARCH-t", {"bold": True, "color": BLUE}),
     (" was the most accurate model on both datasets, and on B3 it clearly beat both EWMA models. ", {}),
     ("Realized-CAViaR", {"bold": True, "color": RUST}),
-    (" came close, but the tests could not separate it from any other model.", {}),
+    (" had higher forecast loss than GARCH-t in the full-session B3 comparison.", {}),
 ]
 ROBUST_MEASURE = [
     ("What we measure: ", {"bold": True}),
@@ -132,8 +132,8 @@ ROBUST_CAPTION = ("Share of affected forecasts per model. Dashed lines: toleranc
                   "feed, 10% for combined faults).")
 ROBUST_TEXT = [
     ("What we found: ", {"bold": True}),
-    ("faults changed many VaR values, beyond the tolerance for every model: 13% of B3 forecasts for ", {}),
-    ("GARCH-t", {"bold": True, "color": BLUE}), (", the most stable, and 23% for ", {}),
+    ("faults changed many VaR values, beyond the tolerance for every model: 14% of paired B3 forecasts for ", {}),
+    ("GARCH-t", {"bold": True, "color": BLUE}), (", the most stable, and 27% for ", {}),
     ("Realized-CAViaR", {"bold": True, "color": RUST}),
     (", the least.", {}),
 ]
@@ -141,20 +141,20 @@ ROBUST_TEXT = [
 SCORECARD_HEADER = ["Model", "B3 loss (bp)", "Update (ns)", "Fit (ms)", "Faulty feed"]
 SCORECARD_ROWS = [
     # a trailing "^" marks the best value in the column (printed in bold, the "^" is dropped)
-    ("EWMA-Normal", BLUE, ["1.214", "19.7", "0.08^", "16.5%"]),
-    ("EWMA-t", BLUE, ["1.181", "19.7", "0.18", "16.8%"]),
-    ("GARCH-t", BLUE, ["1.129^", "16.3", "1.26", "13.2%^"]),
-    ("Realized-CAViaR", RUST, ["1.170*", "10.5^", "21.7", "22.6%"]),
+    ("EWMA-Normal", BLUE, ["1.324", "20.4", "0.08^", "17.6%"]),
+    ("EWMA-t", BLUE, ["1.298", "20.3", "0.19", "18.0%"]),
+    ("GARCH-t", BLUE, ["1.242^", "19.9", "1.29", "14.3%^"]),
+    ("Realized-CAViaR", RUST, ["1.508", "10.8^", "22.04", "26.8%"]),
 ]
 SCORECARD_COLS = [9.85, 5.75, 5.75, 5.75, 5.75]
 SCORECARD_PT, SCORECARD_ROW_H, SCORECARD_HEAD_H = 22, 1.2, 1.3
-SCORECARD_NOTE = ("Bold: best in each column. * Not significantly different from any other model. Fit: median "
+SCORECARD_NOTE = ("Bold: best in each column. Fit: median "
                   "daily refit. Faulty feed: B3 forecasts whose VaR moved more than 5% under combined faults.")
 CONCLUSION_TEXT = [
     ("Realized-CAViaR", {"bold": True, "color": RUST}),
     (" updates fastest but is the most fault-sensitive; ", {}),
     ("GARCH-t", {"bold": True, "color": BLUE}),
-    (" is the most accurate and the least affected by faults.", {}),
+    (" is the most accurate and the least affected by combined B3 faults.", {}),
 ]
 RIGHT_SECTION_GAP = 0.8
 STAT_H, STAT_NUM_PT, STAT_LABEL_PT, STAT_PAD = 3.6, 38, 18, 0.2   # highlight cards (cm / pt)
@@ -464,7 +464,7 @@ def left_column(s):
     y = rich_block(s, x, y, w, [
         [("Forecast accuracy", {"bold": True}), (" (coverage and quantile loss)", {})],
         [("Computational cost", {"bold": True}), (" (per update and per daily fit)", {})],
-        [("Robustness", {"bold": True}), (" to missing, late and erroneous prices", {})],
+        [("Robustness", {"bold": True}), (" to missing, stale and erroneous prices", {})],
     ], bullet=True)
     y += SECTION_GAP
 
@@ -475,7 +475,7 @@ def left_column(s):
     h_garch = "h\u209c\u208a\u2081 = \u03c9 + a x\u209c\u00b2 + b h\u209c"
     q_normal = "q\u209c\u208a\u2081 = \u03c3\u209c\u208a\u2081 \u00b7 z(1%)"
     q_student = "q\u209c\u208a\u2081 = \u03c3\u209c\u208a\u2081 \u00b7 z(1%; \u03bd)"
-    features = "R\u209c = \u03a3 r,  RV\u209c = \u03a3 r\u00b2  (last hour)"
+    features = "R\u209c = \u03a3 r,  RV\u209c = \u03a3 r\u00b2  (last four bars)"
     q_caviar = "q\u209c\u208a\u2081 = \u03b2\u2080 + \u03b2\u2081q\u209c + \u03b2\u2082|R\u209c| + \u03b2\u2083\u221aRV\u209c"
     cards = [
         ("EWMA-Normal", "RiskMetrics-style volatility, Normal tail", (h_ewma, q_normal), BLUE, BLUE_TINT),
@@ -563,7 +563,7 @@ def right_column(s):
     y += 0.4
     y = rich_block(s, x, y, w, [
         [("Realized-CAViaR", {"bold": True, "color": RUST}),
-         (" updates fastest (10.5 ns, 40 bytes of state) but takes longest to refit (21.7 ms). "
+         (" updates fastest (10.8 ns, 40 bytes of state) but takes longest to refit (22.0 ms). "
           "All four are far within a 15-minute budget.", {})],
     ])
     y += RIGHT_SECTION_GAP

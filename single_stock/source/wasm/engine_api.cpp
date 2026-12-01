@@ -81,7 +81,7 @@ std::string run(const std::string& dataset, const std::string& ticker, int windo
                 double lambda, bool diurnal, double exposure, int benchmark_updates) {
     try {
         const auto t0 = std::chrono::steady_clock::now();
-        auto data = rcaviar::read_shared_data("/data/" + dataset, ticker, window_days);
+        auto data = rcaviar::read_shared_data("/data/" + dataset, ticker, window_days, {}, false);
         auto input = rcaviar::shared_input(data);
         rcaviar::ReplayConfig cfg;
         cfg.compare = true;

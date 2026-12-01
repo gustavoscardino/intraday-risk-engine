@@ -1,0 +1,23 @@
+---
+config:
+  theme: neutral
+  flowchart:
+    htmlLabels: true
+    rankSpacing: 31
+    nodeSpacing: 20
+---
+flowchart TB
+    observe["New bar"]
+    accept["Accept price immediately"]
+    hold["Hold isolated flagged price<br/>EWMA holds variance.<br/>GARCH uses its expected squared innovation.<br/>Realized-CAViaR withholds at the held bar."]
+    confirm["Confirm held price"]
+    reject["Reject held price"]
+    expire["Expire held price"]
+    recover["EWMA and GARCH restore and replay.<br/>Realized-CAViaR applies delayed features when available."]
+
+    observe -->|"Unflagged or market-wide move"| accept
+    observe -->|"Isolated flagged move"| hold
+    hold -->|"Next valid price reverses at most half"| confirm
+    hold -->|"Next valid price reverses more than half"| reject
+    hold -->|"Session ends first"| expire
+    confirm --> recover

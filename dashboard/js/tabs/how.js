@@ -236,8 +236,8 @@ function caviar() {
       series: [
         { data: idx.map((i) => pct(f.y[i])) },
         ...models.map((m) => ({ data: idx.map((i) => pct(f.q[run.models.indexOf(m)][i])) })),
-        { data: idx.map((i) => pct(Math.abs(f.R[i]))) },
-        { data: idx.map((i) => pct(Math.sqrt(f.RV[i]))) },
+        { data: idx.map((i) => f.R[i] == null ? null : pct(Math.abs(f.R[i]))) },
+        { data: idx.map((i) => f.RV[i] == null ? null : pct(Math.sqrt(f.RV[i]))) },
       ],
     });
     const first = f.t[idx[0]];

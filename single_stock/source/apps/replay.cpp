@@ -22,7 +22,7 @@ int positive_integer(const std::string& value) {
 int main(int argc,char** argv) {
     try {
         std::string prices,dataset,ticker,output="results/synthetic",refit,diurnal;
-        int window_days=0; bool caviar_only=false, jump_filter=true;
+        int window_days=0; bool caviar_only=false, jump_filter=true, session_only=false;
         rcaviar::ReplayConfig cfg;
         for (int i=1;i<argc;++i) {
             const std::string arg=argv[i];
@@ -38,10 +38,12 @@ int main(int argc,char** argv) {
                     << "                           EWMA is named EWMA-N (ref) with --diurnal off --lambda .94 (RiskMetrics)\n"
                     << "  --caviar-only            disable matched EWMA/GARCH comparison\n"
                     << "  --no-jump-filter         shared mode: let every isolated price jump into the models\n"
+                    << "  --session-only           reference replay with same-session features and matched issuance\n"
                     << "  --prices FILE            alternate 15-minute price CSV\n";
                 return 0;
             }
             if (arg=="--caviar-only") { caviar_only=true; continue; }
+            if (arg=="--session-only") { session_only=true; continue; }
             if (arg=="--no-jump-filter") { jump_filter=false; continue; }
             if (arg!="--prices" && arg!="--data" && arg!="--ticker" && arg!="--window-days" && arg!="--out"
                 && arg!="--refit" && arg!="--exposure" && arg!="--confidence" && arg!="--lambda" && arg!="--diurnal")
@@ -65,7 +67,7 @@ int main(int argc,char** argv) {
         cfg.diurnal=diurnal!="off";
         cfg.refit=refit=="once" ? rcaviar::RefitSchedule::Once : rcaviar::RefitSchedule::Daily;
         cfg.compare=!caviar_only;
-        const auto data=rcaviar::read_shared_data(dataset,ticker,window_days,prices,jump_filter);
+        const auto data=rcaviar::read_shared_data(dataset,ticker,window_days,prices,jump_filter,session_only);
         auto input=rcaviar::shared_input(data);
         input.description+="\nDataset: "+dataset+"; ticker: "+ticker;
         const auto result=rcaviar::run_replay(input,cfg);
