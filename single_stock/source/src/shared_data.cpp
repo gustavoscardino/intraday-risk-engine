@@ -39,8 +39,8 @@ std::vector<Window> make_bar_windows(const garcht::BarPanel& panel, std::size_t 
                                 : (have(0) ? price(panel.close,at[0]) : std::nan(""));
         if (!std::isfinite(start)) continue;
         // R and RV from the returns between consecutive available prices. Their squares add up to an
-        // unbiased realized variance for any partition of the hour, so a missing interior price only
-        // merges two returns, and R is exact whenever the prices at the start and end are known. Up to
+        // coarser realized variance when a missing interior price merges two returns. R is exact
+        // whenever the prices at the start and end are known. Up to
         // two of the four closes may be missing (a two-bar halt after a shock still reaches the
         // features); a window with three missing closes is dropped.
         int missing=0;
@@ -71,8 +71,94 @@ std::vector<Window> make_bar_windows(const garcht::BarPanel& panel, std::size_t 
     }
     return windows;
 }
+namespace {
+constexpr int bar_seconds=900;
+bool valid_price(double price) { return std::isfinite(price) && price>0; }
+double log_return(double from,double to) {
+    return valid_price(from) && valid_price(to) ? std::log(to/from) : std::nan("");
+}
+struct TradingBar {
+    std::int64_t close_time=0, confirmed_at=0;
+    int slot=0;
+    double open=0, checked=0, printed=0;
+    bool held=false;
+};
+
+void build_full_session(SharedData& data,const garcht::BarPanel& raw,const garcht::BarPanel& panel,
+                        std::size_t asset,const garcht::SessionSpec& session,const std::vector<int>& dates,
+                        const std::vector<std::int64_t>& confirmations,const std::vector<char>& held) {
+    std::vector<TradingBar> grid;
+    std::size_t row=0;
+    const double missing=std::nan("");
+    for (const int date:dates) {
+        const auto open=garcht::TimePoint{date,session.open_minute,0}.key()/1000;
+        data.session_starts.push_back(open);
+        for (int slot=0;slot<session.bars_per_day;++slot) {
+            const auto close=open+bar_seconds*(slot+1);
+            while (row<raw.num_bars() && raw.time_key[row]<close*1000) ++row;
+            TradingBar bar{close,0,slot,missing,missing,missing,false};
+            if (row<raw.num_bars() && raw.time_key[row]==close*1000) {
+                bar.open=raw.at(raw.open,row,asset);
+                bar.checked=panel.at(panel.close,row,asset);
+                bar.printed=raw.at(raw.close,row,asset);
+                bar.confirmed_at=confirmations[row];
+                bar.held=held[row];
+            }
+            grid.push_back(bar);
+        }
+    }
+    // A close-to-open jump is never an input or a target for these trading-bar forecasts.
+    for (std::size_t i=0;i<grid.size();++i) {
+        const auto& bar=grid[i];
+        const auto issue=bar.close_time-bar_seconds;
+        const double checked=log_return(bar.slot==0 ? bar.open : grid[i-1].checked,bar.checked);
+        const double printed=log_return(bar.slot==0 ? bar.open : grid[i-1].printed,bar.printed);
+        data.return_times.push_back(bar.close_time);
+        data.returns.push_back(checked);
+        data.return_slots.push_back(bar.slot);
+        data.return_confirmations.push_back(bar.confirmed_at);
+        const auto confirmation=bar.slot==0 ? 0 : grid[i-1].confirmed_at;
+        const bool held_price=bar.slot!=0 && grid[i-1].held;
+        Window w{issue,bar.close_time,{missing,missing,checked},printed,!held_price,bar.slot,confirmation,held_price};
+        const auto available_at=std::max(issue,confirmation);
+        const auto close_as_of=[&](std::size_t j) {
+            return grid[j].confirmed_at<=available_at ? grid[j].checked : missing;
+        };
+        if (i>=4 && (!held_price || confirmation>0)) {
+            double aggregate=0,rv=0;
+            int gaps=0;
+            bool valid=true;
+            std::size_t begin=i-4;
+            while (begin<i) {
+                // Merge missing closes only within a session and only with observed endpoints.
+                std::size_t end=begin+1;
+                while (end<i && grid[end].slot!=0) ++end;
+                double previous=grid[begin].slot==0 ? grid[begin].open : close_as_of(begin-1);
+                if (!valid_price(previous) || !valid_price(close_as_of(end-1))) {
+                    valid=false;
+                    break;
+                }
+                for (auto j=begin;j<end;++j) {
+                    const double close=close_as_of(j);
+                    if (!valid_price(close)) { ++gaps; continue; }
+                    const double r=log_return(previous,close);
+                    aggregate+=r; rv+=r*r;
+                    previous=close;
+                }
+                begin=end;
+            }
+            if (valid && gaps<=2) {
+                w.observation.aggregate_return=aggregate;
+                w.observation.realized_variance=rv;
+            }
+        }
+        data.windows.push_back(w);
+    }
+}
+}
+
 SharedData read_shared_data(const std::string& folder, const std::string& ticker, int window_days, const std::string& prices_path,
-                            bool jump_filter) {
+                            bool jump_filter,bool session_only) {
     if (window_days<0) throw std::invalid_argument("window-days must be positive");
     const auto csv=garcht::read_csv((std::filesystem::path(folder)/"assets.csv").string());
     const int column=csv.column("ticker");
@@ -86,8 +172,12 @@ SharedData read_shared_data(const std::string& folder, const std::string& ticker
     const auto found=std::find(tickers.begin(),tickers.end(),upper(ticker));
     if (found==tickers.end()) throw std::invalid_argument("ticker absent from assets.csv: "+ticker);
     const auto asset=static_cast<std::size_t>(found-tickers.begin());
-    const auto raw=garcht::load_bars_csv(prices_path.empty()?(std::filesystem::path(folder)/"prices_15m.csv").string():prices_path,tickers);
-    const auto session=garcht::detect_session(raw);
+    const auto base_path=(std::filesystem::path(folder)/"prices_15m.csv").string();
+    const auto raw=garcht::load_bars_csv(prices_path.empty()?base_path:prices_path,tickers,-180,nullptr,session_only);
+    const auto session=session_only ? garcht::detect_session(raw) : garcht::SessionSpec{};
+    // Alternate feeds share the reference archive's session dates. Corruption cannot move the grid.
+    const auto reference_dates=(!session_only && !prices_path.empty())
+        ? garcht::load_bars_csv(base_path,tickers).date : raw.date;
     // the models' view: the jump filter decides every stock's bars in time order (causal). A bad tick
     // never enters. A held print that the next bar confirms is genuine: it is put back at its own bar,
     // so the features and the baselines' returns are those of the prices as printed, but the window
@@ -97,7 +187,8 @@ SharedData read_shared_data(const std::string& folder, const std::string& ticker
     garcht::BarPanel panel=raw;
     std::vector<double> returns; std::vector<int> slots;
     garcht::JumpFilter filter(raw.num_assets(),session);
-    std::vector<char> catch_up(panel.num_bars(),0);  // bars of a confirmed held print of `asset`
+    std::vector<std::int64_t> confirmations(panel.num_bars(),0);
+    std::vector<char> held_prices(panel.num_bars(),0);
     if (jump_filter) {
         for (std::size_t t=0;t<panel.num_bars();++t) {
             filter.apply(panel,t);
@@ -105,31 +196,31 @@ SharedData read_shared_data(const std::string& folder, const std::string& ticker
         }
         std::vector<std::size_t> held(panel.num_assets(),panel.num_bars());  // last held bar per stock
         for (const auto& e:filter.events()) {
-            if (e.action=="HELD") held[e.asset]=e.bar;
+            if (e.action=="HELD") {
+                held[e.asset]=e.bar;
+                if (e.asset==asset) held_prices[e.bar]=1;
+            }
             else if (e.action=="SHOCK_ACCEPTED" && held[e.asset]<panel.num_bars()) {
                 const std::size_t k=held[e.asset]*panel.num_assets()+e.asset;
                 panel.close[k]=raw.close[k];  // the genuine print, back at its bar
-                if (e.asset==asset) catch_up[held[e.asset]]=1;
+                if (e.asset==asset) confirmations[held[e.asset]]=panel.time_key[e.bar]/1000;
                 held[e.asset]=panel.num_bars();
             }
         }
     }
     garcht::bar_returns(panel,session,returns,slots);
     std::vector<int> dates;
-    for (int date:panel.date) if (dates.empty() || date!=dates.back()) dates.push_back(date);
+    for (int date:reference_dates) if (dates.empty() || date!=dates.back()) dates.push_back(date);
     // default: 40 sessions, the same window in every engine (half of the sessions if fewer)
     const auto days=window_days==0?(dates.size()>40?std::size_t{40}:std::max<std::size_t>(5,dates.size()/2)):static_cast<std::size_t>(window_days);
     if (days==0 || days>=dates.size()) throw std::invalid_argument("training window must leave out-of-sample sessions");
-    std::int64_t cutoff=0;
-    for (std::size_t i=0;i<panel.num_bars();++i) if (panel.date[i]==dates[days-1]) cutoff=panel.time_key[i]/1000;
-    auto windows=make_bar_windows(panel,asset,jump_filter?&raw:nullptr,&returns);
-    if (windows.empty()) throw std::invalid_argument("no complete intraday windows for ticker");
-    for (auto& w:windows) {  // forecast time = close of the window's bar
-        const auto it=std::lower_bound(panel.time_key.begin(),panel.time_key.end(),w.forecast_time*1000);
-        if (it!=panel.time_key.end() && *it==w.forecast_time*1000 && catch_up[static_cast<std::size_t>(it-panel.time_key.begin())])
-            w.emit=false;
+    std::int64_t cutoff=garcht::TimePoint{dates[days-1],session.open_minute+session.bar_minutes*session.bars_per_day,0}.key()/1000;
+    if (session_only) {
+        for (std::size_t i=0;i<panel.num_bars();++i) if (panel.date[i]==dates[days-1]) cutoff=panel.time_key[i]/1000;
     }
-    SharedData result{std::move(windows),cutoff,dates.size(),days,raw.bad_rows,raw.duplicates,{},{},{},{},0,{},{}};
+    SharedData result{};
+    result.cutoff=cutoff; result.sessions=dates.size(); result.training_sessions=days;
+    result.bad_rows=raw.bad_rows; result.duplicates=raw.duplicates;
     result.bars_per_day=session.bars_per_day;
     if (jump_filter) {
         const auto c=filter.counts();
@@ -140,6 +231,17 @@ SharedData read_shared_data(const std::string& folder, const std::string& ticker
             +std::to_string(c.market_moves);
     } else {
         result.protection="data protection: none";
+    }
+    if (!session_only) {
+        build_full_session(result,raw,panel,asset,session,dates,confirmations,held_prices);
+        return result;
+    }
+    result.windows=make_bar_windows(panel,asset,jump_filter?&raw:nullptr,&returns);
+    if (result.windows.empty()) throw std::invalid_argument("no complete intraday windows for ticker");
+    for (auto& w:result.windows) {
+        const auto it=std::lower_bound(panel.time_key.begin(),panel.time_key.end(),w.forecast_time*1000);
+        if (it!=panel.time_key.end() && *it==w.forecast_time*1000)
+            w.emit=confirmations[static_cast<std::size_t>(it-panel.time_key.begin())]==0;
     }
     for (std::size_t i=0;i<panel.num_bars();++i) {
         const auto time=panel.time_key[i]/1000;

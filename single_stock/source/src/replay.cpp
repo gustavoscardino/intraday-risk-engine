@@ -114,13 +114,17 @@ void validate(const ReplayInput& in,const ReplayConfig& cfg) {
     std::int64_t last=-1;
     for (const auto& w:in.windows) {
         if (w.forecast_time<=last || w.target_time-w.forecast_time!=in.horizon_seconds
-            || !std::isfinite(w.observation.aggregate_return) || !std::isfinite(w.observation.realized_variance)
+            || std::isinf(w.observation.aggregate_return) || std::isinf(w.observation.realized_variance)
+            || (std::isfinite(w.observation.aggregate_return)!=std::isfinite(w.observation.realized_variance))
+            || (w.target_slot<0 && !std::isfinite(w.observation.aggregate_return))
             || w.observation.realized_variance<0 || std::isinf(w.observation.target_return))
             throw std::invalid_argument("invalid replay window");
         last=w.forecast_time;
     }
     if (!in.return_slots.empty() && (in.return_slots.size()!=in.returns.size() || in.bars_per_day<=0))
         throw std::invalid_argument("return slots are inconsistent with the return grid");
+    if (!in.return_confirmations.empty() && in.return_confirmations.size()!=in.returns.size())
+        throw std::invalid_argument("return confirmation grid is inconsistent");
     if (in.return_times.size()!=in.returns.size() || (cfg.compare && in.returns.empty())
         || (!in.return_times.empty() && in.return_times.front()<in.session_starts.front())
         || (cfg.compare && !in.shared && in.return_times.front()<in.phase_starts.front()))
@@ -135,10 +139,12 @@ void validate(const ReplayInput& in,const ReplayConfig& cfg) {
 ReplayInput shared_input(const SharedData& data) {
     ReplayInput in;
     in.windows=data.windows; in.return_times=data.return_times; in.returns=data.returns;
+    in.return_confirmations=data.return_confirmations;
     in.return_slots=data.return_slots; in.bars_per_day=data.bars_per_day;
     in.session_starts=data.session_starts; in.cutoff=data.cutoff; in.horizon_seconds=900;
     in.training_sessions=data.training_sessions; in.shared=true;
-    in.description="Shared 15m bars; preceding 1h features; no overnight targets. Sessions="+std::to_string(data.sessions)
+    in.description=std::string(data.return_confirmations.empty() ? "Shared 15m bars; preceding 1h features" :
+        "Shared 15m bars; last four completed trading bars")+ "; no overnight targets. Sessions="+std::to_string(data.sessions)
         +"; initial training sessions="+std::to_string(data.training_sessions)+"; bad rows="+std::to_string(data.bad_rows)
         +"; duplicates="+std::to_string(data.duplicates)+"; "+data.protection;
     return in;
@@ -173,8 +179,9 @@ ReplayResult run_replay(const ReplayInput& in,const ReplayConfig& cfg) {
         const int slot=in.return_slots[j];
         return slot>=0 && static_cast<std::size_t>(slot)<profile.size() ? profile[static_cast<std::size_t>(slot)] : 1.0;
     };
-    auto target_factor=[&](std::int64_t forecast_time) {
+    auto target_factor=[&](std::int64_t forecast_time,int target_slot) {
         if (profile.empty()) return 1.0;
+        if (target_slot>=0) return profile.at(static_cast<std::size_t>(target_slot));
         const auto it=std::lower_bound(in.return_times.begin(),in.return_times.end(),forecast_time);
         if (it==in.return_times.end() || *it!=forecast_time) return 1.0;
         const int slot=in.return_slots[static_cast<std::size_t>(it-in.return_times.begin())]+1;
@@ -182,6 +189,30 @@ ReplayResult run_replay(const ReplayInput& in,const ReplayConfig& cfg) {
     };
     // Per forecast: the returns its baseline update consumed, for the latency benchmark.
     std::vector<std::pair<std::size_t,std::size_t>> consumed;
+    std::optional<std::pair<std::size_t,BaselineState>> pending_return;
+    const auto confirmation_at=[&](std::size_t j) {
+        return in.return_confirmations.empty() ? std::int64_t{0} : in.return_confirmations[j];
+    };
+    auto advance_baselines=[&](std::int64_t through) {
+        // Before confirmation, propagate a missing return. On confirmation, restore the
+        // state before that observation and replay through the current bar.
+        if (pending_return && confirmation_at(pending_return->first)<=through) {
+            return_cursor=pending_return->first;
+            baselines.front()=pending_return->second;
+            pending_return.reset();
+        }
+        const auto begin=return_cursor;
+        while (return_cursor<in.returns.size() && in.return_times[return_cursor]<=through) {
+            const auto j=return_cursor++;
+            auto& state=baselines[phase_at(in,in.return_times[j])];
+            const bool pending=confirmation_at(j)>through;
+            if (pending) pending_return.emplace(j,state);
+            double r=pending ? std::nan("") : sign*in.returns[j]/factor_at(j);
+            state.ewma.update(&r,state.lambda);
+            state.garch.update(r);
+        }
+        return std::pair{begin,return_cursor};
+    };
     auto calibrate=[&](std::size_t session,std::int64_t effective,std::int64_t end) {
         Calibration record;
         record.effective_time=effective; record.training_end=end;
@@ -190,7 +221,8 @@ ReplayResult run_replay(const ReplayInput& in,const ReplayConfig& cfg) {
         std::vector<Observation> training;
         for (const auto& w:in.windows) {
             if (w.forecast_time>=effective) break;
-            if (w.forecast_time<record.training_start) continue;
+            if (w.forecast_time<record.training_start || w.confirmed_at>end
+                || !std::isfinite(w.observation.aggregate_return)) continue;
             auto row=w.observation;
             row.target_return=w.target_time<=end?sign*row.target_return:std::nan("");
             training.push_back(row);
@@ -283,50 +315,57 @@ ReplayResult run_replay(const ReplayInput& in,const ReplayConfig& cfg) {
         }
         result.calibrations.push_back(record);
     };
+    std::vector<const Window*> catch_up;
+    for (const auto& w:in.windows)
+        if (w.confirmed_at>0 && std::isfinite(w.observation.aggregate_return)) catch_up.push_back(&w);
+    std::size_t next_catch_up=0;
+    std::vector<const Window*> caviar_updates;
     for (auto it=first;it!=in.windows.end();++it) {
         const auto& w=*it;
         const auto session=session_at(in,w.forecast_time);
         if (!caviar || (cfg.refit==RefitSchedule::Daily && session!=previous_session)) {
-            // Advance old baseline state before a possible failed refit/fallback.
             const auto end=caviar?in.session_starts[session]-1:in.cutoff;
-            if (caviar && cfg.compare) while (return_cursor<in.returns.size() && in.return_times[return_cursor]<=end) {
-                auto& state=baselines[phase_at(in,in.return_times[return_cursor])];
-                double r=sign*in.returns[return_cursor]/factor_at(return_cursor); ++return_cursor;
-                state.ewma.update(&r,state.lambda); state.garch.update(r);
-            }
+            if (caviar && cfg.compare) advance_baselines(end);
             calibrate(session,w.forecast_time,end);
         }
         previous_session=session;
-        if (!w.emit) {  // a confirmed held print: its update, taken when the next bar confirms it
+        while (next_catch_up<catch_up.size() && catch_up[next_catch_up]->confirmed_at<=w.forecast_time) {
+            const auto& delayed=*catch_up[next_catch_up++];
+            if (delayed.confirmed_at<=result.calibrations.back().training_end) continue;
+            caviar->update(delayed.observation.aggregate_return,delayed.observation.realized_variance);
+            caviar_updates.push_back(&delayed);
+        }
+        if (!w.emit && w.target_slot<0) {  // session-only reference replay
             caviar->update(w.observation.aggregate_return,w.observation.realized_variance);
             continue;
         }
         Forecast f;
-        f.forecast_time=w.forecast_time; f.target_time=w.target_time;
+        f.forecast_time=w.forecast_time; f.target_time=w.target_time; f.target_slot=w.target_slot;
         f.aggregate_return=w.observation.aggregate_return; f.realized_variance=w.observation.realized_variance;
-        f.target_return=w.scored_return?*w.scored_return:w.observation.target_return;  // scored as printed
-        f.quantile[0]=caviar->update(f.aggregate_return,f.realized_variance);
-        f.var[0]=position_var(cfg.exposure,f.quantile[0]);
+        f.target_return=w.scored_return?*w.scored_return:w.observation.target_return;
+        f.held_price=w.held_price;
+        f.caviar_issued=w.emit && std::isfinite(f.aggregate_return);
+        if (f.caviar_issued) {
+            f.quantile[0]=caviar->update(f.aggregate_return,f.realized_variance);
+            f.var[0]=position_var(cfg.exposure,f.quantile[0]);
+            caviar_updates.push_back(&w);
+        } else {
+            f.aggregate_return=f.realized_variance=f.quantile[0]=f.var[0]=std::nan("");
+        }
         if (cfg.compare) {
             auto& selected=baselines[phase_at(in,w.forecast_time)];
-            const auto begin=return_cursor;
-            while (return_cursor<in.returns.size() && in.return_times[return_cursor]<=w.forecast_time) ++return_cursor;
-            for (std::size_t j=begin;j<return_cursor;++j) {
-                auto& state=baselines[phase_at(in,in.return_times[j])];
-                double r=sign*in.returns[j]/factor_at(j);
-                state.ewma.update(&r,state.lambda); state.garch.update(r);
-            }
-            consumed.emplace_back(begin,return_cursor);
-            const double s=target_factor(w.forecast_time);
+            consumed.push_back(advance_baselines(w.forecast_time));
+            const double s=target_factor(w.forecast_time,w.target_slot);
             f.quantile[1]=normal_tail*std::sqrt(selected.ewma(0,0))*s; f.var[1]=position_var(cfg.exposure,f.quantile[1]);
             f.quantile[2]=(selected.garch.mean()+selected.student_tail*std::sqrt(selected.garch.variance()))*s;
             f.var[2]=position_var(cfg.exposure,f.quantile[2]);
             f.quantile[3]=selected.ewma_t_tail*std::sqrt(selected.ewma(0,0))*s; f.var[3]=position_var(cfg.exposure,f.quantile[3]);
         }
-        // Selection depends on target intervals, not future target availability.
+        // In shared mode each target is scheduled once. In the staggered replay,
+        // select non-overlapping targets regardless of outcome availability.
         if (f.forecast_time>=next_evaluation) {
             next_evaluation=f.target_time;
-            f.evaluated=std::isfinite(f.target_return);
+            f.evaluated=f.caviar_issued && std::isfinite(f.target_return);
         }
         result.forecasts.push_back(f);
     }
@@ -338,9 +377,9 @@ ReplayResult run_replay(const ReplayInput& in,const ReplayConfig& cfg) {
     {
         const std::size_t ops=result.forecasts.size();
         Filter filter=*caviar;
-        bench[0]=time_batches(ops,cfg.benchmark_batch,cfg.benchmark_min_updates,[&](std::size_t i) {
-            const auto& f=result.forecasts[i];
-            return position_var(cfg.exposure,filter.update(f.aggregate_return,f.realized_variance));
+        bench[0]=time_batches(caviar_updates.size(),cfg.benchmark_batch,cfg.benchmark_min_updates,[&](std::size_t i) {
+            const auto& row=caviar_updates[i]->observation;
+            return position_var(cfg.exposure,filter.update(row.aggregate_return,row.realized_variance));
         });
         if (cfg.compare) {
             std::vector<double> y(in.returns.size());
@@ -350,20 +389,24 @@ ReplayResult run_replay(const ReplayInput& in,const ReplayConfig& cfg) {
             for (std::size_t j=0;j<y.size();++j) divisor[j]=factor_at(j);
             std::vector<std::size_t> selected(ops);
             for (std::size_t i=0;i<ops;++i) {
-                scale[i]=target_factor(result.forecasts[i].forecast_time);
+                scale[i]=target_factor(result.forecasts[i].forecast_time,result.forecasts[i].target_slot);
                 selected[i]=phase_at(in,result.forecasts[i].forecast_time);
             }
+            const auto observed_at=[&](std::size_t j,std::size_t forecast) {
+                return confirmation_at(j)>result.forecasts[forecast].forecast_time
+                    ? std::nan("") : y[j]/divisor[j];
+            };
             auto states=baselines;
             bench[1]=time_batches(ops,cfg.benchmark_batch,cfg.benchmark_min_updates,[&](std::size_t i) {
                 for (std::size_t j=consumed[i].first;j<consumed[i].second;++j) {
                     auto& state=states[phase_of[j]];
-                    double r=y[j]/divisor[j]; state.ewma.update(&r,state.lambda);
+                    double r=observed_at(j,i); state.ewma.update(&r,state.lambda);
                 }
                 return position_var(cfg.exposure,normal_tail*std::sqrt(states[selected[i]].ewma(0,0))*scale[i]);
             });
             states=baselines;
             bench[2]=time_batches(ops,cfg.benchmark_batch,cfg.benchmark_min_updates,[&](std::size_t i) {
-                for (std::size_t j=consumed[i].first;j<consumed[i].second;++j) states[phase_of[j]].garch.update(y[j]/divisor[j]);
+                for (std::size_t j=consumed[i].first;j<consumed[i].second;++j) states[phase_of[j]].garch.update(observed_at(j,i));
                 const auto& g=states[selected[i]];
                 return position_var(cfg.exposure,(g.garch.mean()+g.student_tail*std::sqrt(g.garch.variance()))*scale[i]);
             });
@@ -371,7 +414,7 @@ ReplayResult run_replay(const ReplayInput& in,const ReplayConfig& cfg) {
             bench[3]=time_batches(ops,cfg.benchmark_batch,cfg.benchmark_min_updates,[&](std::size_t i) {
                 for (std::size_t j=consumed[i].first;j<consumed[i].second;++j) {
                     auto& state=states[phase_of[j]];
-                    double r=y[j]/divisor[j]; state.ewma.update(&r,state.lambda);
+                    double r=observed_at(j,i); state.ewma.update(&r,state.lambda);
                 }
                 const auto& e=states[selected[i]];
                 return position_var(cfg.exposure,e.ewma_t_tail*std::sqrt(e.ewma(0,0))*scale[i]);
@@ -420,11 +463,18 @@ void write_results(const ReplayInput& in,const ReplayConfig& cfg,const ReplayRes
     auto forecasts=output("forecasts.csv"), risk=output(in.shared?"risk_15m.csv":"risk_5m.csv"), backtest=output("backtest_summary.csv"),
         parameters=output("params_daily.csv"), benchmark=output("benchmark.csv"), report=output("report.txt"),
         by_hour=output("backtest_by_hour.csv");
+    auto availability=output("availability.csv");
+    availability << "model,forecast_time,target_time,target_slot,status,outcome_observed\n";
     auto name=[&](std::size_t m){return result.summaries[m].model;};
     forecasts << "model,forecast_time,target_time,aggregate_return,realized_variance,quantile,exposure,var,target_return,realized_pnl,exception,evaluated\n";
     risk << "model,forecast_time,target_time,exposure,confidence,var,realized_pnl,evaluated\n";
     for (const auto& f:result.forecasts) for (std::size_t m=0;m<result.summaries.size();++m) {
         const bool observed=std::isfinite(f.target_return);
+        const bool issued=m!=0 || f.caviar_issued;
+        const char* status=issued ? "issued" : f.held_price ? "held_price" : "missing_features";
+        availability << name(m) << ',' << f.forecast_time << ',' << f.target_time << ',' << f.target_slot
+            << ',' << status << ',' << observed << '\n';
+        if (!issued) continue;
         const double pnl=observed?cfg.exposure*std::expm1(f.target_return):std::nan("");
         // Output quantile uses the original asset-return direction (upper tail for shorts).
         const double q=cfg.exposure<0?-f.quantile[m]:f.quantile[m];
@@ -457,7 +507,7 @@ void write_results(const ReplayInput& in,const ReplayConfig& cfg,const ReplayRes
         << "; EWMA-t: the EWMA-N sigma with a unit-variance t tail, nu estimated at each calibration (maximum likelihood on the standardized EWMA residuals)"
         << "; GARCH: zero-mean Student-t; baselines " << (result.diurnal?"deseasonalized by the U profile of each training window (r / s_slot)":"without diurnal adjustment") << ".\n"
         << "Evaluated targets start between " << clock_text(first_tod) << " and " << clock_text(last_tod)
-        << " (exchange clock); CAViaR's feature warm-up excludes earlier targets of each session, so every model is scored on those only.\n"
+        << " (exchange clock). Per-model issuance is in availability.csv.\n"
         << (in.shared?std::string("Baselines: one filter each, on 15m returns")+(result.diurnal?" divided by the U profile":" (no diurnal adjustment)")+", exact next-bar targets.\n"
             :"Baselines: five staggered filters each, non-overlapping 5m returns per phase, exact next 5m targets; no variance scaling approximation.\n")
         << "Latency: per forecast, model update(s) + return quantile + monetary VaR, timed in batches of " << cfg.benchmark_batch
@@ -512,7 +562,7 @@ void write_results(const ReplayInput& in,const ReplayConfig& cfg,const ReplayRes
         for (std::size_t k=0;k<profile.size();++k) profile_file << k << ',' << profile[k] << '\n';
         profile_file.close(); if (!profile_file) throw std::runtime_error("output write failed");
     }
-    for (auto* file:{&forecasts,&risk,&backtest,&parameters,&benchmark,&report,&by_hour}) {
+    for (auto* file:{&forecasts,&risk,&backtest,&parameters,&benchmark,&report,&by_hour,&availability}) {
         file->close(); if (!*file) throw std::runtime_error("output write failed");
     }
 }

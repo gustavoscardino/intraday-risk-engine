@@ -76,7 +76,7 @@ int main() {
         require(future_windows[0].observation.target_return!=shared[0].observation.target_return,"future target unchanged");
         // One missing price (day 0, slot 3): no forecast at that bar; the three later windows of the
         // day whose hour contains it merge the two returns around it (sum of squares of a coarser
-        // partition, still unbiased); every bar return here is .001, so the merged one is .002.
+        // partition); every bar return here is .001, so the merged one is .002.
         auto missing_panel=panel; missing_panel.close[3]=std::nan("");
         const auto merged=rcaviar::make_bar_windows(missing_panel,0);
         require(merged.size()==7,"a window with one missing price must be kept");
@@ -107,9 +107,9 @@ int main() {
         // before the features, so the realized variances come back towards those of the clean feed.
         const auto data_dir=std::filesystem::path(__FILE__).parent_path()/".."/".."/".."/"data"/"synthetic";
         if (std::filesystem::exists(data_dir/"prices_15m_degraded.csv")) {
-            const auto clean=rcaviar::read_shared_data(data_dir.string(),"XPET3",0,{},false);
-            const auto off=rcaviar::read_shared_data(data_dir.string(),"XPET3",0,(data_dir/"prices_15m_degraded.csv").string(),false);
-            const auto on=rcaviar::read_shared_data(data_dir.string(),"XPET3",0,(data_dir/"prices_15m_degraded.csv").string(),true);
+            const auto clean=rcaviar::read_shared_data(data_dir.string(),"XPET3",0,{},false,true);
+            const auto off=rcaviar::read_shared_data(data_dir.string(),"XPET3",0,(data_dir/"prices_15m_degraded.csv").string(),false,true);
+            const auto on=rcaviar::read_shared_data(data_dir.string(),"XPET3",0,(data_dir/"prices_15m_degraded.csv").string(),true,true);
             auto rv_error=[&](const rcaviar::SharedData& d) {
                 std::map<std::int64_t,double> ref;
                 for (const auto& w:clean.windows) ref[w.forecast_time]=w.observation.realized_variance;
@@ -127,8 +127,8 @@ int main() {
             // A genuine move confined to one stock (XVAR3, -9% at 2026-08-21 13:15, held one bar and
             // confirmed): the recursion receives exactly the updates of the unprotected model, the held
             // bar's as a catch-up window (no forecast issued at it), so the shock is not damped.
-            const auto shock_on=rcaviar::read_shared_data(data_dir.string(),"XVAR3",0,{},true);
-            const auto shock_off=rcaviar::read_shared_data(data_dir.string(),"XVAR3",0,{},false);
+            const auto shock_on=rcaviar::read_shared_data(data_dir.string(),"XVAR3",0,{},true,true);
+            const auto shock_off=rcaviar::read_shared_data(data_dir.string(),"XVAR3",0,{},false,true);
             std::map<std::int64_t,const rcaviar::Window*> by_time;
             for (const auto& w:shock_off.windows) by_time[w.forecast_time]=&w;
             std::size_t catch_ups=0, same=0;

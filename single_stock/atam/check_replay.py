@@ -92,18 +92,39 @@ def compare_prefix(reference, alternative, cutoff, truncate):
         raise ValueError("Perturbation did not change later forecasts")
 
 
-def shock_ratio(screened, unscreened, stamp):
+def shock_response(screened, unscreened, ticker, stamp):
     start = epoch(stamp)
     base, control = forecast_rows(screened), forecast_rows(unscreened)
-    key = min(key for key in base if key[0] >= start and key[1] == "Realized-CAViaR")
-    time = datetime.fromtimestamp(key[0], timezone.utc).strftime("%Y-%m-%d %H:%M:%S")
-    return time, float(base[key]["var"]) / float(control[key]["var"])
+    for model in MODELS:
+        issued = min(time for time, name in base if time >= start and name == model)
+        key = (issued, model)
+        shock = (start, model)
+        restored = next((minutes for minutes in range(0, 61, 15)
+                         if (candidate := (start+60*minutes, model)) in base and candidate in control
+                         and float(base[candidate]["var"]) >= .95*float(control[candidate]["var"])), "")
+        yield dict(ticker=ticker, shock_time=stamp, model=model,
+                   first_screened=datetime.fromtimestamp(issued, timezone.utc).strftime("%Y-%m-%d %H:%M:%S"),
+                   delay_minutes=(issued-start)//60, issued_at_shock=int(shock in base),
+                   shock_ratio=float(base[shock]["var"])/float(control[shock]["var"]) if shock in base else "",
+                   first_issued_ratio=float(base[key]["var"])/float(control[key]["var"]),
+                   restored_after_minutes=restored)
+
+
+def write_csv(path, records):
+    if path:
+        with path.open("w", newline="", encoding="utf-8") as file:
+            writer = csv.DictWriter(file, fieldnames=list(records[0]), lineterminator="\n")
+            writer.writeheader()
+            writer.writerows(records)
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--binary", type=Path, required=True, help="Release replay executable")
-    binary = parser.parse_args().binary.resolve()
+    parser.add_argument("--timing-out", type=Path)
+    parser.add_argument("--shocks-out", type=Path)
+    args = parser.parse_args()
+    binary = args.binary.resolve()
     with TemporaryDirectory(prefix="single-stock-atam-") as directory:
         work = Path(directory)
         runs = [replay(binary, work / f"repeat{i}") for i in range(3)]
@@ -121,24 +142,35 @@ def main():
                 compare_prefix(runs[0], test, epoch(cutoff), truncate)
             print(f"NF1: {cutoff}: perturbation and truncation pass.")
 
+        timing=[]
         for model in MODELS:
             updates = [float(row["mean_ns"]) for run in runs for row in rows(run / "benchmark.csv")
                        if row["model"] == model]
             fits = [[float(row["fit_ms"]) for row in rows(run / "params_daily.csv") if row["model"] == model]
                     for run in runs]
+            for i, (run, fit) in enumerate(zip(runs, fits), 1):
+                benchmark = next(r for r in rows(run / "benchmark.csv") if r["model"] == model)
+                timing.append(dict(run=i, model=model, **{k: benchmark[k] for k in
+                                   ("mean_ns", "p50_ns", "p95_ns", "p99_ns", "state_bytes", "timed_updates", "batch_size")},
+                                   fits=len(fit), median_fit_ms=median(fit), max_fit_ms=max(fit)))
             slowest = max(map(max, fits))
             print(f"NF3: {model}: {median(updates):.2f} ns/update, "
                   f"{median(map(median, fits)):.3f} ms median fit, {slowest:.3f} ms max fit.")
             if slowest > 1000:
                 raise ValueError(f"{model} exceeded the 1000 ms fitting target")
 
+        response=[]
         for ticker, stamp in SHOCKS:
             screened = runs[0] if ticker == "XPET3" else replay(binary, work / ticker, ticker)
             unscreened = replay(binary, work / "unscreened", ticker, "--no-jump-filter")
-            time, ratio = shock_ratio(screened, unscreened, stamp)
-            print(f"NF5: {ticker}: first screened VaR at {time}, ratio {ratio:.3f}.")
-            if ratio < .95:
-                raise ValueError(f"The screened {ticker} VaR fell below the shock threshold")
+            for r in shock_response(screened, unscreened, ticker, stamp):
+                response.append(r)
+                print(f"NF5: {ticker} {r['model']}: first screened VaR at {r['first_screened']} "
+                      f"({r['delay_minutes']} min delay), first-issued ratio {r['first_issued_ratio']:.3f}.")
+                if r["model"] == "Realized-CAViaR" and r["first_issued_ratio"] < .95:
+                    raise ValueError(f"The screened {ticker} VaR fell below the shock threshold")
+        write_csv(args.timing_out, sorted(timing, key=lambda r: (r["run"], MODELS.index(r["model"]))))
+        write_csv(args.shocks_out, response)
 
 
 if __name__ == "__main__":

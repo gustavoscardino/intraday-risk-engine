@@ -353,7 +353,7 @@ int bar_slot(int minute_of_day, const SessionSpec& s) {
     return (k >= 0 && k < s.bars_per_day) ? k : -1;
 }
 
-BarPanel build_panel(const std::vector<BarRow>& rows, const std::vector<std::string>& tickers) {
+BarPanel build_panel(const std::vector<BarRow>& rows, const std::vector<std::string>& tickers, bool fill_missing_open) {
     BarPanel p;
     p.tickers = tickers;
     std::unordered_map<std::string, size_t> tk_index;
@@ -396,7 +396,7 @@ BarPanel build_panel(const std::vector<BarRow>& rows, const std::vector<std::str
             continue;
         }
         seen[cell] = 1;
-        p.open[cell] = std::isfinite(row.open) ? row.open : row.close;  // missing open -> close
+        p.open[cell] = fill_missing_open && !std::isfinite(row.open) ? row.close : row.open;
         p.high[cell] = row.high;
         p.low[cell] = row.low;
         p.close[cell] = row.close;
@@ -444,7 +444,7 @@ std::vector<BarRow> resample_rows(const std::vector<BarRow>& rows, const Session
 }
 
 BarPanel load_bars_csv(const std::string& path, const std::vector<std::string>& tickers,
-                       int exchange_utc_offset_min, const SessionSpec* resample) {
+                       int exchange_utc_offset_min, const SessionSpec* resample, bool fill_missing_open) {
     const CsvTable csv = read_csv(path);
     int c_ts = csv.column("timestamp");
     if (c_ts < 0) c_ts = csv.column("datetime");
@@ -478,7 +478,7 @@ BarPanel load_bars_csv(const std::string& path, const std::vector<std::string>& 
         b.ticker = field(row, c_tk);
         rows.push_back(std::move(b));
     }
-    BarPanel p = build_panel(resample ? resample_rows(rows, *resample) : rows, tickers);
+    BarPanel p = build_panel(resample ? resample_rows(rows, *resample) : rows, tickers, fill_missing_open);
     p.rows_read += bad;
     p.bad_rows += bad;
     return p;

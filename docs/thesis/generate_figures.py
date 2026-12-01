@@ -178,20 +178,46 @@ def forecast_quality():
     save(fig, "forecast-quality")
 
 
+def hourly_exception_rates():
+    fig, axes = plt.subplots(1, 2, figsize=(6.35, 2.8), sharey=True, layout="constrained")
+    data = rows("by_hour.csv")
+    styles = ((BLUE, "o"), ("#647a30", "s"), ("#665091", "^"), (RUST, "D"))
+    for ax, (dataset, title) in zip(axes, (("b3_real", "B3"), ("synthetic", "Simulated"))):
+        ax.set_axisbelow(True)
+        ax.grid(axis="y", color=GRID, lw=.65)
+        ax.axhline(1, color=INK, ls="--", lw=.9, label="1% target")
+        for model, label, (color, marker) in zip(MODELS, DISPLAY, styles):
+            hourly = sorted(
+                (int(row["hour"]), 100 * int(row["exceptions"]) / int(row["n"]))
+                for row in data if row["dataset"] == dataset and row["model"] == model
+            )
+            hours, rates = zip(*hourly)
+            ax.plot(hours, rates, color=color, marker=marker, ms=4, lw=1.4, label=label)
+        ax.set(title=title, xticks=range(10, 17), ylim=(0, None))
+    axes[0].set_ylabel("Exceptions (%)")
+    fig.supxlabel("Target start hour (exchange-local)", fontsize=10)
+    handles, labels = axes[0].get_legend_handles_labels()
+    fig.legend(handles[1:] + handles[:1], labels[1:] + labels[:1],
+               loc="outside upper center", ncols=3, frameon=False, fontsize=9)
+    save(fig, "hourly-exception-rates")
+
+
 def computational_cost():
     fig, (update, fit) = plt.subplots(1, 2, figsize=(6.35, 2.28), layout="constrained")
     data = rows("xpet3_cost.csv")
+    maxima = []
     for ax, key, fmt, color in (
         (update, "mean_ns", "%.1f", BLUE), (fit, "median_fit_ms", "%.3f", RUST),
     ):
         values = [median(float(r[key]) for r in data if r["model"] == m) for m in MODELS]
+        maxima.append(max(values))
         bars = ax.barh(np.arange(len(MODELS)), values, height=.54, color=color)
         ax.bar_label(bars, fmt=fmt, padding=4)
     model_axis(update)
     model_axis(fit, labels=False)
     fit.spines["left"].set_visible(False)
-    update.set(title="Model stage", xlabel="Time per forecast (ns)", xlim=(0, 24))
-    fit.set(title="Daily calibration", xlabel="Time per fit (ms)", xlim=(0, 28))
+    update.set(title="Model stage", xlabel="Time per forecast (ns)", xlim=(0, 1.25 * maxima[0]))
+    fit.set(title="Daily calibration", xlabel="Time per fit (ms)", xlim=(0, 1.25 * maxima[1]))
     save(fig, "computational-cost")
 
 
@@ -211,7 +237,7 @@ def feed_robustness():
             ax.barh(y, 100 * affected, height=.5, color=BLUE)
         model_axis(ax, labels=idx == 0)
         ax.axvline(tolerance, color=RUST, ls="--", lw=1.35)
-        ax.set(title=title, xlabel="Affected (%)", xlim=(0, 25), xticks=[0, 10, 20])
+        ax.set(title=title, xlabel="Affected (%)", xlim=(0, 30), xticks=[0, 10, 20, 30])
     save(fig, "feed-robustness")
 
 
@@ -222,5 +248,6 @@ if __name__ == "__main__":
     realized_features()
     quantile_loss()
     forecast_quality()
+    hourly_exception_rates()
     computational_cost()
     feed_robustness()

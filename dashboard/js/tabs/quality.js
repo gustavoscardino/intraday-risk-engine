@@ -6,6 +6,7 @@ import { masthead } from '../layout.js';
 
 let el;
 let evaluation;
+let scenario = "combined";
 const openDiagrams = new Set();
 
 export async function init(root) {
@@ -26,17 +27,25 @@ function costRows() {
 }
 
 function faultRows() {
-  return evaluation.feed_faults.map((row) => {
+  return evaluation.feed_faults.filter((row) => row.scenario === scenario).map((row) => {
     const affectedShare = row.scenario === 'faulty_feed'
-      ? (row.shifted + row.clean_only + row.faulty_only) / (row.paired + row.clean_only + row.faulty_only)
+      ? (row.shifted + row.clean_only + row.faulty_only) / (row.comparable + row.clean_only + row.faulty_only)
       : row.shifted / row.comparable;
     return `<tr><td>${t(`q.dataset.${row.dataset}`)}</td><td>${t(`q.scenario.${row.scenario}`)}</td>
       <td>${escapeHtml(row.model)}</td><td class="num">${fmt.pct(affectedShare, 2)}</td>
-      <td class="num">${fmt.int(row.clean_only)}</td></tr>`;
+      <td class="num">${fmt.int(row.clean_only)}</td>
+      <td class="num">${fmt.num(row.pinball_change_bp, 3)}</td></tr>`;
   }).join('');
 }
 
 export function render() {
+  const scenarios = [...new Set(evaluation.feed_faults.map((row) => row.scenario))];
+  const shocks = evaluation.shock_response.map((row) => `<tr><td>${escapeHtml(row.ticker)}</td>
+    <td>${escapeHtml(row.model)}</td><td>${escapeHtml(row.shock_time.slice(11, 16))}</td>
+    <td class="num">${fmt.int(row.delay_minutes)}</td>
+    <td class="num">${row.shock_ratio === '' ? '—' : fmt.num(row.shock_ratio, 3)}</td>
+    <td class="num">${fmt.num(row.first_issued_ratio, 3)}</td>
+    <td class="num">${row.restored_after_minutes === '' ? '—' : fmt.int(row.restored_after_minutes)}</td></tr>`).join('');
   el.innerHTML = `
     ${masthead({ kicker: t('q.kicker'), title: t('q.title'), lead: t('q.lead') })}
     <section class="page-section" id="quality-cost">
@@ -49,9 +58,20 @@ export function render() {
     <section class="page-section" id="quality-faults">
       <h2>${t('q.robust')}</h2>
       <p class="overview-intro">${t('q.robust.note')}</p>
+      <label for="fault-scenario">Scenario</label>
+      <select id="fault-scenario">
+        ${scenarios.map((name) => `<option value="${name}" ${name === scenario ? 'selected' : ''}>${t(`q.scenario.${name}`)}</option>`).join('')}
+      </select>
       <div class="card"><div class="table-wrap"><table><thead><tr><th>${t('q.dataset')}</th><th>${t('q.scenario')}</th><th>${t('tbl.model')}</th>
-        <th class="num">${t('q.affected')}</th><th class="num">${t('q.missing')}</th></tr></thead>
+        <th class="num">${t('q.affected')}</th><th class="num">${t('q.missing')}</th><th class="num">Pinball change (bp)</th></tr></thead>
         <tbody>${faultRows()}</tbody></table></div></div>
+    </section>
+    <section class="page-section">
+      <h2>Response to genuine shocks</h2>
+      <p class="overview-intro">Ratios compare screened VaR with unscreened VaR at the same issue time. Recovery is the first bar where screened VaR reaches 95% of unscreened VaR.</p>
+      <div class="card"><div class="table-wrap"><table><thead><tr><th>Stock</th><th>Model</th><th>Shock time</th>
+        <th class="num">Issuance delay (min)</th><th class="num">Ratio at shock</th><th class="num">First issued ratio</th><th class="num">Recovery (min)</th></tr></thead>
+        <tbody>${shocks}</tbody></table></div></div>
     </section>
     <section class="page-section">
       <h2>${t('q.diagrams')}</h2>
@@ -62,6 +82,10 @@ export function render() {
         </details>`).join('')}
       </div>
     </section>`;
+  el.querySelector('#fault-scenario').addEventListener('change', (event) => {
+    scenario = event.target.value;
+    el.querySelector('#quality-faults tbody').innerHTML = faultRows();
+  });
   el.querySelectorAll('details[data-diagram]').forEach((details) => {
     details.addEventListener('toggle', () => {
       if (details.open) openDiagrams.add(details.dataset.diagram);

@@ -58,7 +58,7 @@ def verify_output(out, exposure, confidence, models=MODELS):
     assert set(groups) == models
     target_sets = [{r['target_time'] for r in group if r['evaluated'] == '1'} for group in groups.values()]
     assert all(t == target_sets[0] for t in target_sets)
-    assert len(target_sets[0]) == 4*24
+    assert len(target_sets[0]) == 4*28
     for summary in rows(out / 'backtest_summary.csv'):
         group = [r for r in groups[summary['model']] if r['evaluated'] == '1']
         sign = -1 if exposure < 0 else 1
@@ -88,11 +88,10 @@ def verify_fit(out, history, confidence):
     """Reconstruct features and recursive training objective independently of C++."""
     features = []
     times = sorted(history)
-    for i, time in enumerate(times):
-        if i % 28 < 3 or i % 28 == 27:
-            continue
-        past = [history[t] for t in times[i-3:i+1]]
-        features.append((time, time+900, sum(past), sum(r*r for r in past), history[time+900]))
+    for i in range(4, len(times)):
+        time = times[i]
+        past = [history[t] for t in times[i-4:i]]
+        features.append((time-900, time, sum(past), sum(r*r for r in past), history[time]))
     for row in rows(out / 'params_daily.csv'):
         if row['model'] != 'Realized-CAViaR':
             continue
@@ -128,6 +127,25 @@ def main():
         run(exe, data, root / 'daily', '--refit', 'daily')
         daily = verify_output(root / 'daily', 100000, .99)
         verify_fit(root / 'daily', history, .99)
+        opening = daily[0]
+        assert int(opening['forecast_time']) % 86400 == 10*3600
+        idx = sorted(history).index(int(opening['target_time']))
+        previous_session = [history[t] for t in sorted(history)[idx-4:idx]]
+        assert math.isclose(float(opening['realized_variance']), sum(r*r for r in previous_session), rel_tol=1e-11)
+        # A missing input bar stops CAViaR at its close, while the variance models continue.
+        prices = root / 'drop.csv'
+        missing = int(opening['target_time']) + 900
+        with prices.open('w', newline='') as file:
+            price_rows = rows(data / 'prices_15m.csv')
+            out = csv.DictWriter(file, fieldnames=price_rows[0].keys())
+            out.writeheader()
+            out.writerows(row for row in price_rows
+                          if int(datetime.fromisoformat(row['timestamp']).replace(tzinfo=timezone.utc).timestamp()) != missing)
+        degraded = run(exe, data, root / 'missing', '--prices', str(prices))
+        emitted = {r['model'] for r in degraded if int(r['forecast_time']) == missing}
+        assert emitted == MODELS - {'Realized-CAViaR'}
+        assert len(rows(root / 'missing' / 'availability.csv')) == 4*28*len(MODELS)
+
         params = rows(root / 'daily' / 'params_daily.csv')
         calendars = defaultdict(list)
         for row in params:
@@ -158,7 +176,7 @@ def main():
             writer.writeheader()
             writer.writerows(price_rows)
         changed = run(exe, data, root / 'changed', '--refit', 'daily')
-        for before, after in zip(daily[:3], changed[:3]):
+        for before, after in zip(daily[:4], changed[:4]):
             assert before['model'] == after['model']
             assert before['quantile'] == after['quantile']
         for args in [('--confidence', '1'), ('--lambda', '0'), ('--refit', 'weekly'), ('--diurnal', 'maybe'),

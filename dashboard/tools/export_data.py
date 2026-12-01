@@ -57,6 +57,8 @@ def main():
     write("comparison.json", {
         "summary": typed(rows(comp / "summary.csv")),
         "by_stock": typed(rows(comp / "by_stock.csv")),
+        "by_period": typed(rows(comp / "by_period.csv")),
+        "primary_comparison": typed(rows(comp / "primary_comparison.csv")),
         "by_hour": typed(rows(comp / "by_hour.csv")),
         "diebold_mariano": typed(rows(comp / "diebold_mariano.csv")),
         "windows": {dataset: int(windows[dataset]) for dataset in datasets},
@@ -64,6 +66,7 @@ def main():
 
     write("evaluation.json", {
         "feed_faults": typed(rows(comp / "feed_faults.csv")),
+        "shock_response": typed(rows(comp / "shock_response.csv")),
         "xpet3_cost": typed(rows(comp / "xpet3_cost.csv")),
     })
 

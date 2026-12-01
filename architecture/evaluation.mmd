@@ -15,7 +15,7 @@ flowchart TB
     end
     loss["Exceedances, quantile loss and paired loss tests"]
     timing["XPET3 benchmark: model updates with prepared inputs and separate daily fits"]
-    pair["Reference and degraded replays: VaR shifts and missing forecasts"]
+    pair["Reference and degraded replays: VaR, loss and issuance"]
     replay --> accuracy --> loss
     replay --> cost --> timing
     replay --> faults --> pair

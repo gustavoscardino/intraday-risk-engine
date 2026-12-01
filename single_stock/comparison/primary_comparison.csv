@@ -1,0 +1,2 @@
+dataset,period,model_a,model_b,n,sessions,block_sessions,draws,mean_loss_diff_bp,ci95_low_bp,ci95_high_bp
+b3_real,full,Realized-CAViaR,GARCH-t,19461,47,5,10000,0.266112,0.185469,0.354814

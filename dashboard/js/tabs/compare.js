@@ -42,6 +42,11 @@ export function render() {
     </section>
 
     <section class="page-section">
+      <h2>Accuracy by session period</h2>
+      <div class="card"><div class="table-wrap">${periodTable(models)}</div></div>
+    </section>
+
+    <section class="page-section">
       <h2>${t('cmp.sec.loss')}</h2>
       <div class="grid grid-2">
         <div class="card"><h3>${t('cmp.cost')}</h3><p class="small muted">${t('cmp.cost.note')}</p><div id="c-cost" class="chart"></div></div>
@@ -66,6 +71,32 @@ export function render() {
   dm(models);
   hour(models);
   heat(models);
+}
+
+function periodTable(models) {
+  const data = comp.by_period.filter((row) => row.dataset === ds);
+  const primary = comp.primary_comparison.find((row) => row.dataset === ds);
+  const periods = [
+    ['full', 'full_session', 'Full session'],
+    ['opening', 'full_session', 'Opening hour'],
+    ['post_opening', 'full_session', '11:00 onward'],
+    ['post_opening_matched', 'full_session', '11:00 onward · full-session run'],
+    ['post_opening_matched', 'session_only', '11:00 onward · previous rule'],
+  ];
+  const rows = periods.flatMap(([period, version, label]) => models.map((model, i) => {
+    const row = data.find((r) => r.period === period && r.version === version && r.model === model);
+    return `<tr>${i === 0 ? `<th rowspan="${models.length}" scope="rowgroup">${label}</th>` : ''}
+      <td>${escapeHtml(model)}</td><td class="num">${row.issued === '' ? '—' : fmt.int(row.issued)}</td>
+      <td class="num">${fmt.int(row.n)}</td><td class="num">${fmt.pct(row.rate)}</td>
+      <td class="num">${fmt.num(row.mean_pinball * 1e4, 3)}</td></tr>`;
+  })).join('');
+  return `<p class="small muted">Pinball loss pools scored stock-bars. The final two groups compare the replay rules on identical post-opening outcomes.</p>
+    ${primary ? `<p>Realized-CAViaR minus GARCH-t on B3 was
+    <strong>${fmt.num(primary.mean_loss_diff_bp, 3)} bp</strong>
+    (95% interval ${fmt.num(primary.ci95_low_bp, 3)} to ${fmt.num(primary.ci95_high_bp, 3)} bp).
+    The interval resamples blocks of ${primary.block_sessions} trading sessions, keeping all stocks together.</p>` : ''}
+    <table><thead><tr><th>Period</th><th>Model</th><th class="num">Issued</th><th class="num">Scored</th>
+    <th class="num">Exceedance rate</th><th class="num">Pinball (bp)</th></tr></thead><tbody>${rows}</tbody></table>`;
 }
 
 function summaryTable(sum, models) {
