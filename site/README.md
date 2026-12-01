@@ -20,13 +20,13 @@ python -m http.server 8080 -d site
 
 Depois, abra <http://localhost:8080>.
 
-## Publicar no GitHub Pages
+## Publicar no GitHub Pages (backup)
 
 O workflow [`.github/workflows/pages.yml`](../.github/workflows/pages.yml) publica a pasta `site/` (sem `tools/`) a cada push na `main` que mexa nela. Ele também pode ser disparado à mão, em *Actions → Publish site → Run workflow*.
 
 Configuração única, no GitHub: *Settings → Pages → Build and deployment → Source: **GitHub Actions***. O site fica em `https://<usuário>.github.io/intraday-risk-engine/`.
 
-## Publicar no Vercel (alternativa)
+## Publicar no Vercel (site principal)
 
 1. Importe o repositório no Vercel (*Add New → Project*).
 2. Em **Root Directory**, escolha `site`.

@@ -1,30 +1,56 @@
-# Intraday Value at Risk for Equities: Model Comparison and Evaluation of Computational Cost and Feed Resilience
+# Intraday Value at Risk for Equities
 
-This capstone compares **EWMA-Normal, EWMA-t, GARCH-t and Realized-CAViaR** in a shared single-stock replay. Every model estimates 99% Value at Risk for the same next 15-minute interval. The study uses 15 simulated stocks and 15 B3 stocks and evaluates forecast accuracy, computational cost and resilience to degraded price feeds.
+This capstone studies how accurately four models forecast 99% Value at Risk (VaR) for the next 15 minutes, how much they cost to run, and how their forecasts change when price records contain faults. The C++20 engine replays recorded prices for one stock at a time. It compares **EWMA-Normal, EWMA-t, GARCH-t, and Realized-CAViaR** on the same return targets, beginning at the market open.
 
-[Read the thesis](docs/thesis/main.pdf) · [View the architecture](docs/architecture/) · [See the experimental results](evaluation/comparison/) · [Read the ATAM](evaluation/atam/)
+[Explore the project website](https://intraday-risk-engine-dashboard.vercel.app/) · [GitHub Pages backup](https://gustavoscardino.github.io/intraday-risk-engine/) · [Read the thesis (PDF)](docs/thesis/main.pdf) · [View the final presentation (PowerPoint)](docs/presentation/Intraday_Value_at_Risk_Final_Presentation.pptx)
+
+## What the study found
+
+The experiment refits each model daily using the preceding 40 trading sessions. It covers 15 simulated stocks and 15 equities listed on B3, the Brazilian stock exchange. The B3 dataset has 47 evaluation sessions after the initial training window. [Dataset details](data/README.md)
+
+- **Forecast accuracy.** GARCH-t had the lowest mean quantile loss on both datasets and came closest to the 1% exception target on B3, with a 1.38% exception rate. [Comparison report](evaluation/comparison/report.txt)
+- **Computational cost.** On the XPET3 benchmark, Realized-CAViaR had the fastest updates with prepared inputs and the slowest daily refits. The benchmark covers one simulated stock on one machine. [Timing results](evaluation/comparison/xpet3_cost.csv)
+- **Feed resilience.** With combined faults, each model's VaR moved by more than 5% in over 10% of paired forecasts on both datasets. Realized-CAViaR also withheld 4.26% of its reference forecasts on B3. [Fault results](evaluation/comparison/feed_faults.csv)
+
+## Run the native replay
+
+From the repository root, with CMake 3.16 or newer, a C++20 compiler, and Python 3.10 or newer:
+
+```sh
+replay/build.sh
+./build/replay/realized_caviar --data data/b3_real --ticker PETR4 \
+  --window-days 40 --no-jump-filter --out build/petr4
+```
+
+This builds and tests the engine, then runs the four-model comparison for PETR4 using the thesis accuracy settings. Start with `build/petr4/forecasts.csv` for forecast-level output and `build/petr4/backtest_summary.csv` for the backtest. On Windows, use `replay\build.bat` to build and test. [CLI options and Windows notes](replay/README.md)
+
+To rerun the accuracy comparison across all 30 stocks and write fresh tables to `build/comparison/`:
+
+```sh
+evaluation/run_comparison.sh --out build/comparison
+```
+
+On Windows, run `evaluation\run_comparison.bat --out build\comparison`. The evaluation guide also covers feed-fault experiments, timing runs, and architecture checks. [Evaluation guide](evaluation/atam/README.md)
+
+## Run the website locally
+
+```sh
+python -m http.server 8080 -d site
+```
+
+Open <http://localhost:8080> to explore the models, view the published native results, or run the interactive replay with the included WebAssembly engine. [Website development guide](site/README.md)
+
+## Repository layout
 
 | Directory | Contents |
 |---|---|
-| [`replay/`](replay/) | C++ replay, model orchestration, tests and WebAssembly bindings |
-| [`evaluation/`](evaluation/) | Experiment scripts, architecture evaluation and published tables |
-| [`common/`](common/) | Shared numerical, market-data and price-screening code |
-| [`data/`](data/) | Versioned price datasets, stock lists and fault injection |
-| [`site/`](site/) | Bilingual results, model explanations and interactive replay |
-| [`docs/`](docs/) | Architecture diagrams, thesis, press release, banner, course guidelines and presentation materials |
+| [`replay/`](replay/) | Native replay, CLI, tests, and WebAssembly bindings |
+| [`common/`](common/) | Shared model, numerical, and price-screening code |
+| [`evaluation/`](evaluation/) | Reproduction scripts, published tables, and architecture evaluation |
+| [`data/`](data/) | Recorded and simulated price bars, plus fault-injection tools |
+| [`site/`](site/) | Static project website and interactive replay |
+| [`docs/`](docs/) | Thesis, [architecture diagrams](docs/architecture/), presentation, press release, and banner |
 
-The earlier portfolio engines, historical evaluation and live-feed experiments are preserved at the `archive-before-restructure` tag. [Earlier experiments](https://github.com/gustavoscardino/intraday-risk-engine/tree/cb7a1bc1cdf5b0c5a5540c7fcc2b1cab4665843f/archive)
+The root `CMakeLists.txt` is the native build entry point. Open the repository root in VS Code. Git ignores local settings in `.vscode/`.
 
-## Build and run the thesis comparison
-
-The native CMake entry point is at the repository root. Run `replay/build.sh` on Linux or macOS, or `replay\build.bat` on Windows, to build and test only.
-
-Install CMake, a C++20 compiler and Python 3.10 or newer. From the repository root, build and test the replay and run it across both datasets:
-
-```sh
-evaluation/run_comparison.sh
-```
-
-On Windows, run `evaluation\run_comparison.bat`. The [replay guide](replay/README.md) gives single-stock commands and the procedure for regenerating the fault results. The results directory also contains the three XPET3 timing runs used in the thesis.
-
-Start the site locally with `python -m http.server 8080 -d site` and open <http://localhost:8080>. The site includes a prebuilt WebAssembly replay. The published thesis results come from the native runs.
+The `archive-before-restructure` tag preserves the earlier portfolio engines, historical evaluation, and live-feed experiments. [Earlier experiments](https://github.com/gustavoscardino/intraday-risk-engine/tree/archive-before-restructure/archive)

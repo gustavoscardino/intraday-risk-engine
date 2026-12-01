@@ -43,6 +43,9 @@ build/
 Build/
 build-*/
 
+# Local editor settings
+/.vscode/
+
 # CMake generated files
 CMakeFiles/
 CMakeCache.txt
