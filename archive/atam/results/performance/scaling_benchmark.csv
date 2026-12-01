@@ -1,7 +1,0 @@
-assets,engine,bar_p50_us,bar_p95_us,bar_p99_us,refit_1thread_ms,refit_ms
-15,ewma,0.9,1.6,2,,5.97
-50,ewma,7.3,13.5,22.4,,16.54
-200,ewma,127.3,203.1,265.5,,126.69
-15,garch_t,0.9,,,83.6,60.7
-50,garch_t,5.8,,,264.2,103.4
-200,garch_t,88.4,,,782.9,308

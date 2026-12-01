@@ -16,8 +16,7 @@ data/
 - **15 fictitious stocks** (XPET3, XELE3, XBAN4, …) in 5 sectors, **150 trading sessions** from
   2026-03-02 to 2026-10-02, **28 bars of 15 minutes per session** (10:00–17:00), B3 business days
   only.
-- Simulated with a fixed seed: the `generate_data` program of `garch_t` recreates exactly the same
-  files.
+- Generated with a fixed seed. The original [`generate_data` program](https://github.com/gustavoscardino/intraday-risk-engine/blob/cb7a1bc1cdf5b0c5a5540c7fcc2b1cab4665843f/archive/garch_t/source/apps/generate_data.cpp) is preserved in the pre-restructure snapshot.
 - The generating process imitates a real market and is deliberately *different* from a plain GARCH:
   - market factor, sector factors and a stock-specific component;
   - leverage effect (falls raise volatility more than rises);
@@ -28,10 +27,10 @@ data/
   - scripted events (listed in `scenario.csv`): a −9 standard-deviation crash with a circuit breaker
     and a −9% shock in one stock.
 - **Portfolio:** initial position (`portfolio_initial.csv`), 21 trades over the period (`fills.csv`)
-  and 4 European options (`options.csv`), preserved with the portfolio inputs in [the archive](../archive/data/).
+  and 4 European options (`options.csv`), preserved with the portfolio inputs in [the historical dataset inputs](https://github.com/gustavoscardino/intraday-risk-engine/tree/cb7a1bc1cdf5b0c5a5540c7fcc2b1cab4665843f/archive/data/).
 - **`prices_15m_degraded.csv`:** the same market with a faulty data feed (missing bars, duplicated
   and out-of-order rows, a frozen price, bad ticks), to test robustness.
-- The generating process parameters are preserved in [`archive/data/synthetic/simulation_truth.csv`](../archive/data/synthetic/simulation_truth.csv).
+- The generating process parameters are preserved in [`synthetic/simulation_truth.csv`](synthetic/simulation_truth.csv).
 
 ## `b3_real/` — real B3 data
 
@@ -41,7 +40,7 @@ data/
   local time.
 - **Real imperfections are kept as they are:** bars without trades have no row; 2026-07-31 has bars
   only from 13:00 on, and 2026-10-26 and 2026-11-16 only from 11:00 on.
-- The earlier portfolio inputs and download script are in [`archive/`](../archive/). The thesis reproduces the versioned B3 snapshot.
+- The thesis uses the versioned B3 snapshot. The [original download script](https://github.com/gustavoscardino/intraday-risk-engine/blob/cb7a1bc1cdf5b0c5a5540c7fcc2b1cab4665843f/archive/garch_t/source/tools/fetch_b3_yahoo.py) is preserved in the pre-restructure snapshot.
 
 ## Faulty copies — testing robustness
 
@@ -55,7 +54,7 @@ python data/tools/inject_faults.py --data b3_real --only bad_ticks,stale
 ```
 
 Each copy is a complete dataset folder, `data/faults/<dataset>/<scenario>/`, that the replay reads
-with `--data`. For example, `single_stock/build/realized_caviar --data data/faults/b3_real/stale --ticker PETR4`. Next
+with `--data`. For example, `build/replay/realized_caviar --data data/faults/b3_real/stale --ticker PETR4`. Next
 to the faulty `prices_15m.csv` it holds `faults.csv`, the list of every fault injected (`fault`,
 `timestamp` of the affected bar, `ticker`, `detail`), so a data-quality check can be scored against
 the truth.
@@ -79,8 +78,7 @@ the truth.
 The faults are drawn with a fixed seed, so the same command always writes the same files; the
 copies are not versioned (they take about 85 MB) and the script recreates them in a few seconds.
 The rows are in **arrival order**: an engine that reads the file as a feed sees late and
-out-of-order rows where they arrived. The ATAM evaluation runs every engine on every copy
-(`archive/atam/results/faults/`).
+out-of-order rows where they arrived. The [historical ATAM evaluation](https://github.com/gustavoscardino/intraday-risk-engine/tree/cb7a1bc1cdf5b0c5a5540c7fcc2b1cab4665843f/archive/atam/results/faults/) ran the earlier engines on every copy. The [current replay evaluation](../evaluation/atam/) documents the thesis checks.
 
 ## File formats
 
@@ -98,7 +96,7 @@ A bar without trades has no row.
 **`assets.csv`** — `ticker`, `name`, `sector`, `market_beta` (true beta in the synthetic market;
 empty for B3).
 
-Portfolio positions, trades, options and simulated parameter truth are stored in [`archive/data/`](../archive/data/).
+The portfolio inputs below are in the [historical dataset snapshot](https://github.com/gustavoscardino/intraday-risk-engine/tree/cb7a1bc1cdf5b0c5a5540c7fcc2b1cab4665843f/archive/data/).
 
 **`portfolio_initial.csv`** — `ticker`, `quantity`: position at the start of the period, in shares
 (negative = short).

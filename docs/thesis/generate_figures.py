@@ -13,7 +13,7 @@ matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 
 HERE = Path(__file__).resolve().parent
-RESULTS = HERE.parents[1] / "single_stock" / "comparison"
+RESULTS = HERE.parents[1] / "evaluation" / "comparison"
 INK = "#172c39"
 BLUE = "#18647e"
 RUST = "#a53b24"

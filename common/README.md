@@ -1,11 +1,11 @@
 # Shared replay code
 
-The single-stock replay and the earlier portfolio experiments build the same reusable source files from this directory.
+The replay builds reusable statistical and feed-processing code from this directory.
 
 | Directory | Used in the single-stock replay |
 |---|---|
 | [`ewma/`](ewma/) | EWMA variance update, estimation of the decay factor and time-of-day volatility profile |
 | [`garch_t/`](garch_t/) | GARCH fitting, distribution and optimization routines, market data, backtests and the adapter for the jump filter |
-| [`include/riskcommon/`](include/riskcommon/) and [`src/`](src/) | Causal jump filter and shared risk types. The archived portfolio interface and covariance baseline live in [`archive/portfolio_common/`](../archive/portfolio_common/). |
+| [`include/riskcommon/`](include/riskcommon/) and [`src/`](src/) | Causal jump filter and shared risk types. |
 
-The four-model replay and its calibration schedule are implemented in [`single_stock/`](../single_stock/). See the [archive](../archive/) for the portfolio engines and their results.
+The four-model replay and its calibration schedule are implemented in [`replay/`](../replay/). The [historical portfolio engines and results](https://github.com/gustavoscardino/intraday-risk-engine/tree/cb7a1bc1cdf5b0c5a5540c7fcc2b1cab4665843f/archive) are preserved in the pre-restructure snapshot.
