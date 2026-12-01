@@ -1,5 +1,0 @@
-variant,model,mean_ns,p50_ns,p95_ns,p99_ns,state_bytes,updates_per_second
-realized_caviar,Realized-CAViaR,18.489,16.3,32,48.5,40,54085920.89
-realized_caviar,EWMA-N,28.625,25.3,51,69.4,240,34934680.88
-realized_caviar,GARCH-t,26.064,23.3,49.5,61.6,280,38367611.6
-realized_caviar,EWMA-t,29.085,24.7,53.2,74.3,248,34381511
