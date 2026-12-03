@@ -52,7 +52,7 @@ site/
 │   └── tabs/               uma aba por arquivo
 ├── engine/                 motor compilado: rcaviar.js, .wasm e .data (os CSVs de preços embutidos)
 ├── data/                   resultados exportados do replay de uma ação
-├── assets/                 diagramas de arquitetura (SVG) e favicon
+├── assets/                 diagramas de arquitetura (SVG), favicon e PDF da monografia
 ├── vendor/                 ECharts 5.5.0 (licença Apache-2.0, ECHARTS_LICENSE.txt)
 ├── tools/                  scripts que geram engine/ e data/ (não são publicados)
 └── vercel.json
@@ -67,6 +67,9 @@ evaluation\run_comparison.bat      :: comparação nas 30 ações (evaluation/co
 python site\tools\export_data.py   :: gera site/data/*.json e copia os diagramas
 ```
 
+## Atualizar o PDF da monografia
+
+Depois de gerar `docs/thesis/main.pdf`, copie o arquivo para `site/assets/thesis.pdf` antes de publicar o site. O botão de download na aba Overview usa essa cópia nos dois serviços de hospedagem.
 
 ## Recompilar o motor WebAssembly
 

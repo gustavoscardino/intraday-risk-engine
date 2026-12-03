@@ -11,6 +11,7 @@ export const STRINGS = {
   'ov.subtitle': 'Model Comparison and Evaluation of Computational Cost and Feed Resilience',
   'ov.affiliation': 'Poli-USP · 2026',
   'ov.contents': 'Sections of the study',
+  'ov.download': 'Download thesis (PDF)',
   'ov.abstract.title': 'Abstract',
   'ov.abstract.body': 'This study compares four models for estimating Value at Risk (VaR) on stock positions over a 15-minute horizon. The comparison starts at the open and scores shared 15-minute outcomes for simulated and B3-listed stocks. The study evaluates forecast quality, the cost of updating and fitting each model, and how forecasts respond to faults in the price records.',
   'ov.abstract.results': 'GARCH-t had the lowest average forecast loss in both datasets. On the simulated stock used for timing, Realized-CAViaR had the fastest model update. Combined price feed faults exceeded the study’s tolerance for all four models.',
