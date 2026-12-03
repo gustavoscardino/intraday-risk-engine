@@ -123,6 +123,7 @@ export function render() {
       <h1>${t('ov.title')} <span>${t('ov.subtitle')}</span></h1>
       <p class="research-byline">Gabriel Corteletti Prezotti Palassi, Gustavo Hess Vaz de Lima, Gustavo Scardino</p>
       <nav class="research-links" aria-label="${escapeHtml(t('ov.contents'))}">
+        <a class="btn" href="assets/thesis.pdf" download="intraday-value-at-risk-thesis.pdf">${t('ov.download')}</a>
         <a href="#overview/methodology">${t('ov.method')}</a>
         <a href="#overview/results">${t('ov.findings')}</a>
         <a href="#replay">${t('ov.replay')}</a>

@@ -167,7 +167,7 @@ input[type="range"]::-webkit-slider-runnable-track { height: 4px; background: va
 input[type="range"]::-moz-range-track { height: 4px; background: var(--line); border: 1px solid transparent; }
 input[type="range"]::-webkit-slider-thumb { appearance: none; width: 14px; height: 16px; margin-top: -7px; background: currentColor; border: 1px solid currentColor; }
 input[type="range"]::-moz-range-thumb { width: 12px; height: 14px; background: currentColor; border: 1px solid currentColor; border-radius: 0; }
-button.btn { min-height: 42px; font: 600 14px var(--font); padding: 8px 14px; border: 1px solid var(--ink); background: var(--ink); color: #f7f7f7; cursor: pointer; }
+.btn { min-height: 42px; font: 600 14px var(--font); padding: 8px 14px; border: 1px solid var(--ink); background: var(--ink); color: #f7f7f7; cursor: pointer; }
 button.btn.secondary { background: var(--card); color: var(--ink); border-color: var(--line); }
 button.btn:disabled { opacity: .55; cursor: progress; }
 .seg { display: inline-flex; gap: 2px; padding: 2px; border: 1px solid var(--line); background: var(--card); }
@@ -277,6 +277,7 @@ button.btn:disabled { opacity: .55; cursor: progress; }
 .research-byline { color: var(--ink-2); font: 18px/1.55 var(--serif); margin-bottom: 17px; }
 .research-links { display: flex; flex-wrap: wrap; align-items: center; gap: 7px 20px; }
 .research-links a { font-size: 14px; font-weight: 650; text-underline-offset: 4px; }
+.research-links .btn { display: inline-flex; align-items: center; min-height: 44px; text-decoration: none; }
 #tab-overview .research-abstract {
   display: grid;
   grid-template-columns: minmax(140px, 1fr) minmax(0, 4fr);
@@ -408,6 +409,7 @@ button.btn:disabled { opacity: .55; cursor: progress; }
 
 @media (hover: hover) {
   .tabs a:not([aria-current="page"]):hover, .nav-toggle:hover { background: var(--mist); }
+  .research-links .btn:hover { background: var(--ink-2); }
   .legend button:hover { background: var(--mist); }
   .rate-tabs button:not([aria-pressed="true"]):hover { background: var(--mist); }
 }
