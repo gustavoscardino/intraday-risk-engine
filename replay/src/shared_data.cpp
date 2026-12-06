@@ -19,7 +19,6 @@ std::vector<Window> make_bar_windows(const garcht::BarPanel& panel, std::size_t 
     garcht::bar_returns(panel,session,returns,slots);
     if (view_returns) returns=*view_returns;
     if (printed) garcht::bar_returns(*printed,session,printed_returns,slots);
-    const std::size_t n=panel.num_assets();
     auto price=[&](const std::vector<double>& m,std::size_t i) { const double p=panel.at(m,i,asset); return std::isfinite(p) && p>0 ? p : std::nan(""); };
     auto valid_close=[&](std::size_t i) { return std::isfinite(price(panel.close,i)); };
     std::vector<Window> windows;
@@ -51,7 +50,7 @@ std::vector<Window> make_bar_windows(const garcht::BarPanel& panel, std::size_t 
             if (!std::isfinite(c)) { ++missing; prev_is_last=false; continue; }
             // the engines' single-bar return when nothing is missing in between (bit-identical
             // features on complete data), the log-ratio across a missing price otherwise
-            const double r=prev_is_last ? returns[at[k]*n+asset] : std::log(c/prev);
+            const double r=prev_is_last ? panel.at(returns,at[k],asset) : std::log(c/prev);
             aggregate+=r; rv+=r*r;
             prev=c; prev_is_last=true;
         }
@@ -61,11 +60,11 @@ std::vector<Window> make_bar_windows(const garcht::BarPanel& panel, std::size_t 
         const bool next_bar=i+1<panel.num_bars() && panel.date[i+1]==panel.date[i] && slots[i+1]==slots[i]+1
             && panel.time_key[i+1]-panel.time_key[i]==900000;
         double target=std::nan("");
-        if (next_bar && valid_close(i+1)) target=returns[(i+1)*n+asset];
+        if (next_bar && valid_close(i+1)) target=panel.at(returns,i+1,asset);
         Window w{panel.time_key[i]/1000,panel.time_key[i]/1000+900,{aggregate,rv,target}};
         if (printed) {  // the same target as printed: what the forecast is scored on
             const double c=printed->at(printed->close,i+1<panel.num_bars()?i+1:i,asset);
-            w.scored_return=next_bar && std::isfinite(c) && c>0 ? printed_returns[(i+1)*n+asset] : std::nan("");
+            w.scored_return=next_bar && std::isfinite(c) && c>0 ? printed->at(printed_returns,i+1,asset) : std::nan("");
         }
         windows.push_back(w);
     }
@@ -201,9 +200,9 @@ SharedData read_shared_data(const std::string& folder, const std::string& ticker
                 if (e.asset==asset) held_prices[e.bar]=1;
             }
             else if (e.action=="SHOCK_ACCEPTED" && held[e.asset]<panel.num_bars()) {
-                const std::size_t k=held[e.asset]*panel.num_assets()+e.asset;
-                panel.close[k]=raw.close[k];  // the genuine print, back at its bar
-                if (e.asset==asset) confirmations[held[e.asset]]=panel.time_key[e.bar]/1000;
+                const std::size_t held_bar=held[e.asset];
+                panel.at(panel.close,held_bar,e.asset)=raw.at(raw.close,held_bar,e.asset);
+                if (e.asset==asset) confirmations[held_bar]=panel.time_key[e.bar]/1000;
                 held[e.asset]=panel.num_bars();
             }
         }
@@ -250,7 +249,7 @@ SharedData read_shared_data(const std::string& folder, const std::string& ticker
             result.return_times.push_back(missing); result.returns.push_back(std::nan(""));
             result.return_slots.push_back(slots[i-1]<0?-1:slots[i-1]+static_cast<int>((missing-panel.time_key[i-1]/1000)/900));
         }
-        double r=returns[i*panel.num_assets()+asset];
+        double r=panel.at(returns,i,asset);
         // A return spanning an absent close is not a single-bar observation.
         if (slots[i]<0 || (slots[i]>0 && (i==0 || panel.date[i-1]!=panel.date[i] || slots[i-1]+1!=slots[i]
             || !std::isfinite(panel.at(panel.close,i-1,asset))))) r=std::nan("");

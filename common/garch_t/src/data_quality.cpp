@@ -12,7 +12,7 @@ void JumpFilter::apply(BarPanel& p, size_t t) {
         core_ = std::make_unique<riskcommon::JumpFilter>(names, session_.bars_per_day, cfg_);
     }
     const int slot = bar_slot(p.minute[t], session_);
-    core_->apply(t, p.timestamps[t], p.date[t], slot, &p.open[t * n_], &p.close[t * n_]);
+    core_->apply(t, p.timestamps[t], p.date[t], slot, p.row_data(p.open, t), p.row_data(p.close, t));
 }
 
 void JumpFilter::end_session() {

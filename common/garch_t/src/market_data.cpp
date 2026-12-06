@@ -390,7 +390,7 @@ BarPanel build_panel(const std::vector<BarRow>& rows, const std::vector<std::str
             ++p.unknown_tickers;
             continue;
         }
-        const size_t cell = key_index[keys[r]] * n + static_cast<size_t>(asset[r]);
+        const size_t cell = p.cell_index(key_index[keys[r]], static_cast<size_t>(asset[r]));
         if (seen[cell]) {
             ++p.duplicates;
             continue;
@@ -555,8 +555,13 @@ void bar_returns(const BarPanel& p, const SessionSpec& session, std::vector<doub
     for (size_t t = 0; t < T; ++t) slot[t] = bar_slot(p.minute[t], session);
     ReturnStream rs(n);
     std::vector<double> gap(n);
-    for (size_t t = 0; t < T; ++t)  // off-grid rows carry no bar return
-        if (slot[t] >= 0) rs.step(p.date[t], slot[t], &p.open[t * n], &p.close[t * n], &ret[t * n], gap.data());
+    for (size_t t = 0; t < T; ++t) {
+        // Off-grid rows carry no bar return.
+        if (slot[t] >= 0) {
+            rs.step(p.date[t], slot[t], p.row_data(p.open, t), p.row_data(p.close, t),
+                    p.row_data(ret, t), gap.data());
+        }
+    }
 }
 
 void overnight_returns(const BarPanel& p, const std::vector<int>& slot, std::vector<double>& gaps) {
@@ -564,8 +569,12 @@ void overnight_returns(const BarPanel& p, const std::vector<int>& slot, std::vec
     gaps.assign(T * n, kNaN);
     ReturnStream rs(n);
     std::vector<double> ret(n);
-    for (size_t t = 0; t < T; ++t)  // off-grid rows are ignored (as in bar_returns)
-        if (slot[t] >= 0) rs.step(p.date[t], slot[t], &p.open[t * n], &p.close[t * n], ret.data(), &gaps[t * n]);
+    for (size_t t = 0; t < T; ++t) {
+        if (slot[t] >= 0) {
+            rs.step(p.date[t], slot[t], p.row_data(p.open, t), p.row_data(p.close, t),
+                    ret.data(), p.row_data(gaps, t));
+        }
+    }
 }
 
 }  // namespace garcht

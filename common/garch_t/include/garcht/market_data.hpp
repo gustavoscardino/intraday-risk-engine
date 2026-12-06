@@ -63,7 +63,8 @@ struct SessionSpec {
 // Slot of a bar that *closes* at `minute_of_day` (0 = first bar), or -1 if off-grid.
 int bar_slot(int minute_of_day, const SessionSpec& s);
 
-// Bars aligned on a common time grid; matrices are row-major [bar][asset], NaN = missing.
+// Each field stores a matrix with one row per closing time and one column per stock.
+// The values of each row are consecutive in the vector. Missing values are NaN.
 struct BarPanel {
     std::vector<std::string> tickers;
     std::vector<std::string> timestamps;  // bar close time "YYYY-MM-DD HH:MM:SS", ascending
@@ -74,8 +75,25 @@ struct BarPanel {
 
     size_t num_bars() const { return timestamps.size(); }
     size_t num_assets() const { return tickers.size(); }
-    double at(const std::vector<double>& m, size_t bar, size_t asset) const {
-        return m[bar * tickers.size() + asset];
+
+    size_t cell_index(size_t bar, size_t asset) const {
+        return bar * num_assets() + asset;
+    }
+
+    double* row_data(std::vector<double>& field, size_t bar) const {
+        return field.data() + cell_index(bar, 0);
+    }
+
+    const double* row_data(const std::vector<double>& field, size_t bar) const {
+        return field.data() + cell_index(bar, 0);
+    }
+
+    double& at(std::vector<double>& field, size_t bar, size_t asset) {
+        return field[cell_index(bar, asset)];
+    }
+
+    double at(const std::vector<double>& field, size_t bar, size_t asset) const {
+        return field[cell_index(bar, asset)];
     }
 
     // Data-quality counters from loading.
