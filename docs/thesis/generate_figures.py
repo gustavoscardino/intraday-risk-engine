@@ -11,6 +11,8 @@ from scipy.stats import norm, t
 
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
+from matplotlib.patches import FancyArrowPatch, FancyBboxPatch
+from matplotlib.path import Path as PlotPath
 
 HERE = Path(__file__).resolve().parent
 RESULTS = HERE.parents[1] / "evaluation" / "comparison"
@@ -241,6 +243,95 @@ def feed_robustness():
     save(fig, "feed-robustness")
 
 
+def diagram(width, height):
+    fig = plt.figure(figsize=(width / 72, height / 72))
+    ax = fig.add_axes([0, 0, 1, 1], xlim=(0, width), ylim=(height, 0))
+    ax.set_axis_off()
+    return fig, ax
+
+
+def diagram_box(ax, x, y, width, height, label, detail=None, fill="#edf4f6"):
+    ax.add_patch(FancyBboxPatch(
+        (x - width / 2, y - height / 2), width, height,
+        boxstyle="round,pad=0,rounding_size=3",
+        facecolor=fill, edgecolor="#8b9da7", linewidth=.8, zorder=3,
+    ))
+    ax.text(x, y - 5 if detail else y, label, ha="center", va="center",
+            fontweight="bold" if detail else "normal", zorder=4)
+    if detail:
+        ax.text(x, y + 8, detail, ha="center", va="center", fontsize=9, zorder=4)
+
+
+def diagram_arrow(ax, *points, color=BLUE):
+    ax.add_patch(FancyArrowPatch(path=PlotPath(points), arrowstyle="-|>",
+                                mutation_scale=10, linewidth=1, color=color, zorder=2))
+
+
+def replay_architecture():
+    fig, ax = diagram(442, 278)
+    center, width, height = 221, 186, 32
+    stages = (
+        (19, "Prepare one stock's timeline", "Load, screen, and align the price arrays"),
+        (65, "Fit the models before the open", "Use the previous 40 trading sessions"),
+        (111, "Read inputs available at issue time", "Use returns and four-bar features"),
+        (157, "Update states and forecast", "Calculate VaR for the next 15 minutes"),
+        (203, "Record the forecast step", "Store VaR, issuance status, and outcome"),
+        (257, "Write the CSV files", None),
+    )
+    for y, label, detail in stages:
+        diagram_box(ax, center, y, width, height, label, detail)
+    for current, following in zip(stages, stages[1:]):
+        diagram_arrow(ax, (center, current[0] + height / 2),
+                      (center, following[0] - height / 2 - 1))
+
+    left, right = center - width / 2, center + width / 2
+    diagram_arrow(ax, (left, 203), (64, 203), (64, 65), (left - 1, 65))
+    diagram_arrow(ax, (right, 203), (380, 203), (380, 111), (right + 1, 111))
+    for x, y, label in ((64, 134, "Next trading\nsession"),
+                        (380, 157, "Next 15-minute\nslot")):
+        ax.text(x, y, label, ha="center", va="center", fontsize=9, color=BLUE,
+                bbox={"facecolor": "white", "edgecolor": "none", "pad": 3}, zorder=3)
+    ax.text(230, 231, "End of archive", ha="left", va="center", fontsize=9, color=BLUE)
+    save(fig, "replay-architecture")
+
+
+def session_boundary():
+    fig, ax = diagram(450, 301)
+    prices, replay, scoring = 98, 239, 389
+    ax.axhspan(118, 208, color="#f2f6f7", zorder=0)
+    for x, label in ((prices, "Market data"),
+                     (replay, "Forecast replay"), (scoring, "Outcome scoring")):
+        ax.plot([x, x], [27, 296], color="#8b9da7", linewidth=.85, zorder=1)
+        diagram_box(ax, x, 15, 106, 24, label)
+
+    def message(start, end, y, label, color=BLUE):
+        diagram_arrow(ax, (start, y), (end - 1, y), color=color)
+        ax.text(start + 6, y - 4, label, ha="left", va="bottom",
+                fontsize=9, color=color, zorder=4)
+
+    def time_mark(y, label):
+        ax.text(3, y, label, ha="left", va="center", fontsize=9,
+                fontweight="bold", zorder=4)
+
+    time_mark(49, "Before open")
+    message(prices, replay, 49, "Previous 40 sessions")
+    diagram_box(ax, replay, 67, 94, 19, "Fit models")
+    time_mark(101, "10:00")
+    message(replay, scoring, 101, "VaR for 10:00–10:15")
+
+    for top, close, interval_start, next_close in (
+        (137, "10:15", "10:00", "10:30"),
+        (222, "10:30", "10:15", "10:45"),
+    ):
+        time_mark(top, close)
+        message(prices, scoring, top, f"Recorded return for {interval_start}–{close}", RUST)
+        diagram_box(ax, scoring, top + 14, 102, 17, f"Score {interval_start} VaR", fill=PALE)
+        message(prices, replay, top + 26, f"Model input at {close}")
+        diagram_box(ax, replay, top + 40, 91, 17, "Update states")
+        message(replay, scoring, top + 67, f"VaR for {close}–{next_close}")
+    save(fig, "session-boundary")
+
+
 if __name__ == "__main__":
     position_threshold()
     lower_tail()
@@ -251,3 +342,5 @@ if __name__ == "__main__":
     hourly_exception_rates()
     computational_cost()
     feed_robustness()
+    replay_architecture()
+    session_boundary()
