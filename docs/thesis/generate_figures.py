@@ -274,11 +274,89 @@ def diagram_arrow(ax, *points, color=BLUE):
                                 mutation_scale=10, linewidth=1, color=color, zorder=2))
 
 
+def rolling_calibration():
+    fig, ax = diagram(440, 135)
+    columns = (99, 158, 217, 276, 335, 394)
+    ax.text(6, 15, "Session", fontweight="bold", va="center")
+    for x, session in zip(columns, ("1", "2", "…", "40", "41", "42")):
+        ax.text(x, 15, session, ha="center", va="center", fontweight="bold")
+        ax.plot([x, x], [26, 109], color=GRID, lw=.7)
+    for y, first, last, target in ((50, 0, 3, 4), (94, 1, 4, 5)):
+        left, right = columns[first] - 23, columns[last] + 23
+        diagram_box(ax, (left + right) / 2, y, right - left, 30,
+                    "Fit on 40 completed sessions")
+        diagram_box(ax, columns[target], y, 60, 30, "Forecast", "at 10:00", fill=PALE)
+    ax.text(6, 50, "First fit", va="center", fontweight="bold")
+    ax.text(6, 94, "Next fit", va="center", fontweight="bold")
+    ax.text(99, 126, "The training window moves forward one trading session.", color=BLUE)
+    save(fig, "rolling-calibration")
+
+
+def time_of_day_adjustment():
+    source = HERE / "figure_data" / "petr4-profile-2026-11-19.csv"
+    with source.open(newline="", encoding="utf-8") as file:
+        factors = [float(row["factor"]) for row in csv.DictReader(file)]
+    fig, (ax, example) = plt.subplots(
+        2, 1, figsize=(6.1, 2.95), height_ratios=(3.2, 1), layout="constrained",
+    )
+    slots = np.arange(len(factors))
+    ax.plot(slots, factors, marker="o", ms=3.0, color=BLUE, lw=1.4)
+    ax.axhline(1, color="#667a85", ls="--", lw=.9)
+    ax.scatter([0, 1], factors[:2], color=RUST, s=29, zorder=3)
+    ax.set(xlim=(-.75, 27.65), ylim=(.4, 1.88), ylabel="Scale factor",
+           xticks=[0, 3, 7, 11, 15, 19, 23, 27],
+           xticklabels=["10:15", "11:00", "12:00", "13:00", "14:00", "15:00", "16:00", "17:00"],
+           xlabel="15-minute bar closing time (exchange-local)", yticks=[.5, 1, 1.5])
+    ax.grid(axis="y", color=GRID, lw=.6)
+    example.set_axis_off()
+    observed, adjusted_quantile = -1.2, -1.0
+    example.text(.02, .77, "Adjust the observed return at 10:15", weight="bold")
+    example.text(.02, .25, f"−1.20% ÷ {factors[0]:.2f} ≈ −{abs(observed / factors[0]):.2f}%")
+    example.text(.51, .77, "Rescale the quantile for 10:30", weight="bold")
+    example.text(.51, .25, f"−1.00% × {factors[1]:.2f} ≈ −{abs(adjusted_quantile * factors[1]):.2f}%")
+    save(fig, "time-of-day-adjustment")
+
+
+def shock_response():
+    events = rows("shock_response.csv")
+    market = [row for row in events if row["ticker"] == "XPET3"]
+    isolated = [row for row in events if row["ticker"] == "XVAR3"]
+    caviar = next(row for row in isolated if row["model"] == "Realized-CAViaR")
+    volatility = [row for row in isolated if row["model"] != caviar["model"]]
+    ratios = [100 * float(row["shock_ratio"]) for row in volatility]
+    fig, ax = diagram(444, 156)
+    at_shock, at_confirmation = 253, 384
+    ax.text(5, 11, "XPET3  ·  Market-wide crash", va="center", fontweight="bold")
+    ax.text(194, 11, "XVAR3  ·  Isolated earnings shock", va="center", fontweight="bold")
+    market_time = market[0]["shock_time"][11:16]
+    shock_time = caviar["shock_time"][11:16]
+    confirmation_time = caviar["first_screened"][11:16]
+    ax.text(5, 33, market_time, va="center", color=BLUE, fontweight="bold")
+    diagram_box(ax, 87, 61, 164, 32, "All four models issue",
+                f"{float(market[0]['first_issued_ratio']):.0%} of unscreened VaR")
+    ax.plot([181, 181], [7, 137], color=GRID, lw=.9)
+    for x, time, stage in ((at_shock, shock_time, "Shock bar closes"),
+                           (at_confirmation, confirmation_time, "Next bar closes")):
+        ax.text(x, 33, f"{time}  ·  {stage}", va="center", ha="center",
+                color=BLUE, fontweight="bold", fontsize=8.5)
+    diagram_box(ax, at_shock, 64, 110, 32, "Volatility models",
+                f"Issue at {min(ratios):.0f}–{max(ratios):.0f}%")
+    diagram_box(ax, at_confirmation, 64, 110, 32, "VaR recovers", "At least 95%")
+    diagram_box(ax, at_shock, 110, 110, 32, "Realized-CAViaR", "No forecast", fill=PALE)
+    diagram_box(ax, at_confirmation, 110, 110, 32, "First forecast issued",
+                f"{float(caviar['first_issued_ratio']):.0%} of unscreened VaR")
+    for y in (64, 110):
+        diagram_arrow(ax, (at_shock + 55, y), (at_confirmation - 57, y))
+    ax.text(5, 148, "Percentages compare screened and unscreened VaR at the same issue time.",
+            fontsize=9, color=BLUE, va="center")
+    save(fig, "shock-response")
+
+
 def replay_architecture():
     fig, ax = diagram(442, 278)
     center, width, height = 221, 186, 32
     stages = (
-        (19, "Prepare one stock's timeline", "Load, screen, and align the price arrays"),
+        (19, "Prepare one stock's timeline", "Load matrices and build the session grid"),
         (65, "Fit the models before the open", "Use the previous 40 trading sessions"),
         (111, "Read inputs available at issue time", "Use returns and four-bar features"),
         (157, "Update states and forecast", "Calculate VaR for the next 15 minutes"),
@@ -300,6 +378,64 @@ def replay_architecture():
                 bbox={"facecolor": "white", "edgecolor": "none", "pad": 3}, zorder=3)
     ax.text(230, 231, "End of archive", ha="left", va="center", fontsize=9, color=BLUE)
     save(fig, "replay-architecture", svg_path=HERE.parent / "architecture" / "replay.svg")
+
+
+def price_matrix_grid():
+    width, height = 444, 142
+    fig, ax = diagram(width, height)
+    for x, label in ((6, "Recorded CSV rows"), (167, "Recorded close matrix"),
+                     (327, "AAA3 replay grid")):
+        ax.text(x, 12, label, va="center", fontweight="bold")
+
+    csv_lines = (
+        "time,ticker,close",
+        "10:45,BBB3,26.10",
+        "11:00,AAA3,51.30",
+        "10:15,BBB3,26.00",
+        "10:45,AAA3,51.20",
+        "11:00,BBB3,26.20",
+    )
+    ax.text(6, 32, "\n".join(csv_lines), fontfamily="monospace",
+            fontsize=9, linespacing=1.45, va="top")
+
+    def price_table(x, table_width, headings, rows):
+        row_height = 18
+        table_height = row_height * (len(rows) + 1)
+        table = ax.table(cellText=rows, colLabels=headings, cellLoc="center",
+                         bbox=(x / width, 1 - (26 + table_height) / height,
+                               table_width / width, table_height / height))
+        table.auto_set_font_size(False)
+        table.set_fontsize(9)
+        for (row, col), cell in table.get_celld().items():
+            cell.set_edgecolor(GRID)
+            cell.set_linewidth(.6)
+            if row == 0:
+                cell.set_facecolor("#edf4f6")
+                cell.get_text().set_fontweight("bold")
+            elif rows[row - 1][col] == "Missing":
+                cell.set_facecolor(PALE)
+                cell.get_text().set_color(RUST)
+            elif headings[col] == "AAA3":
+                cell.set_facecolor("#edf4f6")
+
+    price_table(167, 129, ("Time", "AAA3", "BBB3"), (
+        ("10:15", "Missing", "26.00"),
+        ("10:45", "51.20", "26.10"),
+        ("11:00", "51.30", "26.20"),
+    ))
+    price_table(327, 112, ("Time", "AAA3 close"), (
+        ("10:15", "Missing"),
+        ("10:30", "Missing"),
+        ("10:45", "51.20"),
+        ("11:00", "51.30"),
+    ))
+    diagram_arrow(ax, (138, 58), (158, 58))
+    diagram_arrow(ax, (301, 58), (321, 58))
+    for x, time, note in ((6, "10:15", "Only BBB3 has a close."),
+                          (225, "10:30", "No CSV row. The grid adds the slot.")):
+        ax.text(x, 131, time, va="center", fontweight="bold", color=RUST, fontsize=9)
+        ax.text(x + 31, 131, note, va="center", fontsize=9)
+    save(fig, "price-matrix-grid")
 
 
 def session_boundary():
@@ -349,5 +485,9 @@ if __name__ == "__main__":
     hourly_exception_rates()
     computational_cost()
     feed_robustness()
+    rolling_calibration()
+    time_of_day_adjustment()
+    shock_response()
     replay_architecture()
+    price_matrix_grid()
     session_boundary()

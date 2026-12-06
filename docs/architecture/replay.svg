@@ -211,7 +211,7 @@ z
     <text style="font-weight: 700; font-size: 10px; font-family: 'Arial', 'DejaVu Sans'; text-anchor: middle; fill: #172c39" x="226.76" y="22.347891" transform="rotate(-0 226.76 22.347891)">Prepare one stock's timeline</text>
    </g>
    <g id="text_5">
-    <text style="font-size: 9px; font-family: 'Arial', 'DejaVu Sans'; text-anchor: middle; fill: #172c39" x="226.76" y="35.089014" transform="rotate(-0 226.76 35.089014)">Load, screen, and align the price arrays</text>
+    <text style="font-size: 9px; font-family: 'Arial', 'DejaVu Sans'; text-anchor: middle; fill: #172c39" x="226.76" y="35.089014" transform="rotate(-0 226.76 35.089014)">Load matrices and build the session grid</text>
    </g>
    <g id="text_6">
     <text style="font-weight: 700; font-size: 10px; font-family: 'Arial', 'DejaVu Sans'; text-anchor: middle; fill: #172c39" x="226.76" y="68.347891" transform="rotate(-0 226.76 68.347891)">Fit the models before the open</text>
