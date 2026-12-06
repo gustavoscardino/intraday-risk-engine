@@ -719,7 +719,7 @@ The variance models divide the input return $r_t^{\mathrm{in}}$ by its slot fact
 \end{equation}
 An adjusted forecast of $-1.0\%$ for a slot with a factor of 0.8 becomes $-0.8\%$. Realized-CAViaR uses the last four completed bar returns directly, so its threshold is already on the same return scale as the three rescaled forecasts.
 
-\subsubsection{What each model fits}
+\subsubsection{What each model fits} \label{sec:model-fits}
 
 Each volatility model fits its parameters by maximizing log likelihood, the sum of the logarithms of the probability densities it assigns to the adjusted training returns.
 
@@ -736,11 +736,11 @@ The engine computes the Normal tail quantile once per run and recomputes the Stu
 
 At the close of bar $t+1$, the backtest computes $r_{t+1}$ from recorded prices and counts an exception if that return is below the threshold $q_{t+1}$ issued one bar earlier.
 
-\subsubsection{Exception frequency and the Kupiec test}
+\subsubsection{Exception frequency and the Kupiec test} \label{sec:kupiec}
 
 At 99\% confidence, a well-calibrated forecast should yield about ten VaR breaches per 1,000 scored returns. The Kupiec test compares the likelihood of the observed count under the 1\% target and under the sample exception rate, so a large enough departure in either direction can lead to rejection. Only the count enters the test, irrespective of the timing or size of the breaches \cite{kupiec-1995}.
 
-\subsubsection{Exception clustering and the Christoffersen tests}
+\subsubsection{Exception clustering and the Christoffersen tests} \label{sec:christoffersen}
 
 Ten isolated exceptions give the same rate as ten in a row. Christoffersen's independence test looks at consecutive observed intervals within the same session, comparing a single exception probability with separate probabilities for bars that follow an exception and bars that follow a non-exception \cite{christoffersen-1998}.
 
@@ -770,7 +770,7 @@ The loss weights distance above the threshold by $\tau$ and distance below it by
 
 Because the 1\% quantile minimizes expected loss at $\tau=0.01$, Realized-CAViaR minimizes quantile loss during training to estimate that quantile. The accuracy comparison uses the same loss to score all four models on observed test outcomes.
 
-\subsubsection{Comparing paired forecasts with the Diebold--Mariano test}
+\subsubsection{Comparing paired forecasts with the Diebold--Mariano test} \label{sec:diebold-mariano}
 
 The Diebold--Mariano test compares expected forecast loss for two models by subtracting the second model's loss from the first model's on each common target. A positive difference favors the second model \cite{diebold-mariano-1995}.
 
@@ -778,7 +778,7 @@ The stock-level test uses one loss difference per target, while the pooled test 
 
 Loss differences can be correlated across successive targets even when the bars do not overlap, so the test uses a Newey--West standard error with up to $L=\lfloor 4(n/100)^{2/9}\rfloor$ lags for $n$ observations. Bartlett weights decrease as observations are farther apart in the scored series, where one lag can span multiple bars if targets are missing. The test divides the mean difference by this standard error and uses a two-sided Normal approximation \cite{newey-west-1987,project-comparison}.
 
-\subsubsection{Interpreting statistical evidence}
+\subsubsection{Interpreting statistical evidence} \label{sec:statistical-evidence}
 
 Under the null hypothesis of equal expected loss, the $p$-value measures how often the test statistic would be at least as extreme as the one observed. The test rejects at the 5\% level for a $p$-value below 0.05, and a larger value can reflect a small difference in losses or a large standard error.
 
@@ -794,7 +794,7 @@ The automated tests cover return and feature calculations, quantile loss, missin
 
 For each scripted shock, the team replayed the clean simulated market with and without screening, measuring the delay to each model's first screened forecast and comparing its VaR with the unscreened value at the same time. The extensibility check counted the native replay files that contain model-specific state or call model-specific fitting and update routines \cite{project-atam}.
 
-\subsubsection{Measuring computational cost}
+\subsubsection{Measuring computational cost} \label{sec:cost-measurement}
 
 The forecast loop records the range of return indices consumed by the variance models at each forecast and the feature records used by Realized-CAViaR. The benchmark cycles through those inputs from a copy of each model's final fitted state, using the final time-of-day profile where applicable. After an untimed pass, it measures 2,000,000 steps per model, timing batches of 1,000 and dividing the elapsed time by the batch size. It tests Realized-CAViaR first, followed by EWMA-Normal, GARCH-$t$, and EWMA-$t$.
 
@@ -815,74 +815,107 @@ On the faulty synthetic feed, forecasts issued on only one feed enter both the a
 
 \subsection{Forecast accuracy} \label{sec:forecast-accuracy}
 
-GARCH-$t$ had the lowest mean quantile loss on both datasets and ranked first on 8 of 15 simulated stocks and 14 of 15 B3 stocks. The dataset means in Table~\ref{tab:accuracy} give each stock equal weight and express loss in basis points (bp), where 1~bp is 0.0001 in decimal return units. The exception rates pool the scored targets across stocks.
+All four models forecast the same 15-minute intervals, and the comparison scores only the intervals with an observed return for which every model issued a forecast, so each model is judged on exactly the same outcomes. This rule left out 279 of the 19,740 scheduled B3 intervals, 242 of them because Realized-CAViaR withheld a forecast (108 in the opening hour), and 75 of the 46,200 simulated intervals. Table~\ref{tab:accuracy} reports two kinds of measures for each model.
+
+The first is coverage. A model that works as intended should see the loss exceed its VaR, an event called an exception, in about 1\% of the intervals, and the coverage tests check whether a model's rate is too far from 1\% to be explained by chance. The second is the mean quantile loss, a score that penalizes heavily each return that falls below the forecast threshold and lightly each threshold set further below the return than needed, so lower values mean better forecasts (Section~\ref{sec:scoring}). The loss is expressed in basis points (bp), where 1~bp equals 0.01\% of the position's value, so for the BRL~100,000 position used in the replay a mean loss of 1~bp corresponds to an average scoring penalty of BRL~10 per forecast. This penalty measures forecast quality, not money actually lost.
+
+Every model had more exceptions than the 1\% target in both datasets, but by very different margins (Figure~\ref{fig:forecast-quality}). On simulated stocks, GARCH-$t$ (1.07\%) and Realized-CAViaR (1.05\%) came so close to the target that the Kupiec test (Section~\ref{sec:kupiec}) found no stock on which their rate differed significantly from 1\%, while on B3 GARCH-$t$ came closest, at 1.38\%. The clearest failure was EWMA-Normal, whose rate the Kupiec test rejected on 14 of 15 stocks in each dataset. Replacing the Normal with a Student-$t$ distribution on the same volatility forecast (EWMA-$t$) cut those rejections to 4 and lowered both the exception rate and the mean loss.
+
+The reason lies in how each distribution treats large moves. EWMA-Normal and EWMA-$t$ use exactly the same volatility forecast and differ only in the distribution that turns it into a threshold, so comparing them isolates the effect of that choice. The Normal distribution treats large moves as very rare and places the 1\% threshold 2.33 standard deviations below zero, while the Student-$t$ distribution allows large moves more often, to a degree set by its degrees of freedom $\nu$, with smaller values meaning more frequent extreme moves (Figure~\ref{fig:distribution-tails}). Fitted each day on the stock's recent returns, $\nu$ had a median of 7.2 on B3 and 8.5 on simulated stocks, which places the threshold about 2.5 standard deviations below zero and makes VaR about 9\% and 7\% larger than under the Normal. That modest increase removed about a quarter of EWMA-Normal's exceptions in both datasets, from 2.02\% to 1.51\% on B3, which shows that 15-minute returns produce extreme moves more often than the Normal distribution allows. Because the Student-$t$ tail also lowered the mean loss, its thresholds were better placed rather than merely more cautious \cite{project-comparison}.
+
+Exceptions also rarely came in runs. Christoffersen's independence test (Section~\ref{sec:christoffersen}) found clustering on at most one stock per model, except for Realized-CAViaR on B3 (3 of 15), so the conditional coverage rejections in Table~\ref{tab:accuracy} mostly reflect how many exceptions occurred rather than when they occurred. These stock-level tests can only detect large departures, however, because each B3 stock has about 1,300 scored intervals and therefore only about 13 expected exceptions.
 
 \begin{table}[htbp]
 \centering
 \caption{Coverage and quantile loss at the 99\% VaR confidence level.}
 \label{tab:accuracy}
 \small
-\begin{tabular}{@{}llrrrr@{}}
+\setlength{\tabcolsep}{3pt}
+\begin{tabular}{@{}llrrrrr@{}}
 \toprule
- & & & & \multicolumn{2}{c}{Rejections (out of 15)} \\
-\cmidrule(l){5-6}
-Dataset & Model & Exception rate & Mean loss (bp) & Kupiec & Cond. coverage \\
+ & & & & \multicolumn{3}{c}{Stocks (out of 15)} \\
+\cmidrule(l){5-7}
+Dataset & Model & Exception rate & Mean loss (bp) & Lowest loss & Kupiec & Cond. cov. \\
 \midrule
-Simulated & EWMA-Normal & 1.69\% & 1.3677 & 14 & 14 \\
-          & EWMA-$t$ & 1.27\% & 1.3510 & 4 & 3 \\
-          & GARCH-$t$ & 1.07\% & 1.3455 & 0 & 1 \\
-          & Realized-CAViaR & 1.05\% & 1.4560 & 0 & 1 \\
+Simulated & EWMA-Normal & 1.69\% & 1.3677 & 1 & 14 & 14 \\
+          & EWMA-$t$ & 1.27\% & 1.3510 & 5 & 4 & 3 \\
+          & GARCH-$t$ & 1.07\% & 1.3455 & 8 & 0 & 1 \\
+          & Realized-CAViaR & 1.05\% & 1.4560 & 1 & 0 & 1 \\
 \addlinespace
-B3 & EWMA-Normal & 2.02\% & 1.3240 & 14 & 12 \\
-   & EWMA-$t$ & 1.51\% & 1.2978 & 4 & 3 \\
-   & GARCH-$t$ & 1.38\% & 1.2418 & 2 & 1 \\
-   & Realized-CAViaR & 1.47\% & 1.5079 & 5 & 4 \\
+B3 & EWMA-Normal & 2.02\% & 1.3240 & 0 & 14 & 12 \\
+   & EWMA-$t$ & 1.51\% & 1.2978 & 0 & 4 & 3 \\
+   & GARCH-$t$ & 1.38\% & 1.2418 & 14 & 2 & 1 \\
+   & Realized-CAViaR & 1.47\% & 1.5079 & 1 & 5 & 4 \\
 \bottomrule
 \end{tabular}
-\legend{Source: matched comparison report. Test columns count rejections at the 5\% level out of 15 stocks.}
+\legend{Source: matched comparison report \cite{project-comparison}. Exception rates pool all scored intervals across stocks, while mean losses give each stock equal weight. Lowest loss counts the stocks on which each model had the lowest mean loss. The Kupiec and Cond. cov. (Christoffersen conditional coverage) columns count the stocks on which the test rejected the model at the 5\% level.}
 \end{table}
-
-Exceptions were more frequent than the 1\% target for every model in both datasets. GARCH-$t$ came closest on B3 at 1.38\%, while Realized-CAViaR came closest on simulated stocks at 1.05\% (Figure~\ref{fig:forecast-quality}). With the same EWMA variance forecast, the Student-$t$ tail yielded fewer exceptions and lower mean loss than the Normal tail in both datasets \cite{project-comparison}.
 
 \begin{figure}[htbp]
 \centering
 \caption{Exception rates and mean quantile loss by model and dataset.}
 \label{fig:forecast-quality}
 \includegraphics[width=\linewidth]{media/forecast-quality.pdf}
-\legend{Source: matched comparison results \cite{project-comparison}. Exception rates pool the targets, while quantile loss gives equal weight to stocks.}
+\legend{Source: matched comparison results \cite{project-comparison}. Exception rates pool the scored intervals, while quantile loss gives equal weight to stocks.}
 \end{figure}
 
-The pooled Diebold--Mariano tests favored all three variance models over Realized-CAViaR on simulated stocks after Holm adjustment. On B3, the loss differences favoring GARCH-$t$ were 0.0846~bp against EWMA-Normal (adjusted $p=0.0002$) and 0.0552~bp against EWMA-$t$ (adjusted $p=0.0008$). Averaged across individual B3 stock-bar pairs, Realized-CAViaR's loss was 0.266~bp higher than GARCH-$t$'s, with a 95\% interval from 0.185 to 0.355~bp \cite{project-comparison}.
+GARCH-$t$ had the lowest mean quantile loss in both datasets and the lowest loss on 8 of 15 simulated stocks and 14 of 15 B3 stocks. Its advantage was clearest on B3, where the other models had mean losses 4.5\% (EWMA-$t$), 6.6\% (EWMA-Normal), and 21.4\% (Realized-CAViaR) higher, while on simulated stocks these gaps shrank to 0.4\%, 1.6\%, and 8.2\%. Coverage and loss can disagree, as on simulated stocks Realized-CAViaR had the exception rate closest to 1\% and yet the highest loss, because getting the number of exceptions right does not ensure that each threshold sits in the right place.
 
-\needspace{5\baselineskip}
-The opening hour accounted for 2,676 of 19,461 scored B3 targets (14\%) and 164 of Realized-CAViaR's 286 exceptions (57\%). Its opening exception rate of 6.13\% exceeded the rates for GARCH-$t$ (0.93\%), EWMA-$t$ (1.01\%), and EWMA-Normal (1.42\%). From 11:00 onward, Realized-CAViaR's exception rate fell to 0.73\% and its pooled mean quantile loss dropped from the opening hour's 3.37~bp to 1.21~bp (Figure~\ref{fig:hourly-exceptions}).
+Differences this small could arise by chance, so paired Diebold--Mariano tests compared the losses of each pair of models on the same intervals (Section~\ref{sec:diebold-mariano}), with $p$-values adjusted by Holm's procedure for the six comparisons in each dataset (Section~\ref{sec:statistical-evidence}). Table~\ref{tab:diebold-mariano} shows that on simulated stocks only Realized-CAViaR was significantly worse than the others, while the three volatility models could not be told apart. On B3 every pair differed significantly, so the ranking in Table~\ref{tab:accuracy} holds, with GARCH-$t$ ahead of all three other models. Realized-CAViaR's loss exceeded that of GARCH-$t$ by 0.26~bp, and a block bootstrap over trading sessions placed this gap between 0.19 and 0.36~bp with 95\% confidence. When the tests were run one stock at a time, most of these comparisons were not significant, since a single stock provides too few exceptions to separate models whose losses differ by a few percent \cite{project-comparison}.
 
-The simulated stocks showed a similar pattern, with a 3.05\% opening exception rate for Realized-CAViaR and 1.48\% for GARCH-$t$. From 11:00 onward, Realized-CAViaR's exception rate was 0.72\% and its pooled mean quantile loss was 1.272~bp \cite{project-comparison}.
+\begin{table}[htbp]
+\centering
+\caption{Paired Diebold--Mariano comparisons of mean quantile loss.}
+\label{tab:diebold-mariano}
+\small
+\setlength{\tabcolsep}{3pt}
+\begin{tabular}{@{}lrrrr@{}}
+\toprule
+ & \multicolumn{2}{c}{Simulated} & \multicolumn{2}{c}{B3} \\
+\cmidrule(lr){2-3}\cmidrule(l){4-5}
+Comparison & Difference (bp) & Adjusted $p$ & Difference (bp) & Adjusted $p$ \\
+\midrule
+Realized-CAViaR vs.\ EWMA-Normal & 0.088 & \textbf{0.016} & 0.178 & \textbf{0.009} \\
+Realized-CAViaR vs.\ EWMA-$t$ & 0.105 & \textbf{0.004} & 0.208 & \textbf{0.002} \\
+Realized-CAViaR vs.\ GARCH-$t$ & 0.111 & \textbf{$<$0.001} & 0.263 & \textbf{$<$0.001} \\
+EWMA-Normal vs.\ EWMA-$t$ & 0.017 & 0.091 & 0.029 & \textbf{0.024} \\
+EWMA-Normal vs.\ GARCH-$t$ & 0.022 & 0.154 & 0.085 & \textbf{$<$0.001} \\
+EWMA-$t$ vs.\ GARCH-$t$ & 0.006 & 0.445 & 0.055 & \textbf{$<$0.001} \\
+\bottomrule
+\end{tabular}
+\legend{Source: matched comparison report \cite{project-comparison}. The difference is the mean loss of the first model minus that of the second, averaged across stocks at each time, so every positive value favors the second model. Bold $p$-values are below 0.05 after Holm adjustment.}
+\end{table}
+
+Much of Realized-CAViaR's disadvantage on B3 came from the first trading hour (Figure~\ref{fig:hourly-exceptions}). That hour held only 14\% of the scored intervals but 57\% of its exceptions, with a rate of 6.13\% against 0.93\% to 1.42\% for the volatility models. After 11:00 its rate fell to 0.73\%, and from 12:00 it stayed below 1\% in every hour, so its overall rate of 1.47\% averages thresholds that were too small at the open with thresholds that were too cautious for the rest of the day. Even after the first hour, its mean loss remained above that of GARCH-$t$ on the same intervals. The simulated stocks showed the same pattern, with an opening rate of 3.05\% for Realized-CAViaR against 1.48\% for GARCH-$t$ \cite{project-comparison}.
 
 \begin{figure}[!htbp]
 \centering
 \caption{Hourly exception rates for the four models on B3 and simulated stocks.}
 \label{fig:hourly-exceptions}
 \includegraphics[width=\linewidth]{media/hourly-exception-rates.pdf}
-\legend{Source: matched comparison results \cite{project-comparison}. Rates pool stocks, using the same targets for all four models within each hour. Hourly counts range from 2,676 to 2,820 on B3 and from 6,555 to 6,600 on simulated stocks.}
+\legend{Source: matched comparison results \cite{project-comparison}. Rates pool stocks, using the same intervals for all four models within each hour. Each hourly point covers 2,676 to 2,820 intervals on B3 and 6,555 to 6,600 on simulated stocks.}
 \end{figure}
 
-Because Realized-CAViaR forms its opening features from the previous session's final four bars, a quiet close can give it a threshold too close to zero for the larger moves that can occur at the open. The variance models likewise carry state across sessions and apply a scale factor fitted for the opening slot (Section~\ref{sec:seasonality}). Estimating how much that factor contributed to the difference in exception rates would require varying it within the same model.
+A likely explanation lies in how each model starts the day. Realized-CAViaR computes its opening inputs, the return and realized variance of the last hour, from the previous session's final four bars, so a quiet close leaves its VaR too small for the larger moves that often occur at the open. The volatility models instead carry their volatility estimate over from the previous day and also adjust the opening forecast with a time-of-day factor fitted for that slot (Section~\ref{sec:seasonality}). Measuring how much of the difference that factor explains would require rerunning the volatility models without it, which remains for further work.
+
+In short, GARCH-$t$ gave the most accurate forecasts on B3, with the lowest loss, the fewest coverage rejections, and a significant advantage over every other model, whereas on simulated stocks the three volatility models performed alike and only Realized-CAViaR was clearly worse. In both datasets, using a Student-$t$ distribution instead of the Normal improved coverage more than the choice of how volatility is updated (EWMA or GARCH).
 
 \subsection{Computational cost}
 
-The team benchmarked all four models on the simulated stock XPET3 in three consecutive runs of the Release build on Linux with an Intel Core i5-10500H. Table~\ref{tab:cost} reports p50, p95, and p99 across batch means for the model step and takes the median of the three run maxima for the Maximum daily fit column. State size excludes input history, prepared features, and allocator overhead.
+The cost of each model was measured in two parts that occur at different moments of the trading day, as Figure~\ref{fig:timeline} shows (Section~\ref{sec:cost-measurement}). The daily fit runs once before each session and re-estimates the model's parameters from the previous 40 sessions, such as the decay $\lambda$ of EWMA or the four coefficients of Realized-CAViaR (Section~\ref{sec:model-fits}). The update step runs each time a 15-minute bar closes and keeps those parameters fixed, feeding the new return into the model's update rule (Equations~\ref{eq:ewma}, \ref{eq:garch}, and~\ref{eq:caviar}), computing the next threshold, and converting it to VaR in BRL. To carry out that step, each model must keep a few numbers in memory from one bar to the next, which form its state. Realized-CAViaR keeps its four coefficients and its latest threshold, EWMA keeps its latest variance and $\lambda$, plus the Student-$t$ tail factor for EWMA-$t$, and GARCH-$t$ keeps its fitted coefficients, its latest variance, and its tail factor, while the three volatility models also keep the 28 time-of-day factors (Section~\ref{sec:seasonality}). Each number takes 8 bytes, so the state column in Table~\ref{tab:cost} measures how much a model needs to remember, excluding the stored price history.
+
+The team timed both parts on the simulated stock XPET3 in three consecutive runs of the Release build on Linux with an Intel Core i5-10500H, and Table~\ref{tab:cost} reports the median of the three runs. For the update step, it gives the mean time and the 50th, 95th, and 99th percentiles across batches of 1,000 updates, which show the typical case and the occasional slow one. For the daily fit, it gives the median of the 110 fits in each run and the longest fit in each run.
 
 \begin{table}[htbp]
 \centering
-\caption{Model-stage and daily calibration costs on XPET3.}
+\caption{Update and daily fit costs on XPET3.}
 \label{tab:cost}
 \small
 \begin{tabular}{@{}lrrrrrrr@{}}
 \toprule
- & \multicolumn{4}{c}{Model stage (ns)} & \multicolumn{2}{c}{Daily fit (ms)} & \\
+ & \multicolumn{4}{c}{Update step (ns)} & \multicolumn{2}{c}{Daily fit (ms)} & \\
 \cmidrule(lr){2-5}\cmidrule(lr){6-7}
-Model & Mean & p50 & p95 & p99 & Median & Maximum & State (bytes) \\
+Model & Mean & p50 & p95 & p99 & Median & Longest & State (bytes) \\
 \midrule
 EWMA-Normal     & 20.4 & 20.0 & 20.9 & 31.2 & 0.082 & 0.142 & 240 \\
 EWMA-$t$        & 20.3 & 20.1 & 21.0 & 25.2 & 0.188 & 0.262 & 248 \\
@@ -890,24 +923,27 @@ GARCH-$t$       & 19.9 & 19.6 & 20.7 & 25.4 & 1.288 & 1.620 & 280 \\
 Realized-CAViaR & 10.8 & 10.5 & 11.6 & 14.2 & 22.041 & 42.199 & 40 \\
 \bottomrule
 \end{tabular}
-\legend{Source: matched XPET3 replay \cite{project-xpet3-cost}. Entries are medians of three run summaries, with 110 calibration sessions per run.}
+\legend{Source: matched XPET3 replay \cite{project-xpet3-cost}. Each entry is the median of three runs with 110 daily fits each. p50, p95, and p99 are percentiles of the time per update across batches of 1,000 updates. State excludes input history, prepared inputs, and memory-allocation overhead.}
 \end{table}
 
-On prepared inputs, Realized-CAViaR had the fastest model step and used the least numeric state, while its daily fit took the longest. Its slowest fit across the three runs took 42.337~ms, within the 1,000~ms limit for NF3. EWMA-Normal was quickest to fit, and fitting the Student-$t$ tail more than doubled the median fit time even though both EWMA variants took about 20~ns per step. GARCH-$t$ took slightly less time per step and longer to fit than either EWMA variant (Figure~\ref{fig:computational-cost}) \cite{project-xpet3-cost}.
+Realized-CAViaR had the fastest update step, at about 11~ns against about 20~ns for the three volatility models, and the smallest state, at 40 bytes. Both advantages come from the simplicity of its update, a single weighted sum of its previous threshold and two measures of recent price movement (Equation~\ref{eq:caviar}), whereas the volatility models also adjust each return and each forecast for the time of day. Most of their 240 to 280 bytes is the time-of-day profile itself, whose 28 factors, one per 15-minute slot, take 224 bytes. Even the occasional slow update, measured by the 99th percentile, stayed below about 31~ns for every model. These times cover the model alone, as preparing Realized-CAViaR's inputs from the last four bars and screening prices fall outside the timed step for every model, so the full cost of producing a forecast is somewhat higher than the table shows.
+
+The ranking reverses for the daily fit (Figure~\ref{fig:computational-cost}). EWMA-Normal was the quickest, at a median of 0.08~ms, because it searches over a single parameter, the decay $\lambda$, and estimating the Student-$t$ tail on top of the same fit more than doubled that time, to 0.19~ms for EWMA-$t$. GARCH-$t$, which estimates four parameters together, took 1.3~ms, and Realized-CAViaR took 22~ms, because the quantile loss it minimizes has corners rather than a smooth slope, so its fit compares many trial sets of coefficients from several starting points (Section~\ref{sec:model-fits}). The longest fit observed in any run took 42.3~ms, or 42.2~ms as the median of the three runs' longest fits in Table~\ref{tab:cost}, well within the 1,000~ms limit set by NF3 \cite{project-xpet3-cost}.
 
 \begin{figure}[htbp]
 \centering
-\caption{Model-stage and daily fitting times for the four models.}
+\caption{Update and daily fit times for the four models.}
 \label{fig:computational-cost}
 \includegraphics[width=\linewidth]{media/computational-cost.pdf}
-\legend{Source: XPET3 timing results \cite{project-xpet3-cost}. The panels show the mean model-stage time and median daily fit time, summarized across three runs.}
+\legend{Source: XPET3 timing results \cite{project-xpet3-cost}. The panels show the mean time per update and the median daily fit time, each summarized across three runs.}
 \end{figure}
+
+At the scale of this study, neither cost limits the choice of model. The slowest update takes about 20 billionths of a second and the slowest fit about 40 thousandths, while forecasts are 15 minutes apart. Fit time would start to matter only at a much larger scale: at the median fit times in Table~\ref{tab:cost}, refitting 1,000 stocks each morning would take about 22 seconds with Realized-CAViaR and under a tenth of a second with EWMA-Normal, which would still fit easily before the open. Speed therefore does not separate the four models in practice, and the choice between them rests on forecast accuracy and on the response to faulty prices.
 
 \subsection{Correctness and reproducibility}
 
 At all three XPET3 cutoffs, replacing or removing later prices left forecasts and calibrations already in effect unchanged, and the scoring fields agreed for targets that had ended by the cutoff (NF1). The three repeated runs also produced the same forecast, calibration, and scoring outputs once timing fields were excluded (NF2) \cite{project-atam}.
 
-\needspace{8\baselineskip}
 \subsection{Robustness to degraded inputs}
 
 The affected share exceeded the benchmark for every model in all three fault comparisons, and Realized-CAViaR had the highest share each time (Table~\ref{tab:faults} and Figure~\ref{fig:feed-robustness}). GARCH-$t$ had the lowest share on the faulty synthetic feed and under combined faults on B3, while EWMA-Normal had the lowest share under combined faults on simulated stocks. The shares for the two EWMA variants were close, and which variant had the lower share depended on the scenario.
@@ -934,7 +970,9 @@ Evaluation benchmark & 1\% & 10\% & 10\% \\
 \legend{Source: matched single-stock replays \cite{project-feed-faults}. A pair counts as affected when VaR changes by more than 5\%. The faulty synthetic column also counts unpaired forecasts as affected, while the combined-fault columns use paired forecasts only.}
 \end{table}
 
-The variance models issued at every scheduled interval in these runs, while Realized-CAViaR withheld 448 forecasts on the faulty synthetic feed (0.97\% of its reference forecasts). Under combined faults, it withheld 1,249 on simulated stocks (2.71\%) and 830 on B3 (4.26\%).
+The volatility models issued at every scheduled interval in these runs, while Realized-CAViaR withheld 448 forecasts on the faulty synthetic feed (0.97\% of its reference forecasts). Under combined faults, it withheld 1,249 on simulated stocks (2.71\%) and 830 on B3 (4.26\%).
+
+Tested one at a time on B3, duplicated rows, reordered rows, and rows placed two to four bars late in the file left every forecast unchanged for all four models, because the loader orders observations by timestamp and keeps the first one for each bar. Removing 1\% of prices had the largest effect among the single faults, shifting 9.1\% (GARCH-$t$) to 16.5\% (Realized-CAViaR) of paired forecasts, followed by truncated sessions at 3.2\% to 15.0\% \cite{project-feed-faults}.
 
 \begin{figure}[htbp]
 \centering
@@ -944,9 +982,9 @@ The variance models issued at every scheduled interval in these runs, while Real
 \legend{Source: matched feed-fault results \cite{project-feed-faults}. Dashed lines mark the benchmarks, with denominators as in Table~\ref{tab:faults}.}
 \end{figure}
 
-Among paired forecasts with observed reference outcomes, the aggregate exception rate changed by at most about 0.05 percentage points across the three comparisons, and mean quantile loss under combined B3 faults rose by 0.006--0.010~bp across the four models.
+Among paired forecasts with observed reference outcomes, the aggregate exception rate changed by at most about 0.05 percentage points across the three comparisons, and mean quantile loss under combined B3 faults rose by 0.006--0.010~bp across the four models. The faults therefore moved many individual VaR values beyond the 5\% threshold without measurably changing how often or by how much the models missed.
 
-Realized-CAViaR issued when the simulated market-wide crash bar closed on XPET3 at 10:15 on July 17, 2026, and waited 15 minutes for confirmation after XVAR3's isolated $-9\%$ earnings move at 13:15 on August 21, 2026. In both cases the first screened VaR matched the unscreened forecast issued at that same time, giving a ratio of 1.000 against the 0.95 benchmark. On XVAR3, the variance models issued at 13:15 with 13--14\% of unscreened VaR and reached at least 95\% at 13:30 \cite{project-atam}.
+Realized-CAViaR issued when the simulated market-wide crash bar closed on XPET3 at 10:15 on July 17, 2026, and waited 15 minutes for confirmation after XVAR3's isolated $-9\%$ earnings move at 13:15 on August 21, 2026. In both cases the first screened VaR matched the unscreened forecast issued at that same time, giving a ratio of 1.000 against the 0.95 benchmark. On XVAR3, the volatility models issued at 13:15 with 13--14\% of unscreened VaR and reached at least 95\% at 13:30 \cite{project-atam}. For an isolated move, screening thus cost Realized-CAViaR one forecast, while the volatility models issued on time but left most of the genuine move out of their VaR for one bar. The market-wide crash was not held, consistent with the other stocks confirming the move in the same bar (F6).
 
 \subsection{Extensibility}
 
@@ -969,7 +1007,7 @@ NF1. Causality & No checked forecast or calibration value changed at or before t
 NF2. Reproducibility & Three runs identical with timing fields excluded, and scripts in the repository regenerate the accuracy comparison and the fault counts & Met \\
 NF3. Computational cost & Update time and state measured for all models, with a longest XPET3 fit of 42.337~ms against a 1,000~ms limit & Met \\
 NF4. Stability under feed faults & VaR shifts and unpaired counts reported, with affected shares of 2.43\% to 26.79\% above the scenario benchmarks & Met \\
-NF5. Shock response & Delays and ratios measured at both shocks. First Realized-CAViaR ratio of 1.000 in each, with a 15-minute delay on XVAR3 & Met \\
+NF5. Shock response & Delays and ratios measured at both shocks. First Realized-CAViaR ratio of 1.000 in each, with a 15-minute delay on XVAR3. On XVAR3 the volatility models issued on time at 13--14\% of unscreened VaR & Met \\
 NF6. Extensibility & Model-specific state and calls found in two native replay files outside the model implementations & Met \\
 NF7. Implementation & C++20 in a single process with CSV inputs and outputs, built with CMake and checked with CTest (Section~\ref{sec:tecnologias}) & Met \\
 \bottomrule

@@ -225,8 +225,8 @@ def computational_cost():
     model_axis(update)
     model_axis(fit, labels=False)
     fit.spines["left"].set_visible(False)
-    update.set(title="Model stage", xlabel="Time per forecast (ns)", xlim=(0, 1.25 * maxima[0]))
-    fit.set(title="Daily calibration", xlabel="Time per fit (ms)", xlim=(0, 1.25 * maxima[1]))
+    update.set(title="Update step", xlabel="Time per update (ns)", xlim=(0, 1.25 * maxima[0]))
+    fit.set(title="Daily fit", xlabel="Time per fit (ms)", xlim=(0, 1.25 * maxima[1]))
     save(fig, "computational-cost")
 
 
