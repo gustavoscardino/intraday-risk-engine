@@ -591,7 +591,7 @@ The replay compares four models that forecast 99\% VaR for the same stock and 15
 \section{Technologies used}
 \label{sec:tecnologias}
 
-The C++20 executable runs all four models in one process, reusing the project's EWMA and GARCH routines to update variances and calculate distribution quantiles. The models share the code that prepares prices and applies the jump filter when screening is enabled.
+The C++20 executable runs all four models in a single process. It updates the variance and calculates the distribution quantile for each EWMA and GARCH forecast. All four models use the same price preparation and, when screening is enabled, the same jump filter.
 
 The executable reads archived prices and writes its results directly as comma-separated values (CSV). The Python comparison tools run it one stock at a time, then align the saved results to calculate statistics for each dataset. Keeping the CSV files allows the team to repeat the analysis without running the replay again \cite{project-comparison}.
 
@@ -853,7 +853,7 @@ On simulated stocks, the pooled Diebold--Mariano tests favored all three varianc
 \needspace{5\baselineskip}
 On B3, 164 of Realized-CAViaR's 286 exceptions (57\%) occurred in the opening hour, which accounted for 2,676 of the 19,461 targets (14\%). Its opening exception rate was 6.13\%, compared with 0.93\% for GARCH-$t$, 1.01\% for EWMA-$t$, and 1.42\% for EWMA-Normal. From 11:00 onward, Realized-CAViaR's rate fell to 0.73\% and its pooled mean quantile loss dropped from 3.37 to 1.21~bp (Figure~\ref{fig:hourly-exceptions}).
 
-In the simulated data, Realized-CAViaR's opening exception rate reached 3.05\%, compared with 1.48\% for GARCH-$t$, then fell to 0.72\% from 11:00 onward \cite{project-comparison}.
+On simulated stocks, Realized-CAViaR's opening exception rate was 3.05\%, compared with 1.48\% for GARCH-$t$. From 11:00 onward, Realized-CAViaR's exception rate was 0.72\% and its pooled mean quantile loss was 1.272~bp \cite{project-comparison}.
 
 \begin{figure}[!htbp]
 \centering
@@ -864,9 +864,6 @@ In the simulated data, Realized-CAViaR's opening exception rate reached 3.05\%, 
 \end{figure}
 
 Realized-CAViaR forms its opening features from the previous session's final four bars, so quiet trading near the close can leave its first threshold too close to zero to account for larger opening moves. The variance models also carry state across sessions, and they scale the opening forecast using a factor fitted for that slot (Section~\ref{sec:seasonality}). That factor may explain part of the gap in exception rates. To measure its contribution, a separate experiment would have to vary the factor within the same model.
-
-\needspace{4\baselineskip}
-On common targets from 11:00 onward, the original Realized-CAViaR rule, which waits for four same-session returns, had a mean B3 loss of 1.170~bp, compared with 1.210~bp under the full-session rule. The corresponding simulated losses were 1.232 and 1.272~bp \cite{project-comparison}.
 
 \subsection{Computational cost}
 
@@ -953,7 +950,7 @@ The inspection found two native replay files with model-specific code, meeting N
 
 \subsection{Requirement verification}
 
-The replay and evaluation met the seven requirements in Table~\ref{tab:nf-verification}. The repository includes accuracy comparison runners for Linux, macOS, and Windows, and the fault comparison tool regenerates the counts from the Release executable. The published results include all three XPET3 timing summaries \cite{project-comparison,project-feed-faults,project-xpet3-cost}.
+The replay and evaluation met all seven requirements in Table~\ref{tab:nf-verification}. The accuracy scripts run on Linux, macOS, and Windows. The fault comparison tool reproduces the counts from the Release executable. The XPET3 timing report summarizes all three runs \cite{project-comparison,project-feed-faults,project-xpet3-cost}.
 
 \begin{table}[htbp]
 \centering
