@@ -78,7 +78,8 @@ export function render() {
       <div class="diagram-list">
         ${['replay', 'evaluation'].map((diagram) => `<details class="card" data-diagram="${diagram}" ${openDiagrams.has(diagram) ? 'open' : ''}>
           <summary>${t(`q.diagram.${diagram}`)}</summary>
-          <img class="diagram" src="assets/${diagram}.svg" alt="${escapeHtml(t(`q.diagram.${diagram}`))}">
+          ${diagram === 'replay' ? `<p class="small"><a href="assets/replay.svg" target="_blank" rel="noopener">${t('q.diagram.replay.open')}</a></p>` : ''}
+          <img class="diagram" src="assets/${diagram}.svg" alt="${escapeHtml(t(diagram === 'replay' ? 'q.diagram.replay.alt' : 'q.diagram.evaluation'))}">
         </details>`).join('')}
       </div>
     </section>`;

@@ -41,9 +41,16 @@ plt.rcParams.update({
 })
 
 
-def save(figure, name):
+def save(figure, name, *, svg_path=None):
     figure.savefig(HERE / "media" / f"{name}.pdf", bbox_inches="tight",
                    pad_inches=0.08, metadata={"CreationDate": None})
+    if svg_path is not None:
+        with matplotlib.rc_context({"svg.fonttype": "none", "svg.hashsalt": name}):
+            figure.savefig(svg_path, bbox_inches="tight", pad_inches=0.08,
+                           metadata={"Date": None})
+        svg = svg_path.read_text(encoding="utf-8")
+        svg_path.write_text("\n".join(line.rstrip() for line in svg.splitlines()) + "\n",
+                            encoding="utf-8")
     plt.close(figure)
 
 
@@ -292,7 +299,7 @@ def replay_architecture():
         ax.text(x, y, label, ha="center", va="center", fontsize=9, color=BLUE,
                 bbox={"facecolor": "white", "edgecolor": "none", "pad": 3}, zorder=3)
     ax.text(230, 231, "End of archive", ha="left", va="center", fontsize=9, color=BLUE)
-    save(fig, "replay-architecture")
+    save(fig, "replay-architecture", svg_path=HERE.parent / "architecture" / "replay.svg")
 
 
 def session_boundary():
