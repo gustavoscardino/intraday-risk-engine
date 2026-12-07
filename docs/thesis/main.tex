@@ -894,23 +894,40 @@ With the fitted $\hat\beta$, the engine runs the recursion once more through the
 
 \subsection{Forecast scoring} \label{sec:scoring}
 
-At the close of bar $t+1$, the backtest computes $r_{t+1}$ from recorded prices and counts an exception if that return is below the threshold $q_{t+1}$ issued one bar earlier.
+A forecast issued at the start of the 15-minute bar $t+1$ gives the return threshold $q_{t+1}$ for that bar. At the close, the backtest computes the observed return $r_{t+1}$ and counts an \emph{exception} if $r_{t+1}<q_{t+1}$, because the loss then exceeds the forecast VaR. We score all four models on the same bars (Section~\ref{sec:matching-forecasts}), using exception frequency and timing to assess coverage and quantile loss to account for how far the return falls above or below the threshold.
 
-Besides the overall results, the comparison groups the scored intervals of all stocks by the hour in which they begin, using the same intervals for all four models within each hour. The intervals that begin from 10:00 to 10:45 form the \emph{opening hour}, the only ones for which Realized-CAViaR's four-bar inputs still include returns from the previous session, and Section~\ref{sec:forecast-accuracy} compares them with the intervals from 11:00 onward.
+To see how exception rates vary through the session, we group the matched bars across stocks by the hour in which they start. The four bars starting from 10:00 through 10:45 form the \emph{opening hour}, when Realized-CAViaR's four-bar inputs still draw on the previous session. Section~\ref{sec:forecast-accuracy} compares those bars with the ones starting at 11:00 or later.
 
 \subsubsection{Exception frequency and the Kupiec test} \label{sec:kupiec}
 
-At 99\% confidence, a well-calibrated forecast should yield about ten exceptions per 1,000 scored returns. The Kupiec test asks whether the number of exceptions is too far from that expectation to be explained by chance. It compares the likelihood of the observed count under the 1\% target and under the sample exception rate, so a large enough departure in either direction can lead to rejection. Only the count enters the test, irrespective of the timing or size of the exceptions \cite{kupiec-1995}.
+For 99\% VaR, the target exception probability is $\tau=0.01$, so the expected count is ten exceptions in 1,000 scored bars. For each model and stock, let $n$ be the number of scored bars and $x$ the number of exceptions. The Kupiec test compares how well the target rate $\tau$ and the observed rate $\hat p=x/n$ explain that count, with the target rate as the null hypothesis \cite{kupiec-1995}.
+
+At a candidate probability $p$, each exception contributes a factor of $p$ to the likelihood and each of the other $n-x$ bars contributes a factor of $1-p$. Adding the logarithms gives the log-likelihood $\ell(p;n,x)$, and the unconditional coverage statistic $\mathrm{LR}_{\mathrm{uc}}$ is twice the gain from fitting the rate to the data.
+\[
+  \ell(p;n,x)=x\log p+(n-x)\log(1-p),\qquad
+  \mathrm{LR}_{\mathrm{uc}}=2\bigl[\ell(\hat p;n,x)-\ell(\tau;n,x)\bigr].
+\]
+A term whose count is zero contributes zero to the log-likelihood. The statistic grows as the observed count moves away from the expected count in either direction. Its $p$-value estimates the probability, under the null hypothesis, of obtaining a statistic at least this large, using a chi-square approximation with one degree of freedom.
+
+Suppose one model records 20 exceptions in 1,000 scored bars for a stock. Fitting the rate at 2\% doubles the probability assigned to each exception and lowers the probability assigned to each of the other 980 bars from 0.99 to 0.98. The statistic is $2[20\log(2)+980\log(0.98/0.99)]\approx7.83$, giving a $p$-value of about 0.0051, so the test rejects the 1\% rate at the 5\% level.
 
 \subsubsection{Exception clustering and the Christoffersen tests} \label{sec:christoffersen}
 
-Ten isolated exceptions give the same rate as ten in a row. If one exception makes the next more likely, exceptions come in runs, and a position suffers several bad intervals in a row even when the overall rate looks right. Christoffersen's independence test looks at consecutive observed intervals within the same session, comparing a single exception probability with separate probabilities for bars that follow an exception and bars that follow a non-exception \cite{christoffersen-1998}.
+The Kupiec count is the same whether the exceptions arrive together or are spread across the sample. Christoffersen's independence test asks whether the probability of an exception changes depending on whether the preceding bar had one. It counts a pair only when both bars were scored, they are adjacent in time, and they belong to the same session \cite{christoffersen-1998}.
 
-The conditional coverage test checks both questions at once, the rate and the clustering. It adds the Kupiec statistic from all scored intervals to the independence statistic from consecutive within-session pairs, giving an asymptotic chi-square distribution with two degrees of freedom, one from each test. Rejection can indicate departures from the target exception rate, dependence, or both, with gaps and rare exceptions limiting the information available to estimate dependence.
+Group the eligible pairs by their first bar, using $j=0$ if it had no exception and $j=1$ if it had one. Within each group, $n_j$ is the number of pairs and $x_j$ counts the pairs whose second bar has an exception, giving a separate rate $\hat p_j=x_j/n_j$ for each nonempty group. Under independence, the groups share one fitted rate $\hat p_{\mathrm{pair}}=(x_0+x_1)/(n_0+n_1)$, the fraction of all eligible pairs whose second bar has an exception. The independence statistic $\mathrm{LR}_{\mathrm{ind}}$ is twice the gain in log-likelihood from fitting two rates, with an empty group contributing zero.
+\[
+  \mathrm{LR}_{\mathrm{ind}}=2\bigl[\ell(\hat p_0;n_0,x_0)+\ell(\hat p_1;n_1,x_1)
+  -\ell(\hat p_{\mathrm{pair}};n_0+n_1,x_0+x_1)\bigr].
+\]
+Return to the 1,000 scored bars and suppose they give 950 eligible pairs. An exception occurs in the second bar of 18 out of 930 pairs that start without an exception (1.94\%) and in 2 out of 20 pairs that start with one (10\%). Against the common rate of $20/950$, or 2.11\%, the separate rates give $\mathrm{LR}_{\mathrm{ind}}\approx3.34$. The chi-square approximation with one degree of freedom gives a $p$-value of 0.068, so the test does not reject independence at 5\%. The 10\% rate rests on just two exceptions, which illustrates why rare exceptions make dependence difficult to detect.
 
+Christoffersen's conditional coverage test checks the 1\% rate and independence together by adding the Kupiec statistic from all scored bars to the independence statistic from the eligible pairs. In this example the sum is $7.83+3.34\approx11.17$, giving a $p$-value of about 0.0038 under the chi-square approximation with two degrees of freedom, so the joint test rejects at 5\%. The component tests point to the exception rate as the clearer source of that rejection.
+
+\Needspace{12\baselineskip}
 \subsubsection{Quantile loss}
 
-At lower-tail probability $\tau$, quantile loss $\rho_\tau(u)$ uses the signed difference $u=r_{t+1}-q_{t+1}$ between the observed return and the forecast threshold, with $u<0$ when the return breaches the threshold.
+An exception count treats a return just below the threshold the same as one far below it. Quantile loss starts with the signed error $u=r_{t+1}-q_{t+1}$, which records both the distance from the threshold and the side on which the return falls. The loss $\rho_\tau(u)$ weights that distance by $1-\tau$ for a negative error and by $\tau$ for a positive error, with $\tau=0.01$ for the forecasts in this study.
 \begin{equation}
   \rho_\tau(u)=
     \begin{cases}
@@ -920,35 +937,45 @@ At lower-tail probability $\tau$, quantile loss $\rho_\tau(u)$ uses the signed d
   \label{eq:pinball}
 \end{equation}
 
-The loss weights distance above the threshold by $\tau$ and distance below it by $1-\tau$, as Figure~\ref{fig:quantile-loss} illustrates. At a threshold of $-1\%$, a return of $-2\%$ incurs $0.99(0.01)=0.0099$ in loss, while a return of 0\% is equally far from the threshold and incurs $0.01(0.01)=0.0001$. Losses are reported in basis points (bp), where 1~bp is 0.0001 in decimal return units.
+With a forecast of $-1\%$ for the 1\% quantile, a return of $-2\%$ falls one percentage point (100 basis points, or bp) below the threshold, so its loss is $0.99\times100=99$~bp. A return of 0\% lies just as far above the threshold, where the smaller weight gives a loss of $0.01\times100=1$~bp. The two points in Figure~\ref{fig:quantile-loss} show how falling below the threshold costs 99 times as much at the same distance.
+
+For each model and stock, lower mean loss across the scored intervals indicates better forecasts. Realized-CAViaR also uses this loss to fit its coefficients on the training data (Section~\ref{sec:fit-caviar}).
 
 \begin{figure}[htbp]
 \centering
-\caption{Quantile-loss penalty on either side of the 1\% return threshold.}
+\caption{Quantile loss on either side of a forecast of the 1\% quantile.}
 \label{fig:quantile-loss}
 \includegraphics[width=\linewidth]{media/quantile-loss.pdf}
-\legend{Source: Equation~\ref{eq:pinball} at $\tau=0.01$. One basis point (bp) is 0.01 percentage points.}
+\legend{Source: Equation~\ref{eq:pinball} at $\tau=0.01$.}
 \end{figure}
-
-The accuracy comparison scores all four models with this loss on observed test outcomes, the same loss that Realized-CAViaR minimizes in training (Section~\ref{sec:fit-caviar}).
 
 \subsubsection{Comparing paired forecasts with the Diebold--Mariano test} \label{sec:diebold-mariano}
 
-The Diebold--Mariano test compares expected forecast loss for two models by subtracting the second model's loss from the first model's on each common interval. A positive difference favors the second model \cite{diebold-mariano-1995}.
+The Diebold--Mariano test asks whether two models have the same expected quantile loss. For each stock and target bar, we score both forecasts against the same observed return and subtract the second model's loss from the first model's. A positive difference favors the second model, and the null hypothesis puts the expected difference at zero \cite{diebold-mariano-1995}.
 
-The stock-level test uses one loss difference per interval, while the pooled test averages across stocks so that a move affecting several stocks contributes one observation per timestamp. If the first model's loss at 11:15 is 0.0002 higher on one stock and 0.0001 lower on another, the pooled difference for those two observations is 0.00005.
+The stock-level test uses that stock's series of loss differences, while the pooled test averages the available differences across stocks to get one observation per target time. If two stocks contribute at 11:15 and the first model's loss is 2~bp higher on one and 1~bp lower on the other, the pooled difference at 11:15 is 0.5~bp.
 
-A model that misses once tends to miss again on the following bars, so loss differences can be correlated across successive intervals even when the bars do not overlap. To account for that dependence, the test uses a Newey--West standard error with up to $L=\lfloor 4(n/100)^{2/9}\rfloor$ lags for $n$ observations. Bartlett weights decrease as observations are farther apart in the scored series, where one lag can span multiple bars if intervals are missing. The test divides the mean difference by this standard error and uses a two-sided Normal approximation \cite{newey-west-1987}.
+Order the resulting $n$ differences by time, with $d_i$ denoting the difference at position $i$ and $\bar d$ their mean. One model's advantage can carry over between bars even when the forecast intervals do not overlap, so the standard error of $\bar d$ allows for dependence. A lag of $k$ means $k$ steps in the scored series, and those steps can span missing intervals or cross a session boundary. To measure how differences $k$ steps apart move together, we compute the autocovariance $\hat\gamma_k$ by multiplying each pair's deviations from the mean, $d_i-\bar d$ and $d_{i-k}-\bar d$, then adding the products and dividing by $n$.
+
+At lag zero, the calculation gives the variance $\hat\gamma_0$ with divisor $n$. The Newey--West estimate combines that variance with autocovariances up to lag $L=\lfloor4(n/100)^{2/9}\rfloor$, where the floor brackets round down to an integer. The Bartlett weight $1-k/(L+1)$ decreases with the lag, so with 100 observations the maximum lag is four and the weight falls from 0.8 at lag one to 0.2 at lag four. Dividing the resulting variance estimate by $n$ and taking the square root gives the estimated standard error $\widehat{\operatorname{SE}}(\bar d)$ in the statistic $\mathrm{DM}$ \cite{newey-west-1987}.
+\[
+  \widehat{\operatorname{SE}}(\bar d)
+  =\sqrt{\frac{\hat\gamma_0+2\sum_{k=1}^{L}\bigl(1-k/(L+1)\bigr)\hat\gamma_k}{n}},
+  \qquad \mathrm{DM}=\frac{\bar d}{\widehat{\operatorname{SE}}(\bar d)}.
+\]
+The statistic measures how far the mean lies from zero in units of its estimated standard error. Under the null hypothesis, the two-sided $p$-value uses the Normal approximation to estimate the probability of a statistic at least that far from zero in either direction. If the second model's mean loss is 0.20~bp lower and the standard error is 0.08~bp, then $\mathrm{DM}=0.20/0.08=2.5$ and the raw $p$-value is about 0.012.
 
 \subsubsection{Interpreting statistical evidence} \label{sec:statistical-evidence}
 
-Under the null hypothesis of equal expected loss, the $p$-value measures how often the test statistic would be at least as extreme as the one observed. The test rejects at the 5\% level for a $p$-value below 0.05, and a larger value can reflect a small difference in losses or a large standard error.
+The mean loss difference is the estimated size of the gap, in basis points. The $p$-value also depends on the precision of that estimate, so the same gap can give weaker evidence on a stock with noisier loss differences.
 
-Four models yield six pooled comparisons per dataset. With six comparisons each tested at 5\%, the chance that at least one shows a difference by luck alone is much higher than 5\%, so the analysis uses Holm's procedure to control the probability of at least one false rejection. Starting with the smallest $p$-value, the procedure checks it against $0.05/6$ and moves on to $0.05/5$ for the next value if the first hypothesis is rejected. It continues in that order until a test fails to reject, and the adjusted $p$-values express the same decisions against a common threshold of 0.05 \cite{holm-1979}.
+Four models give six pooled tests per dataset, so we use Holm's procedure to keep the chance of any false rejection in the group at or below 5\%. Holm sorts the raw $p$-values from smallest to largest and compares each with 0.05 divided by the number of tests left. Suppose the smallest is 0.006 and the next is the 0.012 from the example above. The first is below $0.05/6\approx0.0083$ and the second exceeds $0.05/5=0.010$, so the procedure stops after rejecting only the first hypothesis. The adjusted $p$-values give the same decisions at a single cutoff of 0.05 \cite{holm-1979}.
 
-The six pooled comparisons form one family per dataset, and the stock-level Diebold--Mariano tests form a separate family for each model pair within each dataset. The stock-level Kupiec and Christoffersen tests are not adjusted for multiple comparisons and use the 5\% level directly.
+For the stock-level Diebold--Mariano tests, we apply Holm's procedure across the stocks within each dataset and model pair. The stock-level Kupiec and Christoffersen tests use the 5\% cutoff on their raw $p$-values.
 
-To estimate the 95\% confidence interval for the B3 loss difference between Realized-CAViaR and GARCH-$t$ over all hours of the session, the team used a \emph{block bootstrap}. It drew 10,000 samples by resampling five consecutive sessions at a time with replacement, wrapping around to the first session when a block crossed the end of the sample. Resampling whole blocks of sessions keeps together days whose losses are related, so the interval is not made too narrow. Each block keeps all stocks together, and each resampled dataset yields a mean of the paired loss differences across stocks and bars. The interval runs from the 2.5th to the 97.5th percentile of those 10,000 means, and a fixed random seed makes it reproducible.
+For the full-session B3 comparison between Realized-CAViaR and GARCH-$t$, we estimate a 95\% confidence interval for the loss gap with a \emph{block bootstrap}. We keep each day's stocks and bars together and draw blocks of five consecutive sessions to retain some dependence between trading days. A block wraps to the first session if it crosses the end of the data. In each of 10,000 resamples, we draw blocks with replacement, so the same block can appear again, and take only as many sessions from the final block as needed to match the original sample size. The draws use a fixed random seed.
+
+Within each resample, we subtract the GARCH-$t$ loss from the Realized-CAViaR loss and average the differences, giving equal weight to each scored stock and bar pair. The interval runs from the 2.5th to the 97.5th percentile of the 10,000 resampled means.
 
 \subsection{Validation and measurement} \label{sec:validation}
 
