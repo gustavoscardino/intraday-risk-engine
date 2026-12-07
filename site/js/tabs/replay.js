@@ -38,31 +38,32 @@ export function render() {
   if (chart) { disposeChart(chart); chart = null; }
   const ds = params.dataset;
   el.innerHTML = `
-    ${masthead({ kicker: t('rp.kicker'), title: t('rp.title'), lead: t('rp.lead') })}
+    ${masthead({ title: t('rp.title'), lead: t('rp.lead') })}
     <section class="page-section">
       <h2>${t('rp.sec.setup')}</h2>
       <div class="card">
         <div class="controls replay-controls">
-          <label class="field">${t('rp.dataset')}<select id="rp-ds">
+          <label class="field">${t('rp.dataset')}<select id="rp-ds" ${busy ? 'disabled' : ''}>
             ${['b3_real', 'synthetic'].map((d) => `<option value="${d}" ${d === ds ? 'selected' : ''}>${t(`ds.${d}`)}</option>`).join('')}</select></label>
-          <label class="field">${t('rp.ticker')}<select id="rp-ticker">
+          <label class="field">${t('rp.ticker')}<select id="rp-ticker" ${busy ? 'disabled' : ''}>
             ${datasets[ds].map((a) => `<option value="${a.ticker}" ${a.ticker === params.ticker ? 'selected' : ''}>${escapeHtml(a.ticker)} · ${escapeHtml(a.name)}</option>`).join('')}</select></label>
-          <label class="field">${t('rp.conf')}<select id="rp-conf">
+          <label class="field">${t('rp.conf')}<select id="rp-conf" ${busy ? 'disabled' : ''}>
             ${[0.95, 0.975, 0.99].map((c) => `<option value="${c}" ${c === params.confidence ? 'selected' : ''}>${fmt.pct(c, 1)}</option>`).join('')}</select></label>
-          <label class="field">${t('rp.window')}<input id="rp-window" type="number" min="5" max="${SESSIONS[ds] - 1}" value="${params.windowDays}"></label>
+          <label class="field">${t('rp.window')}<input id="rp-window" type="number" min="5" max="${SESSIONS[ds] - 1}" value="${params.windowDays}" ${busy ? 'disabled' : ''}></label>
           <button class="btn" id="rp-run" type="button" ${busy ? 'disabled' : ''}>${t('rp.run')}</button>
         </div>
-        <p class="status ${busy ? 'busy' : ''}" id="rp-status" style="margin-top:10px">${statusText()}</p>
+        <p class="status ${busy ? 'busy' : ''}" id="rp-status" role="status" style="margin-top:10px">${statusText()}</p>
 
         <div class="grid grid-side" id="rp-main">
           <section class="forecast" aria-labelledby="rp-forecast-title">
             <h2 id="rp-forecast-title">${t('rp.sec.play')}</h2>
+            ${run ? `<p class="small muted">${t('rp.runContext', { ticker: escapeHtml(run.ticker), confidence: fmt.pct(run.confidence, 1), window: run.window_days })}</p>` : ''}
             <div class="player">
-              <button class="btn" id="rp-play">${player?.playing ? t('rp.pause') : t('rp.play')}</button>
-              <button class="btn secondary" id="rp-end">${t('rp.end')}</button>
+              <button class="btn" id="rp-play" ${busy || !run ? 'disabled' : ''}>${player?.playing ? t('rp.pause') : t('rp.play')}</button>
+              <button class="btn secondary" id="rp-end" ${busy || !run ? 'disabled' : ''}>${t('rp.end')}</button>
               <label class="field" style="flex-direction:row;align-items:center;gap:6px">${t('rp.speed')}
                 <select id="rp-speed">${SPEEDS.map((s) => `<option value="${s}" ${s === speed ? 'selected' : ''}>${s} ${t('rp.perSec')}</option>`).join('')}</select></label>
-              <input id="rp-pos" type="range" min="0" max="${run ? run.forecasts.t.length - 1 : 0}" value="${pos}" aria-label="${escapeHtml(t('rp.position'))}">
+              <input id="rp-pos" type="range" min="0" max="${run ? run.forecasts.t.length - 1 : 0}" value="${pos}" aria-label="${escapeHtml(t('rp.position'))}" ${busy || !run ? 'disabled' : ''}>
               <span class="small muted" id="rp-clock"></span>
             </div>
             <div class="legend" id="rp-legend" role="group" aria-label="Forecast chart series"></div>
@@ -79,10 +80,10 @@ export function render() {
     </section>
 
     <section class="page-section">
-      <h2>${t('rp.sec.result')}</h2>
+      <h2 id="rp-results-title">${t('rp.sec.result')}</h2>
       <p class="overview-intro">${t('rp.summary.note')}</p>
       <div class="card">
-        <div class="table-wrap" id="rp-table"></div>
+        <div class="table-wrap" id="rp-table" tabindex="0" role="region" aria-labelledby="rp-results-title"></div>
       </div>
       <aside class="var-example"><h2>${t('rp.how.title')}</h2><p>${t('rp.how')}</p></aside>
     </section>`;
@@ -134,8 +135,10 @@ async function compute() {
     player = new Player(source, { onFrame: (i, playing) => { pos = i; draw(i, !playing); } });
     player.setSpeed(speed);
     pos = source.size - 1;
+    player.pos = pos;
   } catch (e) {
     run = null;
+    player = null;
     busy = false;
     render();
     el.querySelector('#rp-status').textContent = `${t('app.error')}: ${e.message}`;
@@ -189,9 +192,10 @@ function tooltip(items) {
   const y = f.y[i];
   const rows = sortModels(run.models).map((m) => {
     const k = run.models.indexOf(m), q = f.q[k][i], hit = pre.hit[k][i];
-    return `<span style="color:${modelColor(m)}">●</span> ${escapeHtml(m)}: ${fmt.num(100 * q, 3)}%${hit ? ` <b style="color:${BAD}">${t('rp.exception')}</b>` : ''}`;
+    const threshold = q == null ? t('rp.withheld') : `${fmt.num(100 * q, 3)}%`;
+    return `<span style="color:${modelColor(m)}">●</span> ${escapeHtml(m)}: ${threshold}${hit ? ` <b style="color:${BAD}">${t('rp.exception')}</b>` : ''}`;
   });
-  return `<b>${fmt.time(f.t[i] + 900)}</b><br>${t('rp.chart.ret')}: ${y == null ? t('rp.pending') : fmt.num(100 * y, 3) + '%'}<br>${rows.join('<br>')}`;
+  return `<b>${fmt.time(f.t[i] + 900)}</b><br>${t('rp.chart.ret')}: ${y == null ? t('rp.unavailable') : fmt.num(100 * y, 3) + '%'}<br>${rows.join('<br>')}`;
 }
 
 function draw(i, force = false) {
@@ -203,10 +207,18 @@ function draw(i, force = false) {
   const models = sortModels(run.models);
   const upto = (arr, map) => arr.map((v, k) => (k <= i ? map(v, k) : null));
   const bars = upto(f.y, (v, k) => (v == null ? null : { value: 100 * v, itemStyle: { color: pre.anyHit[k] ? BAD : RETURN_COLOR } }));
-  const series = [{ data: bars }, ...models.map((m) => ({ data: upto(f.q[run.models.indexOf(m)], (v) => 100 * v) }))];
+  const series = [{ data: bars }, ...models.map((m) => ({ data: upto(f.q[run.models.indexOf(m)], (v) => v == null ? null : 100 * v) }))];
   const playing = player?.playing;
   const opt = { series };
-  if (playing) opt.dataZoom = [{ startValue: Math.max(0, i - VIEW), endValue: i }];
+  if (playing) {
+    opt.dataZoom = [{ startValue: Math.max(0, i - VIEW), endValue: i }];
+  } else if (force) {
+    const [{ start, end }] = chart.getOption().dataZoom;
+    const last = f.t.length - 1;
+    if (i < Math.round(start * last / 100) || i > Math.round(end * last / 100)) {
+      opt.dataZoom = [{ startValue: Math.max(0, i - VIEW), endValue: i }];
+    }
+  }
   chart.setOption(opt);
   const range = el.querySelector('#rp-pos');
   if (range && Number(range.value) !== i) range.value = i;
@@ -222,16 +234,15 @@ function counters(i) {
   if (!box || !pre) return;
   const tau = 1 - run.confidence;
   const nEval = pre.cumEval[i];
-  el.querySelector('#rp-progress').textContent = t('rp.progress', { n: fmt.int(nEval), exp: fmt.num(nEval * tau, 1) });
+  el.querySelector('#rp-progress').textContent = t('rp.progress', { n: fmt.int(nEval) });
   box.innerHTML = sortModels(run.models).map((m) => {
     const k = run.models.indexOf(m), x = pre.cumHit[k][i], expected = nEval * tau;
     const ratio = expected > 0 ? x / expected : 0;
-    const s = run.summaries.find((r) => r.model === m);
     return `<div class="counter">
       <span class="name"><span class="dot" style="background:${modelColor(m)}"></span>${escapeHtml(m)}</span><span></span>
       <span class="val">${x} / ${fmt.num(expected, 1)}</span>
       <div class="bar-track"><div class="bar-fill" style="width:${Math.min(100, 50 * ratio)}%;background:${modelColor(m)}"></div><div class="bar-mark" style="left:50%"></div></div>
-      <span class="meta">${t('rp.counter.meta', { rate: fmt.pct(nEval ? x / nEval : 0), ns: fmt.num(s.mean_ns, 1), bytes: s.state_bytes })}</span>
+      <span class="meta">${t('rp.counter.meta', { rate: fmt.pct(nEval ? x / nEval : 0) })}</span>
     </div>`;
   }).join('');
 }
@@ -244,11 +255,11 @@ function table() {
     return `<tr><td><span class="dot" style="background:${modelColor(m)}"></span> ${escapeHtml(m)}</td>
       <td class="num">${fmt.int(s.n)}</td><td class="num">${s.exceptions}</td>
       <td class="num">${fmt.pct(s.rate)} <span class="muted small">[${fmt.pct(lo)}–${fmt.pct(hi)}]</span></td>
-      <td class="num">${fmt.p(s.kupiec_p)}</td><td class="num">${fmt.p(s.cc_p)}</td>
+      <td class="num">${escapeHtml(fmt.p(s.kupiec_p))}</td><td class="num">${escapeHtml(fmt.p(s.cc_p))}</td>
       <td class="num">${fmt.num(1e4 * s.pinball, 3)}</td><td class="num">${fmt.num(s.mean_ns, 1)}</td><td class="num">${fmt.num(s.p99_ns, 1)}</td>
       <td class="num">${fmt.int(s.state_bytes)}</td></tr>`;
   }).join('');
-  box.innerHTML = `<table><thead><tr><th>${t('tbl.model')}</th><th class="num">n</th><th class="num">${t('tbl.exc')}</th><th class="num">${t('tbl.rate')}</th>
-    <th class="num">Kupiec p</th><th class="num">CC p</th><th class="num">${t('tbl.pinball')}</th><th class="num">ns</th><th class="num">p99 ns</th><th class="num">${t('tbl.state')}</th></tr></thead>
+  box.innerHTML = `<table><thead><tr><th>${t('tbl.model')}</th><th class="num">Scored</th><th class="num">${t('tbl.exc')}</th><th class="num">${t('tbl.rate')}</th>
+    <th class="num">Kupiec p</th><th class="num">Conditional coverage p</th><th class="num">${t('tbl.pinball')}</th><th class="num">Mean (ns)</th><th class="num">p99 (ns)</th><th class="num">${t('tbl.state')}</th></tr></thead>
     <tbody>${rows}</tbody></table>`;
 }

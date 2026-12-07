@@ -134,7 +134,6 @@ export function render() {
       <h2 id="overview-abstract">${t('ov.abstract.title')}</h2>
       <p>${t('ov.abstract.body')}</p>
       <p>${t('ov.abstract.results')}</p>
-      <p>${t('ov.definition')}</p>
     </section>
 
     <dl class="study-facts">

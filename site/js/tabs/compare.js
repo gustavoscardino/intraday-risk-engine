@@ -7,6 +7,14 @@ import { MUTED, axis, baseOption, chartLegend, disposeChart, escapeHtml, makeCha
 
 let el, comp, charts = [];
 let ds = 'b3_real';
+let selectedPeriod = 0;
+const PERIODS = [
+  ['full', 'full_session', 'Full session'],
+  ['opening', 'full_session', 'Opening hour'],
+  ['post_opening', 'full_session', '11:00 onward'],
+  ['post_opening_matched', 'full_session', 'Matched 11:00 onward · full-session inputs'],
+  ['post_opening_matched', 'session_only', 'Matched 11:00 onward · same-session inputs'],
+];
 
 export async function init(root) {
   el = root;
@@ -23,7 +31,7 @@ export function render() {
   const models = sortModels(sum.map((s) => s.model));
   const stocks = sum[0]?.stocks ?? 0;
   el.innerHTML = `
-    ${masthead({ kicker: t('cmp.kicker'), title: t('cmp.title'), lead: t('cmp.lead', { w: comp.windows[ds], stocks }) })}
+    ${masthead({ title: t('cmp.title'), lead: t('cmp.lead', { w: comp.windows[ds], stocks }) })}
     <div class="page-toolbar">
       <div class="seg" role="group" aria-label="${escapeHtml(t('rp.dataset'))}">
         ${['b3_real', 'synthetic'].map((d) => `<button type="button" data-ds="${d}" aria-pressed="${d === ds}">${t(`ds.${d}`)}</button>`).join('')}
@@ -42,15 +50,23 @@ export function render() {
     </section>
 
     <section class="page-section">
-      <h2>Accuracy by session period</h2>
-      <div class="card"><div class="table-wrap">${periodTable(models)}</div></div>
+      <h2 id="c-period-title">Accuracy by session period</h2>
+      ${primaryComparison()}
+      <div class="card">
+        <label class="field period-filter">Period or input rule<select id="c-period">
+          ${PERIODS.map(([, , label], i) => `<option value="${i}" ${i === selectedPeriod ? 'selected' : ''}>${label}</option>`).join('')}
+        </select></label>
+        <p class="small muted">Loss pools the scored intervals across stocks. The two matched options use identical outcomes from 11:00 onward. Same-session inputs use only bars after the open for Realized-CAViaR.</p>
+        <div class="table-wrap" id="c-period-table" tabindex="0" role="region" aria-labelledby="c-period-title">${periodTable(models)}</div>
+      </div>
     </section>
 
     <section class="page-section">
       <h2>${t('cmp.sec.loss')}</h2>
       <div class="grid grid-2">
         <div class="card"><h3>${t('cmp.cost')}</h3><p class="small muted">${t('cmp.cost.note')}</p><div id="c-cost" class="chart"></div></div>
-        <div class="card"><h3>${t('cmp.dm')}</h3><p class="small muted">${t('cmp.dm.note')}</p><div id="c-dm" class="chart"></div></div>
+        <div class="card"><h3 id="c-dm-title">${t('cmp.dm')}</h3><p class="small muted">${t('cmp.dm.note')}</p>
+          <div class="table-wrap" tabindex="0" role="region" aria-labelledby="c-dm-title">${dmTable()}</div></div>
       </div>
       <div class="card stack">
         <h3>${t('cmp.heat')}</h3><p class="small muted">${t('cmp.heat.note')}</p>
@@ -59,44 +75,51 @@ export function render() {
     </section>
 
     <section class="page-section">
-      <h2>${t('cmp.sec.table')}</h2>
+      <h2 id="c-summary-title">${t('cmp.sec.table')}</h2>
+      <p class="overview-intro">${t('cmp.summary.note')}</p>
       <div class="card">
-        <div class="table-wrap">${summaryTable(sum, models)}</div>
+        <div class="table-wrap" tabindex="0" role="region" aria-labelledby="c-summary-title">${summaryTable(sum, models)}</div>
       </div>
     </section>`;
 
-  el.querySelectorAll('[data-ds]').forEach((b) => b.addEventListener('click', () => { ds = b.dataset.ds; render(); }));
+  el.querySelectorAll('[data-ds]').forEach((button) => button.addEventListener('click', () => {
+    if (ds === button.dataset.ds) return;
+    ds = button.dataset.ds;
+    render();
+    el.querySelector('[data-ds][aria-pressed="true"]').focus();
+  }));
+  el.querySelector('#c-period').addEventListener('change', (event) => {
+    selectedPeriod = Number(event.target.value);
+    el.querySelector('#c-period-table').innerHTML = periodTable(models);
+  });
   rate(sum, models);
   cost(sum, models);
-  dm(models);
   hour(models);
   heat(models);
 }
 
-function periodTable(models) {
-  const data = comp.by_period.filter((row) => row.dataset === ds);
+function primaryComparison() {
   const primary = comp.primary_comparison.find((row) => row.dataset === ds);
-  const periods = [
-    ['full', 'full_session', 'Full session'],
-    ['opening', 'full_session', 'Opening hour'],
-    ['post_opening', 'full_session', '11:00 onward'],
-    ['post_opening_matched', 'full_session', '11:00 onward · full-session run'],
-    ['post_opening_matched', 'session_only', '11:00 onward · previous rule'],
-  ];
-  const rows = periods.flatMap(([period, version, label]) => models.map((model, i) => {
-    const row = data.find((r) => r.period === period && r.version === version && r.model === model);
-    return `<tr>${i === 0 ? `<th rowspan="${models.length}" scope="rowgroup">${label}</th>` : ''}
-      <td>${escapeHtml(model)}</td><td class="num">${row.issued === '' ? '—' : fmt.int(row.issued)}</td>
+  if (!primary) return '';
+  return `<p class="overview-intro">Over the full B3 session, Realized-CAViaR’s mean loss was
+    <strong>${fmt.num(primary.mean_loss_diff_bp, 3)} bp</strong> higher than GARCH-t’s
+    (95% confidence interval ${fmt.num(primary.ci95_low_bp, 3)} to ${fmt.num(primary.ci95_high_bp, 3)} bp).
+    The interval comes from resampling blocks of ${primary.block_sessions} trading sessions, keeping all stocks together.</p>`;
+}
+
+function periodTable(models) {
+  const [period, version] = PERIODS[selectedPeriod];
+  const data = comp.by_period.filter((row) => row.dataset === ds && row.period === period && row.version === version);
+  const showIssued = period !== 'post_opening_matched';
+  const rows = models.map((model) => {
+    const row = data.find((item) => item.model === model);
+    return `<tr><th scope="row">${escapeHtml(model)}</th>
+      ${showIssued ? `<td class="num">${fmt.int(row.issued)}</td>` : ''}
       <td class="num">${fmt.int(row.n)}</td><td class="num">${fmt.pct(row.rate)}</td>
       <td class="num">${fmt.num(row.mean_pinball * 1e4, 3)}</td></tr>`;
-  })).join('');
-  return `<p class="small muted">Pinball loss pools scored stock-bars. The final two groups compare the replay rules on identical post-opening outcomes.</p>
-    ${primary ? `<p>Realized-CAViaR minus GARCH-t on B3 was
-    <strong>${fmt.num(primary.mean_loss_diff_bp, 3)} bp</strong>
-    (95% interval ${fmt.num(primary.ci95_low_bp, 3)} to ${fmt.num(primary.ci95_high_bp, 3)} bp).
-    The interval resamples blocks of ${primary.block_sessions} trading sessions, keeping all stocks together.</p>` : ''}
-    <table><thead><tr><th>Period</th><th>Model</th><th class="num">Issued</th><th class="num">Scored</th>
-    <th class="num">Exceedance rate</th><th class="num">Pinball (bp)</th></tr></thead><tbody>${rows}</tbody></table>`;
+  }).join('');
+  return `<table class="compact-table"><thead><tr><th>Model</th>${showIssued ? '<th class="num">Issued</th>' : ''}<th class="num">Scored</th>
+    <th class="num">Exception rate</th><th class="num">${t('tbl.pinball')}</th></tr></thead><tbody>${rows}</tbody></table>`;
 }
 
 function summaryTable(sum, models) {
@@ -110,9 +133,9 @@ function summaryTable(sum, models) {
       <td class="num">${fmt.num(1e4 * s.mean_pinball, 4)}</td><td class="num">${s.lowest_pinball_stocks}/${s.stocks}</td>
       <td class="num">${fmt.num(s.median_latency_ns, 1)}</td><td class="num">${fmt.int(s.state_bytes)}</td></tr>`;
   }).join('');
-  return `<table><thead><tr><th>${t('tbl.model')}</th><th class="num">n</th><th class="num">${t('tbl.exc')}</th><th class="num">${t('tbl.rate')}</th>
+  return `<table><thead><tr><th>${t('tbl.model')}</th><th class="num">Scored</th><th class="num">${t('tbl.exc')}</th><th class="num">${t('tbl.rate')}</th>
     <th class="num">${t('tbl.kupiec')}</th><th class="num">${t('tbl.cc')}</th><th class="num">${t('tbl.pinball')}</th><th class="num">${t('tbl.lowest')}</th>
-    <th class="num">ns</th><th class="num">${t('tbl.state')}</th></tr></thead><tbody>${rows}</tbody></table>`;
+    <th class="num">Forecast step (ns)</th><th class="num">${t('tbl.state')}</th></tr></thead><tbody>${rows}</tbody></table>`;
 }
 
 function rate(sum, models) {
@@ -166,31 +189,16 @@ function cost(sum, models) {
   }));
 }
 
-function dm(models) {
-  const c = chart('#c-dm');
-  const pooled = comp.diebold_mariano.filter((r) => r.dataset === ds && r.scope === 'pooled');
-  const cells = [];
-  models.forEach((a, i) => models.forEach((b, j) => {
-    if (i === j) { cells.push([j, i, null, '']); return; }
-    const r = pooled.find((x) => (x.model_a === a && x.model_b === b) || (x.model_a === b && x.model_b === a));
-    const diff = r.model_a === a ? r.mean_loss_diff : -r.mean_loss_diff;  // row model minus column model
-    const sig = r.p_holm < 0.05;
-    cells.push([j, i, sig ? (diff < 0 ? 1 : -1) : 0, `${diff < 0 ? '▲' : '▼'} p ${fmt.p(r.p_holm)}`, r.p_holm, diff]);
-  }));
-  c.setOption(baseOption({
-    tooltip: { trigger: 'item', formatter: (p) => {
-      if (p.value[2] == null) return '';
-      const a = models[p.value[1]], b = models[p.value[0]];
-      return `${escapeHtml(a)} × ${escapeHtml(b)}<br>${t('cmp.dm.diff')}: ${fmt.num(1e4 * p.value[5], 4)} bp<br>p (Holm) = ${fmt.p(p.value[4])}`;
-    } },
-    grid: { left: 120, right: 20, top: 20, bottom: 70 },
-    xAxis: { type: 'category', data: models, position: 'bottom', ...axis({ axisLabel: { color: MUTED, interval: 0, rotate: 20 } }), splitArea: { show: false } },
-    yAxis: { type: 'category', data: models, inverse: true, ...axis({ axisLabel: { color: MUTED } }) },
-    visualMap: { type: 'piecewise', show: false, dimension: 2, pieces: [
-      { value: 1, color: '#bababa' }, { value: -1, color: '#bababa' }, { value: 0, color: '#f1f1f1' }] },
-    series: [{ type: 'heatmap', data: cells.map((x) => (x[2] == null ? [x[0], x[1], null] : x)),
-      label: { show: true, formatter: (p) => p.value[3] || '', color: '#202020', fontSize: 12 }, itemStyle: { borderColor: '#fff', borderWidth: 2 } }],
-  }));
+function dmTable() {
+  const pooled = comp.diebold_mariano.filter((row) => row.dataset === ds && row.scope === 'pooled');
+  const rows = pooled.map((row) => {
+    const p = escapeHtml(fmt.p(row.p_holm));
+    return `<tr><td>${escapeHtml(row.model_a)}</td><td>${escapeHtml(row.model_b)}</td>
+      <td class="num">${fmt.num(1e4 * row.mean_loss_diff, 3)}</td>
+      <td class="num">${row.p_holm < 0.05 ? `<strong>${p}</strong>` : p}</td></tr>`;
+  }).join('');
+  return `<table class="compact-table"><thead><tr><th>First model</th><th>Second model</th>
+    <th class="num">Loss difference (bp)</th><th class="num">Adjusted p</th></tr></thead><tbody>${rows}</tbody></table>`;
 }
 
 function hour(models) {

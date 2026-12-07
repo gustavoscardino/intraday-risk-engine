@@ -24,14 +24,14 @@ const chart = (id) => { const c = makeChart(el.querySelector(id)); charts.push(c
 export function render() {
   clear();
   el.innerHTML = `
-    ${masthead({ kicker: t('how.kicker'), title: t('how.title'), lead: t('how.lead') })}
+    ${masthead({ title: t('how.title'), lead: t('how.lead') })}
 
     <section class="page-section">
       <h2>EWMA</h2>
       <p class="overview-intro">${t('how.ewma.text')}</p>
       <div class="card">
       <p class="formula">σ²(t) = λ · σ²(t−1) + (1 − λ) · r²(t)</p>
-      <div class="slider-row"><label for="how-lambda">λ</label><input id="how-lambda" type="range" min="0.80" max="0.995" step="0.005" value="${state.lambda}"><output id="how-lambda-out"></output></div>
+      <div class="slider-row"><label for="how-lambda">${t('how.ewma.decay')}</label><input id="how-lambda" type="range" min="0.80" max="0.995" step="0.005" value="${state.lambda}"><output id="how-lambda-out"></output></div>
       <div id="how-ewma" class="chart short"></div>
       <p class="small muted" id="how-ewma-note"></p>
       </div>
@@ -41,10 +41,10 @@ export function render() {
       <h2>GARCH(1,1)-t</h2>
       <p class="overview-intro">${t('how.garch.text')}</p>
       <div class="card">
-      <p class="formula">h(t) = ω + α · ε²(t−1) + β · h(t−1)&nbsp;&nbsp;&nbsp;&nbsp;ε = √h · z,&nbsp;&nbsp;z ~ t(ν)</p>
+      <p class="formula">h(t) = ω + α · ε²(t−1) + β · h(t−1)<br>ε = √h · z, where z follows a Student-t distribution scaled to unit variance</p>
       <div class="grid grid-2">
-        <div class="slider-row"><label for="how-alpha">α</label><input id="how-alpha" type="range" min="0.01" max="0.25" step="0.01" value="${state.alpha}"><output id="how-alpha-out"></output></div>
-        <div class="slider-row"><label for="how-beta">β</label><input id="how-beta" type="range" min="0.50" max="0.98" step="0.01" value="${state.beta}"><output id="how-beta-out"></output></div>
+        <div class="slider-row"><label for="how-alpha">${t('how.garch.alpha')}</label><input id="how-alpha" type="range" min="0.01" max="0.25" step="0.01" value="${state.alpha}"><output id="how-alpha-out"></output></div>
+        <div class="slider-row"><label for="how-beta">${t('how.garch.beta')}</label><input id="how-beta" type="range" min="0.50" max="0.98" step="0.01" value="${state.beta}"><output id="how-beta-out"></output></div>
       </div>
       <div id="how-garch" class="chart short"></div>
       <p class="small muted" id="how-garch-note"></p>
@@ -56,7 +56,7 @@ export function render() {
       <p class="overview-intro">${t('how.tail.text')}</p>
       <div class="card">
       <div class="controls">
-        <div class="slider-row tail-slider"><label for="how-nu">ν</label><input id="how-nu" type="range" min="3" max="30" step="1" value="${state.nu}"><output id="how-nu-out"></output></div>
+        <div class="slider-row tail-slider"><label for="how-nu">${t('how.tail.nu')}</label><input id="how-nu" type="range" min="3" max="30" step="1" value="${state.nu}"><output id="how-nu-out"></output></div>
         <label class="field">${t('how.tail.conf')}
           <select id="how-conf">${[0.95, 0.975, 0.99].map((c) => `<option value="${c}" ${c === state.conf ? 'selected' : ''}>${fmt.pct(c, 1)}</option>`).join('')}</select></label>
       </div>
@@ -114,8 +114,9 @@ function garch() {
   const c = chart('#how-garch');
   const a = el.querySelector('#how-alpha'), b = el.querySelector('#how-beta');
   const draw = () => {
-    let alpha = Number(a.value), beta = Number(b.value);
-    if (alpha + beta > 0.995) { beta = 0.995 - alpha; b.value = beta; }
+    const alpha = Number(a.value);
+    b.max = (0.99 - alpha).toFixed(2);
+    const beta = Number(b.value);
     state.alpha = alpha; state.beta = beta;
     el.querySelector('#how-alpha-out').textContent = fmt.num(alpha, 2);
     el.querySelector('#how-beta-out').textContent = fmt.num(beta, 2);
@@ -158,6 +159,7 @@ function unitTPdf(z, nu) {
 function tail() {
   const c = chart('#how-tail');
   const nuIn = el.querySelector('#how-nu'), confIn = el.querySelector('#how-conf');
+  const note = el.querySelector('#how-tail-note');
   let token = 0;
   const draw = async () => {
     const nu = Number(nuIn.value), conf = Number(confIn.value), my = ++token;
@@ -167,7 +169,7 @@ function tail() {
     const series = (name, color, f, dash) => ({ name, type: 'line', showSymbol: false, data: zs.map((z) => [z, f(z)]), lineStyle: { width: 2.5, color, type: dash ? 'dashed' : 'solid' }, itemStyle: { color } });
     let n, s;
     try { [n, s] = await Promise.all([tailFactors(0, conf), tailFactors(nu, conf)]); } catch { n = s = null; }
-    if (my !== token) return;
+    if (my !== token || !note.isConnected) return;
     const marks = n && s ? [
       { xAxis: -n.var, lineStyle: { color: modelColor('EWMA-N') }, label: { formatter: `VaR N`, color: INK } },
       { xAxis: -s.var, lineStyle: { color: modelColor('EWMA-t') }, label: { formatter: `VaR t`, color: INK } },
@@ -184,9 +186,8 @@ function tail() {
         series(t('how.tail.student', { nu }), modelColor('EWMA-t'), (z) => unitTPdf(z, nu), true),
       ],
     }), true);
-    el.querySelector('#how-tail-note').innerHTML = n && s ? t('how.tail.note', {
+    note.textContent = n && s ? t('how.tail.note', {
       conf: fmt.pct(conf, 1), vn: fmt.num(n.var, 3), vt: fmt.num(s.var, 3), en: fmt.num(n.es, 3), et: fmt.num(s.es, 3),
-      dv: fmt.pct(s.var / n.var - 1, 1), de: fmt.pct(s.es / n.es - 1, 1),
     }) : t('how.loading');
   };
   nuIn.addEventListener('input', draw);
@@ -208,8 +209,8 @@ function caviar() {
     { name: t('how.caviar.ret'), type: 'bar', itemStyle: { color: '#cccccc' }, xAxisIndex: 0, yAxisIndex: 0 },
     ...models.map((m) => ({ name: m, type: 'line', step: 'end', showSymbol: false,
       lineStyle: { width: 2.25, color: modelColor(m), type: modelLine(m) }, itemStyle: { color: modelColor(m) }, xAxisIndex: 0, yAxisIndex: 0 })),
-    { name: '|R|', type: 'bar', itemStyle: { color: '#bdbdbd' }, xAxisIndex: 1, yAxisIndex: 1 },
-    { name: '√RV', type: 'line', showSymbol: false, lineStyle: { color: ACCENT, width: 2 }, itemStyle: { color: ACCENT }, xAxisIndex: 1, yAxisIndex: 1 },
+    { name: t('how.caviar.net'), type: 'bar', itemStyle: { color: '#bdbdbd' }, xAxisIndex: 1, yAxisIndex: 1 },
+    { name: t('how.caviar.vol'), type: 'line', showSymbol: false, lineStyle: { color: ACCENT, width: 2 }, itemStyle: { color: ACCENT }, xAxisIndex: 1, yAxisIndex: 1 },
   ];
   c.setOption(baseOption({
     animation: false,
@@ -253,5 +254,6 @@ function caviar() {
 
 function medianOf(v) {
   const s = v.filter(Number.isFinite).sort((a, b) => a - b);
-  return s.length ? s[Math.floor(s.length / 2)] : null;
+  if (!s.length) return null;
+  return (s[Math.floor((s.length - 1) / 2)] + s[Math.floor(s.length / 2)]) / 2;
 }
