@@ -234,7 +234,7 @@ def feed_robustness():
     fig, axes = plt.subplots(1, 3, figsize=(6.35, 2.20), layout="constrained")
     data = {(r["dataset"], r["scenario"], r["model"]): r for r in rows("feed_faults.csv")}
     scenarios = (
-        ("synthetic", "faulty_feed", "Faulty synthetic", 1),
+        ("synthetic", "faulty_feed", "Faulty simulated", 1),
         ("synthetic", "combined", "Combined / simulated", 10),
         ("b3_real", "combined", "Combined / B3", 10),
     )
