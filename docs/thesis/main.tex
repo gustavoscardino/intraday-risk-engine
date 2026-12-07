@@ -766,26 +766,34 @@ Figure~\ref{fig:time-of-day-adjustment} shows both steps with the factors fitted
 
 \subsubsection{Daily fits and updates between bars} \label{sec:model-fits}
 
-Each model has two kinds of numbers. Its coefficients, such as the EWMA decay or the GARCH weights, describe how it reacts to new returns, and the engine estimates them once before each session from the 40 preceding sessions. Its state, the variance $h$ or the quantile $q$, summarizes recent history and changes whenever a bar closes. In the morning, each model first chooses its coefficients and then replays the whole window with them, so the session starts from the state those coefficients imply. During the session the coefficients stay fixed, each closed bar updates the state, and Equation~\ref{eq:var} turns every forecast quantile into monetary VaR. The three volatility models choose their coefficients by \emph{maximum likelihood}: among all possible coefficient values, they pick the ones under which the returns actually observed in the window would have been most probable. Realized-CAViaR instead picks the coefficients that minimize its quantile loss. The GARCH-$t$ fit uses the Broyden--Fletcher--Goldfarb--Shanno (BFGS) method.
+Each model works with two kinds of numbers. Its \emph{coefficients}, such as the EWMA decay or the GARCH weights, are like the settings of an instrument: they describe how the model reacts to new returns, and the engine estimates them once before each session from the 40 preceding sessions. Its \emph{state}, the variance $h$ or the quantile $q$, is like the instrument's current reading: it summarizes recent history and changes every time a bar closes.
 
-The three volatility models work with the adjusted inputs $x_i$ of Equation~\ref{eq:slot-adjustment} and multiply their thresholds back by $s_{k+1}$. A missing return stays in the sequence as a gap. In the equations below, $O$ is the set of slots whose return was observed, among the $n=1{,}120$ slots of a 40-session window. When screening holds a price that the next bar confirms, EWMA and GARCH redo their updates from the state saved before it (Section~\ref{sec:feed-controls}). A fit needs at least 100 usable observations, and with fewer, or if the optimizer fails, the model keeps the previous day's coefficients (Section~\ref{sec:before-open}). Table~\ref{tab:model-fits} summarizes the four procedures.
+Each morning, a model first chooses its coefficients and then runs through the whole 40-session window again with them, so that the session starts from a state that reflects recent history under the new coefficients. During the session the coefficients stay fixed, each closed bar updates the state, and Equation~\ref{eq:var} turns every forecast quantile into monetary VaR. The three volatility models choose their coefficients by \emph{maximum likelihood}: among all possible values, they pick the ones under which the returns actually observed in the window would have been most probable. Realized-CAViaR instead picks the coefficients that minimize its quantile loss.
+
+Three rules apply to all the fits:
+\begin{enumerate}
+  \item The volatility models work with returns adjusted for the time of day, $x_i$ in Equation~\ref{eq:slot-adjustment}, and put the factor back when forecasting.
+  \item A missing return stays in the sequence as a gap. In the equations below, $O$ is the set of slots whose return was observed, among the $n=1{,}120$ slots of a 40-session window.
+  \item A fit needs at least 100 observed returns. With fewer, or if the search for the coefficients fails, the model keeps the previous day's coefficients (Section~\ref{sec:before-open}).
+\end{enumerate}
+When screening holds a price that the next bar confirms, EWMA and GARCH redo their updates from the state saved before it (Section~\ref{sec:feed-controls}). Table~\ref{tab:model-fits} summarizes the four procedures, and the subsections that follow describe each one.
 
 \begin{table}[htbp]
 \centering
 \caption{Daily estimation and updates between bars.}
 \label{tab:model-fits}
 \small
-\begin{tabular}{@{}ll>{\raggedright\arraybackslash}p{0.35\textwidth}l@{}}
+\begin{tabular}{@{}>{\raggedright\arraybackslash}p{0.18\textwidth}>{\raggedright\arraybackslash}p{0.14\textwidth}>{\raggedright\arraybackslash}p{0.34\textwidth}>{\raggedright\arraybackslash}p{0.20\textwidth}@{}}
 \toprule
-Model & Fitted daily & Criterion and search & Update \\
+Model & Coefficients fitted daily & How they are chosen & State update \\
 \midrule
 EWMA-Normal & $\lambda$ & Normal likelihood (Equation~\ref{eq:ewma-fit}), Brent on $[0.80,\,0.999]$ & Equation~\ref{eq:ewma-update} \\
-EWMA-$t$ & $\nu$ & $t$ likelihood of the EWMA residuals (Equation~\ref{eq:unit-t}), Brent on $[2.5,\,60]$ & EWMA-Normal variance \\
-GARCH-$t$ & $\omega$, $a$, $b$, $\nu$ & $t$ likelihood (Equation~\ref{eq:garch-loglik}), BFGS from 2 of 9 starts & Equation~\ref{eq:garch-update} \\
+EWMA-$t$ & $\nu$ & $t$ likelihood of the EWMA residuals (Equation~\ref{eq:unit-t}), Brent on $[2.5,\,60]$ & Same variance as EWMA-Normal \\
+GARCH-$t$ & $\omega$, $a$, $b$, $\nu$ & $t$ likelihood (Equation~\ref{eq:garch-loglik}), BFGS from the best 2 of 9 starting points & Equation~\ref{eq:garch-update} \\
 Realized-CAViaR & $\beta_0,\ldots,\beta_3$ & Quantile loss (Equation~\ref{eq:caviar-fit}), Nelder--Mead from 6 starts and the previous fit & Equation~\ref{eq:caviar-update} \\
 \bottomrule
 \end{tabular}
-\legend{Source: model and replay code described in this section. Brent's method searches one coefficient within an interval, BFGS follows the slope of the likelihood toward its highest point, and Nelder--Mead compares trial sets of coefficients directly, without using slopes. A missing input leaves the EWMA variance unchanged and replaces the GARCH squared shock by $h_t$, while a window without features skips the Realized-CAViaR update.}
+\legend{Source: model and replay code described in this section. Brent's method searches one coefficient within an interval, BFGS (Broyden--Fletcher--Goldfarb--Shanno) follows the slope of the likelihood toward its highest point, and Nelder--Mead compares trial sets of coefficients directly, without using slopes. When a return is missing, EWMA keeps its variance, GARCH moves it toward its long-run level, and Realized-CAViaR skips its update if it cannot form its four-bar inputs.}
 \end{table}
 
 \subsubsection{Fitting and updating EWMA-Normal} \label{sec:fit-ewma}
