@@ -16,7 +16,7 @@ data/
 - **15 fictitious stocks** (XPET3, XELE3, XBAN4, …) in 5 sectors, **150 trading sessions** from
   2026-03-02 to 2026-10-02, **28 bars of 15 minutes per session** (10:00–17:00), B3 business days
   only.
-- Generated with a fixed seed. The original [`generate_data` program](https://github.com/gustavoscardino/intraday-risk-engine/blob/cb7a1bc1cdf5b0c5a5540c7fcc2b1cab4665843f/archive/garch_t/source/apps/generate_data.cpp) is preserved in the pre-restructure snapshot.
+- Generated with a fixed seed. The original [`generate_data` program](https://github.com/gustavoscardino/intraday-risk-engine/blob/39bd787ba1e72b6059b8bfa3bfb9cc38b8cbe115/archive/garch_t/source/apps/generate_data.cpp) is preserved in the pre-restructure snapshot.
 - The generating process imitates a real market and is deliberately *different* from a plain GARCH:
   - market factor, sector factors and a stock-specific component;
   - leverage effect (falls raise volatility more than rises);
@@ -27,7 +27,7 @@ data/
   - scripted events (listed in `scenario.csv`): a −9 standard-deviation crash with a circuit breaker
     and a −9% shock in one stock.
 - **Portfolio:** initial position (`portfolio_initial.csv`), 21 trades over the period (`fills.csv`)
-  and 4 European options (`options.csv`), preserved with the portfolio inputs in [the historical dataset inputs](https://github.com/gustavoscardino/intraday-risk-engine/tree/cb7a1bc1cdf5b0c5a5540c7fcc2b1cab4665843f/archive/data/).
+  and 4 European options (`options.csv`), preserved with the portfolio inputs in [the historical dataset inputs](https://github.com/gustavoscardino/intraday-risk-engine/tree/39bd787ba1e72b6059b8bfa3bfb9cc38b8cbe115/archive/data/).
 - **`prices_15m_degraded.csv`:** the same market with a faulty data feed (missing bars, duplicated
   and out-of-order rows, a frozen price, bad ticks), to test robustness.
 - The generating process parameters are preserved in [`synthetic/simulation_truth.csv`](synthetic/simulation_truth.csv).
@@ -40,7 +40,7 @@ data/
   local time.
 - **Real imperfections are kept as they are:** bars without trades have no row; 2026-07-31 has bars
   only from 13:00 on, and 2026-10-26 and 2026-11-16 only from 11:00 on.
-- The thesis uses the versioned B3 snapshot. The [original download script](https://github.com/gustavoscardino/intraday-risk-engine/blob/cb7a1bc1cdf5b0c5a5540c7fcc2b1cab4665843f/archive/garch_t/source/tools/fetch_b3_yahoo.py) is preserved in the pre-restructure snapshot.
+- The thesis uses the versioned B3 snapshot. The [original download script](https://github.com/gustavoscardino/intraday-risk-engine/blob/39bd787ba1e72b6059b8bfa3bfb9cc38b8cbe115/archive/garch_t/source/tools/fetch_b3_yahoo.py) is preserved in the pre-restructure snapshot.
 
 ## Faulty copies — testing robustness
 
@@ -78,7 +78,7 @@ the truth.
 The faults are drawn with a fixed seed, so the same command always writes the same files; the
 copies are not versioned (they take about 85 MB) and the script recreates them in a few seconds.
 The rows are in **arrival order**: an engine that reads the file as a feed sees late and
-out-of-order rows where they arrived. The [historical ATAM evaluation](https://github.com/gustavoscardino/intraday-risk-engine/tree/cb7a1bc1cdf5b0c5a5540c7fcc2b1cab4665843f/archive/atam/results/faults/) ran the earlier engines on every copy. The [current replay evaluation](../evaluation/atam/) documents the thesis checks.
+out-of-order rows where they arrived. The [historical ATAM evaluation](https://github.com/gustavoscardino/intraday-risk-engine/tree/39bd787ba1e72b6059b8bfa3bfb9cc38b8cbe115/archive/atam/results/faults/) ran the earlier engines on every copy. The [current replay evaluation](../evaluation/atam/) documents the thesis checks.
 
 ## File formats
 
@@ -96,7 +96,7 @@ A bar without trades has no row.
 **`assets.csv`** — `ticker`, `name`, `sector`, `market_beta` (true beta in the synthetic market;
 empty for B3).
 
-The portfolio inputs below are in the [historical dataset snapshot](https://github.com/gustavoscardino/intraday-risk-engine/tree/cb7a1bc1cdf5b0c5a5540c7fcc2b1cab4665843f/archive/data/).
+The portfolio inputs below are in the [historical dataset snapshot](https://github.com/gustavoscardino/intraday-risk-engine/tree/39bd787ba1e72b6059b8bfa3bfb9cc38b8cbe115/archive/data/).
 
 **`portfolio_initial.csv`** — `ticker`, `quantity`: position at the start of the period, in shares
 (negative = short).

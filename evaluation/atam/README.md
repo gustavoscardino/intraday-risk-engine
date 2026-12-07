@@ -40,4 +40,4 @@ python3 evaluation/tools/compare_feed_faults.py \
   --binary build/replay/realized_caviar --out /tmp/var-feed-faults.csv
 ```
 
-The replay checks print fresh timing summaries. The CSVs in [`comparison/`](../comparison/) preserve the measurements used in the thesis. The [historical evaluation](https://github.com/gustavoscardino/intraday-risk-engine/tree/cb7a1bc1cdf5b0c5a5540c7fcc2b1cab4665843f/archive/atam/) records the earlier three-engine design and scenarios.
+The replay checks print fresh timing summaries. The CSVs in [`comparison/`](../comparison/) preserve the measurements used in the thesis. The [historical evaluation](https://github.com/gustavoscardino/intraday-risk-engine/tree/39bd787ba1e72b6059b8bfa3bfb9cc38b8cbe115/archive/atam/) records the earlier three-engine design and scenarios.

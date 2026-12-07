@@ -61,7 +61,7 @@ additional CLI arguments to both runs.
 | `--caviar-only` | disable the matched baselines | all four models |
 | `--no-jump-filter` | shared mode: let every isolated price jump into the features and baselines | filter on |
 
-The [five-second experiment](https://github.com/gustavoscardino/intraday-risk-engine/tree/cb7a1bc1cdf5b0c5a5540c7fcc2b1cab4665843f/archive/high_frequency/) has its own entry point.
+The [five-second experiment](https://github.com/gustavoscardino/intraday-risk-engine/tree/39bd787ba1e72b6059b8bfa3bfb9cc38b8cbe115/archive/high_frequency/) has its own entry point.
 
 ## Timing and comparison
 
@@ -193,7 +193,7 @@ ends on a worse optimum than yesterday's parameters when those still fit the new
 window better. |R| and RV of the same hour are close substitutes, so the loss is
 nearly flat along a direction of (beta2, beta3): calibrations of nearly equal loss
 can sit far apart, and a few changed observations move the optimum from one to
-the other (see finding R-6 in the [earlier evaluation](https://github.com/gustavoscardino/intraday-risk-engine/tree/cb7a1bc1cdf5b0c5a5540c7fcc2b1cab4665843f/archive/atam/)). Restrictions
+the other (see finding R-6 in the [earlier evaluation](https://github.com/gustavoscardino/intraday-risk-engine/tree/39bd787ba1e72b6059b8bfa3bfb9cc38b8cbe115/archive/atam/)). Restrictions
 `beta0,beta2,beta3 <= 0` and `0 <= beta1 <= .995` preserve nonpositive quantiles
 and stability. They are additional modeling choices, not a global optimality
 guarantee. The model implements this repo's explicit realized-variance equation.
