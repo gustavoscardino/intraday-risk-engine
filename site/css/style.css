@@ -283,6 +283,7 @@ button.btn:disabled { opacity: .55; cursor: progress; }
 .research-links { display: flex; flex-wrap: wrap; align-items: center; gap: 7px 20px; }
 .research-links a { font-size: 14px; font-weight: 650; text-underline-offset: 4px; }
 .research-links .btn { display: inline-flex; align-items: center; min-height: 44px; text-decoration: none; }
+.research-links .btn.secondary { background: var(--card); color: var(--ink); border-color: var(--line); }
 #tab-overview .research-abstract {
   display: grid;
   grid-template-columns: minmax(140px, 1fr) minmax(0, 4fr);
@@ -419,6 +420,7 @@ button.btn:disabled { opacity: .55; cursor: progress; }
 @media (hover: hover) {
   .tabs a:not([aria-current="page"]):hover, .nav-toggle:hover { background: var(--mist); }
   .research-links .btn:hover { background: var(--ink-2); }
+  .research-links .btn.secondary:hover { background: var(--mist); }
   .legend button:hover { background: var(--mist); }
   .rate-tabs button:not([aria-pressed="true"]):hover { background: var(--mist); }
 }

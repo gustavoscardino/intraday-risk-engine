@@ -6,6 +6,7 @@ const MODELS = ['EWMA-N', 'EWMA-t', 'GARCH-t', 'Realized-CAViaR'];
 const STEPS = ['prices', 'checks', 'update', 'threshold', 'score'];
 const TESTS = ['rate', 'coverage', 'clustering', 'loss', 'pairwise'];
 const TARGET = 0.01;
+const REPOSITORY_URL = 'https://github.com/gustavoscardino/intraday-risk-engine';
 let el, comparison, evaluation, chartMax;
 let dataset = 'b3_real';
 
@@ -124,6 +125,7 @@ export function render() {
       <p class="research-byline">Gabriel Corteletti Prezotti Palassi, Gustavo Hess Vaz de Lima, Gustavo Scardino</p>
       <nav class="research-links" aria-label="${escapeHtml(t('ov.contents'))}">
         <a class="btn" href="assets/thesis.pdf" download="intraday-value-at-risk-thesis.pdf">${t('ov.download')}</a>
+        <a class="btn secondary" href="${REPOSITORY_URL}" target="_blank" rel="noopener">${t('ov.repository')}</a>
         <a href="#overview/methodology">${t('ov.method')}</a>
         <a href="#overview/results">${t('ov.findings')}</a>
         <a href="#replay">${t('ov.replay')}</a>

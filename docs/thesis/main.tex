@@ -607,7 +607,7 @@ The replay uses C++20 so the short numerical updates it repeats at each bar can 
 
 Python runs the comparison across stocks, using a thread pool to launch several separate C++ replays at once. The engine reads archived prices and saves forecasts and observed returns in CSV files, so the scripts can match the results by target time and recalculate statistics from the saved output (Section~\ref{sec:scoring}).
 
-CMake uses the same build definitions for the executable and its static libraries across platforms, and CTest verifies the implementation with C++ unit tests and test replays on selected simulated, historical B3, and degraded prices. When CMake detects a Python interpreter, CTest also uses the saved CSV output for an independent check of monetary VaR and exception counts (Section~\ref{sec:validation}).
+CMake uses the same build definitions for the executable and its static libraries across platforms, and CTest verifies the implementation with C++ unit tests and test replays on selected simulated, historical B3, and degraded prices. When CMake detects a Python interpreter, CTest also uses the saved CSV output for an independent check of monetary VaR and exception counts (Section~\ref{sec:validation}). The source code, the datasets, the evaluation scripts, and the published results are available in the project's public repository\footnote{\url{https://github.com/gustavoscardino/intraday-risk-engine}} \cite{project-repository}.
 
 \section{Design and implementation}
 \label{sec:design-implementation}
@@ -1364,7 +1364,7 @@ Under feed faults, every model exceeded the stability benchmarks, with GARCH-$t$
 
 \section{Contributions}
 
-The study extends the empirical evaluation of intraday VaR models by examining forecast accuracy alongside computational cost and sensitivity to feed faults. Using a common replay of simulated stock prices and historical B3 prices, the comparison scores the three volatility-based models and the direct quantile model against the same observed returns within each dataset and measures daily calibration and intraday update times separately. The fault experiments pair forecasts issued on both the reference and degraded feeds and count those issued on only one, showing that the tested faults can substantially change individual VaR estimates or prevent forecasts from being issued even when aggregate accuracy changes little.
+The study extends the empirical evaluation of intraday VaR models by examining forecast accuracy alongside computational cost and sensitivity to feed faults. Using a common replay of simulated stock prices and historical B3 prices, the comparison scores the three volatility-based models and the direct quantile model against the same observed returns within each dataset and measures daily calibration and intraday update times separately. The fault experiments pair forecasts issued on both the reference and degraded feeds and count those issued on only one, showing that the tested faults can substantially change individual VaR estimates or prevent forecasts from being issued even when aggregate accuracy changes little. The replay engine, the datasets, and the scripts that regenerate every result in this report are published in the project repository\footnote{\url{https://github.com/gustavoscardino/intraday-risk-engine}}, so the comparison can be rerun and extended \cite{project-repository}.
 
 \section{Directions for further work}
 

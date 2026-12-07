@@ -12,6 +12,7 @@ export const STRINGS = {
   'ov.affiliation': 'Poli-USP · 2026',
   'ov.contents': 'Sections of the study',
   'ov.download': 'Download thesis (PDF)',
+  'ov.repository': 'Source code on GitHub',
   'ov.abstract.title': 'Study overview',
   'ov.abstract.body': 'A 15-minute Value at Risk (VaR) forecast estimates a loss threshold for a stock position. At the 99% confidence level, losses should exceed that threshold in about one out of every 100 intervals. The study compares four models on the same observed returns within each dataset and measures how long they take to run and how their forecasts change when price records are missing or incorrect.',
   'ov.abstract.results': 'GARCH-t had the lowest mean quantile loss in both datasets. Realized-CAViaR produced the fastest forecasts with prepared inputs on the stock used for timing. In the combined-fault tests, all four models exceeded the study’s limit for affected forecasts.',
