@@ -798,12 +798,18 @@ Realized-CAViaR & $\beta_0,\ldots,\beta_3$ & Quantile loss (Equation~\ref{eq:cav
 
 \subsubsection{Fitting and updating EWMA-Normal} \label{sec:fit-ewma}
 
-The decay $\lambda$ sets how long EWMA remembers past moves, and the engine picks the $\lambda$ whose one-step variance forecasts best explain the next adjusted return under a Normal distribution. The first $m=280$ slots, a quarter of the window, only set a starting variance, and from there the recursion of Equation~\ref{eq:ewma} gives a forecast $h_i(\lambda)$ for each later return. Maximizing the Normal likelihood of those returns is the same as minimizing the criterion $Q$, which grows when the forecasts are too small for the returns that follow and also when they are larger than needed. Brent's method, a one-dimensional search, finds its minimum between 0.80 and 0.999.
+EWMA-Normal fits a single coefficient before each session, the decay $\lambda$ of Equation~\ref{eq:ewma}, which sets how long the model remembers past moves. The engine picks the $\lambda$ whose variance forecasts best match the adjusted returns that followed them in the 40-session window, assuming that each return follows a Normal distribution with its forecast variance.
+
+To score one candidate $\lambda$, the engine first needs a variance to start the recursion from. It takes the mean square of the observed returns in the first $m=280$ slots, a quarter of the window, and does not score those slots, so no return is judged against a starting variance that it helped compute. From there the recursion of Equation~\ref{eq:ewma} gives a forecast $h_i(\lambda)$ for each later slot, and a missing return leaves the variance unchanged and is not scored. Apart from a constant, the logarithm of the Normal density of a return $x_i$ with forecast variance $h_i$ is $-\tfrac12\bigl(\ln h_i+x_i^2/h_i\bigr)$, so maximizing the Normal likelihood of the scored returns is the same as minimizing the criterion $Q$.
 \begin{equation}
   Q(\lambda)=\sum_{i>m,\;i\in O}\left[\ln h_i(\lambda)+\frac{x_i^2}{h_i(\lambda)}\right].
   \label{eq:ewma-fit}
 \end{equation}
-With $\hat\lambda$ chosen, the engine runs the recursion again over the whole window, starting from the mean square of its returns, to obtain the variance for the first bar of the session. After each bar closes, the variance absorbs the new squared return, or stays the same if the return is missing, and the threshold is its standard deviation times the Normal 1\% quantile $z^{N}_{0.01}\approx-2.326$.
+Each term compares one return with its forecast. The ratio $x_i^2/h_i$ is large when the return is large for the variance the model expected, so it penalizes forecasts that were too small, while $\ln h_i$ grows with the variance and penalizes forecasts that were larger than needed. The criterion is therefore lowest for the $\lambda$ whose forecasts are neither too small for the returns that follow nor larger than needed.
+
+Because $\lambda$ is a single number, the engine finds the minimum of $Q$ with Brent's method, a search over one variable that narrows the interval from 0.80 to 0.999 step by step until it isolates the minimum.
+
+With the chosen $\hat\lambda$, the engine runs the recursion again through the whole window, this time starting from the mean square of all its observed returns, and the last variance it produces is the forecast for the first bar of the session. During the session $\hat\lambda$ stays fixed, and after each bar closes the variance is updated with the new squared return or, if the return is missing, stays the same. The threshold is the standard deviation $\sqrt{h_{t+1}}$ times the Normal 1\% quantile $z^{N}_{0.01}\approx-2.326$, and the slot factor $s_{k+1}$ puts it back on the stock's return scale.
 \begin{equation}
   h_{t+1}=
   \begin{cases}
@@ -817,13 +823,19 @@ With $\hat\lambda$ chosen, the engine runs the recursion again over the whole wi
 
 \subsubsection{Fitting and updating EWMA-\texorpdfstring{$t$}{t}} \label{sec:fit-ewma-t}
 
-EWMA-$t$ keeps the EWMA-Normal variance and changes only the shape of the tail. Dividing each return after the first $m$ slots by its forecast standard deviation, $u_i=x_i/\sqrt{h_i(\hat\lambda)}$, measures each move in units of what the model expected. Under a Normal distribution these residuals would rarely exceed three in absolute value, so frequent large residuals call for a heavier tail. The engine picks the degrees of freedom $\nu$ that maximize $\sum_i\ln f_\nu(u_i)$, where $f_\nu$ is the Student-$t$ density rescaled to variance one, searching between 2.5 and 60 with Brent's method.
+EWMA-$t$ keeps the variance of EWMA-Normal, with the same $\hat\lambda$, and fits only one more coefficient before each session, the degrees of freedom $\nu$ that set how heavy the tail of the distribution is.
+
+To judge how heavy the tail of the window's returns is, the engine measures each return in units of the standard deviation the model expected for it. It reruns the EWMA-Normal recursion with $\hat\lambda$ from the same starting variance used for $Q$ and divides each observed return after the first $m$ slots by its forecast standard deviation, which gives the standardized residual $z_i=x_i/\sqrt{h_i(\hat\lambda)}$. A missing return gives no residual and, as in EWMA-Normal, leaves the variance unchanged. Under a Normal distribution a residual would exceed three in absolute value only about 3 times in 1,000, so frequent large residuals call for a heavier tail.
+
+The engine compares the residuals with the Student-$t$ density rescaled to variance one.
 \begin{equation}
-  f_\nu(u)=\frac{\Gamma\bigl(\tfrac{\nu+1}{2}\bigr)}{\Gamma\bigl(\tfrac{\nu}{2}\bigr)\sqrt{\pi(\nu-2)}}
-  \left(1+\frac{u^2}{\nu-2}\right)^{-\frac{\nu+1}{2}},\qquad \nu>2.
+  f_\nu(z)=\frac{\Gamma\bigl(\tfrac{\nu+1}{2}\bigr)}{\Gamma\bigl(\tfrac{\nu}{2}\bigr)\sqrt{\pi(\nu-2)}}
+  \left(1+\frac{z^2}{\nu-2}\right)^{-\frac{\nu+1}{2}},\qquad \nu>2.
   \label{eq:unit-t}
 \end{equation}
-Because this density has variance one for every $\nu$, the fit changes how much probability sits in the tails without changing the forecast scale. The fitted $\hat\nu$ gives the tail quantile for the session from the quantile function $t^{-1}_{\hat\nu}$ of the ordinary Student-$t$ distribution, and after each bar the model multiplies the EWMA-Normal standard deviation by it.
+It picks the $\nu$ under which the residuals are most likely, that is, the one that maximizes $\sum_i\ln f_\nu(z_i)$. Because this density has variance one for every $\nu$, changing $\nu$ moves probability between the center and the tails without changing the forecast scale, so the fit decides only how heavy the tail is. Like $\lambda$, the coefficient $\nu$ is a single number, and Brent's method finds it between 2.5 and 60.
+
+The fitted $\hat\nu$ stays fixed during the session, so the engine computes the tail quantile only once. Because an ordinary Student-$t$ variable has variance $\nu/(\nu-2)$, its 1\% quantile $t^{-1}_{\hat\nu}(0.01)$ is multiplied by $\sqrt{(\hat\nu-2)/\hat\nu}$ to match the unit-variance density, as in the example of Chapter~\ref{cap:conceitos}. After each bar closes, the model multiplies the EWMA-Normal standard deviation by this quantile, and the slot factor $s_{k+1}$ puts the result back on the stock's return scale.
 \begin{equation}
   z^{t}_{0.01}(\hat\nu)=\sqrt{\frac{\hat\nu-2}{\hat\nu}}\;t^{-1}_{\hat\nu}(0.01),\qquad
   q_{t+1}=s_{k+1}\,z^{t}_{0.01}(\hat\nu)\sqrt{h_{t+1}}.
@@ -832,14 +844,22 @@ Because this density has variance one for every $\nu$, the fit changes how much 
 
 \subsubsection{Fitting and updating GARCH-\texorpdfstring{$t$}{t}} \label{sec:fit-garch}
 
-GARCH-$t$ estimates its variance coefficients and its tail together, where $a$ sets how strongly the latest squared return moves the variance and $b$ how much of the previous variance carries over. For each candidate $(\omega,a,b,\nu)$, it runs the recursion of Equation~\ref{eq:garch} through the window, replacing a missing squared return by its expected value $h_i$, and measures how likely the observed returns are if each one is Student-$t$ with that bar's forecast variance.
+GARCH-$t$ fits four coefficients before each session: the constant $\omega$, the weight $a$ on the latest squared return and the weight $b$ on the previous variance of Equation~\ref{eq:garch}, and the degrees of freedom $\nu$ of its Student-$t$ tail. EWMA-$t$ fits its variance first and its tail afterwards, whereas GARCH-$t$ chooses all four coefficients at once by maximum likelihood.
+
+To score one candidate set of coefficients, the engine runs the recursion of Equation~\ref{eq:garch} through the 40-session window, which gives a forecast variance $h_i$ for every slot. To start, the recursion needs a variance and a squared return for the bar just before the window, and it uses the same value for both, called the \emph{backcast}. The backcast is a weighted mean of the window's first 75 observed squared returns in which each weight is 0.94 times the previous one, so the earliest returns count the most. When a return is missing, the recursion uses its expected square $h_i$ instead, as if the move had been exactly as large as the model expected. The engine then measures how likely the observed returns are if each one follows the unit-variance Student-$t$ density $f_\nu$ of Equation~\ref{eq:unit-t}, stretched to the forecast variance of its slot.
 \begin{equation}
-  \ell(\omega,a,b,\nu)=\sum_{i\in O}\left[\ln f_\nu\!\left(\frac{y_i}{\sqrt{h_i}}\right)-\frac12\ln h_i\right].
+  \ell(\omega,a,b,\nu)=\sum_{i\in O}\left[\ln f_\nu\!\left(\frac{x_i}{\sqrt{h_i}}\right)-\frac12\ln h_i\right].
   \label{eq:garch-loglik}
 \end{equation}
-Here $y_i$ is the adjusted return rescaled to unit mean square over the window, which keeps the numbers in a range that suits the optimizer. The first term rewards variance paths under which the standardized returns look like draws from $f_\nu$, while $-\tfrac12\ln h_i$ stops the model from inflating the variance to make every return look small. The recursion starts from a backcast, a weighted mean of the earliest squared returns.
+Like the residual $z_i$ of EWMA-$t$, the ratio $x_i/\sqrt{h_i}$ measures each return in forecast standard deviations. The first term is high when the return falls near the center of $f_\nu$ and low when it lands far out in the tail, which is what happens when the forecast variance was too small for it. On its own, this term would favor ever larger variances, because every return then looks small. The second term, $-\tfrac12\ln h_i$, prevents this. It comes from stretching the density to the forecast variance, which spreads the same probability over a wider range and lowers its height, so the score falls as the variance grows. The likelihood is therefore highest when the forecasts are neither too small for the returns that follow nor larger than needed, the same balance that the EWMA criterion of Equation~\ref{eq:ewma-fit} strikes.
 
-The engine maximizes $\ell$ with BFGS, which follows the slope of the likelihood toward its highest point. It expresses the coefficients through transformations that keep every trial value inside the allowed ranges, namely $\omega>0$, $a,b\ge0$, $a+b<0.99995$, and $2.1<\nu<300$. Because such a search can stop at a point that is only the best among its neighbors, it first ranks nine preset pairs of $a$ and $b$ by likelihood and starts from the best two. It then rescales $\omega$ back to the original units and runs the recursion once more over the window to obtain the variance for the first bar of the session. After each bar closes, that variance is updated with the fixed coefficients, and the tail quantile of Equation~\ref{eq:t-quantile} at GARCH's own $\hat\nu$ gives the threshold.
+Squared 15-minute returns are very small numbers, so before the search the engine divides every adjusted return in the window by a single constant that makes their mean square equal to one, which keeps the numbers in a range that suits the optimizer. The rescaling does not change the fitted $a$, $b$, and $\nu$ and only expresses $\omega$ in other units, so the engine converts $\hat\omega$ back to the original units after the search.
+
+The engine searches for the coefficients that maximize $\ell$ with BFGS, which uses the slope of the likelihood to climb from a starting set of coefficients, step by step, until no step improves it. Each coefficient must stay in its allowed range, namely $\omega>0$, $a,b\ge0$, $2.1<\nu<300$, and $a+b<0.99995$, just below the limit of one in Equation~\ref{eq:garch}. BFGS itself moves over unrestricted numbers, and the engine converts each of them into a coefficient with a function whose output always falls inside the allowed range, so every set that BFGS tries is a valid model.
+
+A climb of this kind can stop at a local peak, higher than its surroundings but lower than the highest point. To reduce that risk, the engine first computes the likelihood at nine preset pairs of $a$ and $b$, starts BFGS from the best two, and keeps the result with the higher likelihood.
+
+With the fitted coefficients, the engine runs the recursion once more through the window, and the last variance it produces is the forecast for the first bar of the session. During the session the coefficients stay fixed and each closed bar updates the variance with Equation~\ref{eq:garch-update}. A missing return is again replaced by its expected square, so the update reduces to $\hat\omega+(\hat a+\hat b)h_t$, which moves the variance toward its long-run level $\bar h$ (Chapter~\ref{cap:conceitos}). The threshold is the standard deviation $\sqrt{h_{t+1}}$ times the Student-$t$ quantile of Equation~\ref{eq:t-quantile}, computed with the $\hat\nu$ that GARCH-$t$ fitted for itself, and the slot factor $s_{k+1}$ puts it back on the stock's return scale.
 \begin{equation}
   h_{t+1}=
   \begin{cases}
@@ -853,16 +873,20 @@ The engine maximizes $\ell$ with BFGS, which follows the slope of the likelihood
 
 \subsubsection{Fitting and updating Realized-CAViaR} \label{sec:fit-caviar}
 
-Realized-CAViaR skips the variance and fits the threshold itself, using returns that are not divided by slot factors. Each training row pairs the features $R_i$ and $RV_i$ of the four bars before a scheduled forecast with the return $y_i$ of the bar that the forecast covers. Starting from the empirical 1\% quantile $\hat q_0$ of the training returns, the recursion of Equation~\ref{eq:caviar} gives a threshold $q_i(\beta)$ for every row, and the coefficients minimize the average quantile loss over the set $I$ of rows with an observed return.
+Realized-CAViaR fits the four coefficients $\beta_0,\ldots,\beta_3$ of Equation~\ref{eq:caviar} before each session. It has no variance and no distribution to fit, because it forecasts the threshold itself, and it uses the returns as observed, without dividing them by slot factors.
+
+To score one candidate set of coefficients, the engine recomputes the threshold for every scheduled forecast in the training window. Each training row pairs the features $R_i$ and $RV_i$ of the four bars before a scheduled forecast with the return $y_i$ of the bar that the forecast covers. The recursion of Equation~\ref{eq:caviar} starts from the empirical 1\% quantile $\hat q_0$ of the observed training returns, chosen as described in Chapter~\ref{cap:conceitos}, and gives a threshold $q_i(\beta)$ for every row. Rows without an observed return still advance the recursion but are not scored, and the score is the average quantile loss over the set $I$ of rows with an observed return.
 \begin{equation}
   L(\beta)=\frac{1}{|I|}\sum_{i\in I}\rho_\tau\bigl(y_i-q_i(\beta)\bigr).
   \label{eq:caviar-fit}
 \end{equation}
-Since a return below the threshold costs 99 times as much as the same distance above it (Section~\ref{sec:scoring}), the fit pushes toward thresholds that about 1\% of the returns cross, so it targets the 1\% quantile directly. Rows without an observed return still advance the recursion.
+A return below the threshold costs 99 times as much as the same distance above it (Section~\ref{sec:scoring}). A threshold too close to zero is crossed often and pays the heavy cost many times, while one set too far below zero pays the light cost on almost every return, so the loss is lowest for thresholds that about 1\% of the returns cross. The fit therefore targets the 1\% quantile directly.
 
-The loss has kinks wherever a return crosses its threshold, so the engine uses Nelder--Mead, which compares loss values directly, without using slopes. It runs from six starting points that spread $\beta_1$ between 0.15 and 0.95 and from the previous day's coefficients, and it rejects any candidate outside $\beta_0,\beta_2,\beta_3\le0$ and $0\le\beta_1\le0.995$, the restrictions that keep the threshold at or below zero. The constant empirical quantile and the previous coefficients also remain candidates, so a refit never ends with a higher training loss than either. Running the recursion through the training rows with $\hat\beta$ then gives the stored quantile for the session.
+The loss has corners wherever a return crosses its threshold, so its slope is not a reliable guide, and the engine uses Nelder--Mead, which needs no slopes. It keeps five trial sets of coefficients and, at each step, moves the worst one, first trying its mirror image through the other four. It compares only loss values and stops when the five sets nearly coincide. It rejects any candidate outside $\beta_0,\beta_2,\beta_3\le0$ and $0\le\beta_1\le0.995$, the restrictions that keep the threshold at or below zero.
 
-After each bar closes, the model recomputes $R_t$ and $RV_t$ from the last four bars, bridging up to two missing closes (Section~\ref{sec:feed-controls}), and updates the stored threshold, which goes into Equation~\ref{eq:var} without a slot factor. When the features cannot be built, the model skips both the update and the forecast.
+Like BFGS, this search can stop at a local minimum, so it runs from six starting points that spread $\beta_1$, the weight on the previous threshold, between 0.15 and 0.95, and from the previous day's coefficients. The constant empirical quantile and the previous coefficients also remain candidates as they stand, so a refit never ends with a higher training loss than either.
+
+With the fitted $\hat\beta$, the engine runs the recursion once more through the training rows, and the last threshold it produces is the stored quantile for the session. After each bar closes, the model recomputes $R_t$ and $RV_t$ from the last four bars, bridging up to two missing closes (Section~\ref{sec:feed-controls}), and updates the stored threshold, which goes into Equation~\ref{eq:var} directly, without a slot factor. When the features cannot be built, the model skips both the update and the forecast.
 \begin{equation}
   q_{t+1}=\hat\beta_0+\hat\beta_1q_t+\hat\beta_2|R_t|+\hat\beta_3\sqrt{RV_t}.
   \label{eq:caviar-update}
