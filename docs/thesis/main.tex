@@ -257,7 +257,11 @@ We used the recorded prices as the reference feed and matched each model's forec
 \cleardoublepage
 
 \begin{siglas}
+  \item[BFGS] Broyden--Fletcher--Goldfarb--Shanno method
+  \item[bp] Basis point
+  \item[BRL] Brazilian real
   \item[CAViaR] Conditional Autoregressive Value at Risk
+  \item[CSV] Comma-separated values
   \item[EWMA] Exponentially Weighted Moving Average
   \item[GARCH] Generalized Autoregressive Conditional Heteroskedasticity
   \item[RV] Realized Variance
@@ -336,7 +340,7 @@ The objective is to implement and evaluate an engine that replays recorded price
 
 The studies discussed in Section~\ref{sec:motivation} provide a basis for comparing volatility-based and direct quantile forecasts \cite{giot-2005,zikes-barunik-2016,wang-gerlach-chen-2018}. For intraday risk monitoring, forecast loss needs to be considered alongside computational cost, since a model with lower loss can still take longer to update or fit. The comparison also needs to account for missing or erroneous prices, which can change a VaR threshold or prevent the model from issuing a forecast \cite{brownlees-gallo-2006}.
 
-The shared replay scores all four models on the same observed outcomes and times model updates and daily fitting separately, so differences in loss refer to the same events and differences in cost can be traced to the stage where they occur. In the fault tests, the models receive the same degraded prices so that changes in VaR and forecast availability can be compared. The simulated market lets the study control which faults are introduced, while the historical B3 sample shows how the models behave on recorded equity prices with gaps already present \cite{project-data}.
+The shared replay scores all four models on the same observed outcomes and times model updates and daily fitting separately, so differences in loss refer to the same events and differences in cost can be traced to the stage where they occur. In the fault tests, the models receive the same degraded prices so that changes in VaR and forecast availability can be compared. The simulated market lets the study control which faults are introduced, while the historical B3 sample shows how the models behave on recorded equity prices with gaps already present (Section~\ref{sec:data-and-scope}).
 
 \section{Organization of the report}
 
@@ -543,13 +547,13 @@ Realized-CAViaR & Return quantile using the previous quantile, net return magnit
   \item \textbf{Specification.} The team defined the loss threshold to forecast, the data available at the forecast time, and the conditions for a fair comparison, which Chapter~\ref{cap:requisitos} states as requirements.
   \item \textbf{Design.} The team designed a common replay with daily calibration, meaning that each model is fitted to earlier prices before the session and uses those coefficients for its updates during the day. The design also separates forecasting inputs from recorded outcomes (Section~\ref{sec:design-implementation}).
   \item \textbf{Implementation.} The team integrated the four models, recorded forecasts and fitted parameters, and built scripts to compare the individual stock runs. Chapter~\ref{cap:desenvolvimento} describes the system.
-  \item \textbf{Evaluation.} The team checked whether the replay used only information available at forecast time and whether repeated runs gave the same results. It compared forecast quality, computational cost, and responses to feed faults and genuine shocks, and inspected the source to see which files would need changes to add a model. Sections~\ref{sec:testing-evaluation} and~\ref{sec:resultados} give the protocol and results \cite{project-comparison,project-atam}.
+  \item \textbf{Evaluation.} The team checked whether the replay used only information available at forecast time and whether repeated runs gave the same results. It compared forecast quality, computational cost, and responses to feed faults and genuine shocks, and inspected the source to see which files would need changes to add a model. Sections~\ref{sec:testing-evaluation} and~\ref{sec:resultados} give the protocol and results.
 \end{enumerate}
 
 \needspace{21\baselineskip}
 \section{Evaluation criteria} \label{sec:evaluation-criteria}
 
-We used backtesting to compare the four models' forecasts. To assess the replay that runs them, we used the Architecture Tradeoff Analysis Method (ATAM), a method from the Software Engineering Institute for checking whether the structure of a software system can deliver the qualities it needs, such as speed, reliability, or ease of change \cite{kazman-klein-clements-2000}. ATAM turns each required quality into a concrete scenario that states what happens to the system, how it should respond, and how that response is measured. In this study, the quality requirements NF1 to NF7 of Chapter~\ref{cap:requisitos} are those scenarios. For example, NF4 removes or corrupts prices and measures how many VaR values change by more than 5\%. The method then weighs the evidence for each scenario to find risks, where the system may fall short, and trade-offs, where a design choice that helps one quality hurts another. Section~\ref{sec:architecture-tradeoffs} reports those findings \cite{project-atam}.
+We used backtesting to compare the four models' forecasts. To assess the replay that runs them, we used the Architecture Tradeoff Analysis Method (ATAM), a method from the Software Engineering Institute for checking whether the structure of a software system can deliver the qualities it needs, such as speed, reliability, or ease of change \cite{kazman-klein-clements-2000}. ATAM turns each required quality into a concrete scenario that states what happens to the system, how it should respond, and how that response is measured. In this study, the quality requirements NF1 to NF7 of Chapter~\ref{cap:requisitos} are those scenarios. For example, NF4 removes or corrupts prices and measures how many VaR values change by more than 5\%. The method then weighs the evidence for each scenario to find risks, where the system may fall short, and trade-offs, where a design choice that helps one quality hurts another. Section~\ref{sec:architecture-tradeoffs} reports those findings.
 
 \textbf{Forecast quality.} Backtesting pairs forecasts with the observed returns that follow them. Coverage tests use those pairs to check how often losses cross the threshold \cite{kupiec-1995} and whether exceptions cluster \cite{christoffersen-1998}, while quantile loss weights the distance differently depending on which side of the threshold the observed return falls. Paired tests then use common outcomes to assess differences in loss between models \cite{diebold-mariano-1995}.
 
@@ -563,7 +567,7 @@ We used backtesting to compare the four models' forecasts. To assess the replay 
 
 \chapter{Requirements Specification} \label{cap:requisitos}
 
-The replay compares four models that forecast 99\% VaR for the same stock and 15-minute interval. The requirements specify how to run that comparison and what to measure when price records contain faults or genuine shocks, with results reported in Section~\ref{sec:resultados} \cite{project-atam}.
+The replay compares four models that forecast 99\% VaR for the same stock and 15-minute interval. The requirements specify how to run that comparison and what to measure when price records contain faults or genuine shocks, with verification results reported in Section~\ref{sec:requirement-verification}.
 
 \section{Functional requirements} \label{sec:functional-requirements}
 
@@ -572,7 +576,7 @@ The replay compares four models that forecast 99\% VaR for the same stock and 15
   \item[F2. Forecast a common event.] At each slot on the session grid, including the opening, each model must estimate the 1\% return quantile for the same stock over the next 15 minutes whenever it has the inputs it needs. The replay must use a common exposure to convert the four quantiles to monetary VaR.
   \item[F3. Refit on a common schedule.] Before each evaluation session, fit all models on the preceding 40 completed sessions and record the training bounds, coefficients, and fit status. Keep those coefficients fixed as new bars update the model states during the session.
   \item[F4. Record forecasts and outcomes.] For each forecast, the replay must save the model, issue and target times, return quantile, and monetary VaR, then attach the observed return by target time when it becomes available. A forecast with a missing outcome must remain unscored, and the replay must log whether each model issued or withheld a forecast at each scheduled time.
-  \item[F5. Compare forecast accuracy.] The evaluation must score all four models on the observed targets for which every model issued a forecast. For each dataset, it must use that common sample to report exception rates, coverage tests, quantile loss, and paired comparisons of loss \cite{project-comparison}.
+  \item[F5. Compare forecast accuracy.] The evaluation must score all four models on the observed targets for which every model issued a forecast. For each dataset, it must use that common sample to report exception rates, coverage tests, quantile loss, and paired comparisons of loss (Section~\ref{sec:scoring}).
   \item[F6. Forecast under degraded inputs.] Screening must use only information available at issuance, which can include prices from other stocks in the same bar. An isolated jump must stay on hold until the next valid observation confirms or reverses it or the session ends. Each model must still issue when its required inputs are available, and if a daily refit fails after the initial calibration, the replay must retain the last usable parameters and log the fallback.
 \end{description}
 
@@ -586,7 +590,7 @@ The replay compares four models that forecast 99\% VaR for the same stock and 15
   \item[NF4. Stability under feed faults.] For each model and fault scenario, pair degraded-feed forecasts with reference forecasts and report the share whose VaR changes by more than 5\%, along with the number issued on only one feed. On the faulty simulated feed, count unpaired forecasts as affected and compare the resulting share with a 1\% benchmark. Under combined faults, compare the paired shares with a 10\% benchmark on both datasets.
   \item[NF5. Shock response.] For the simulated market crash on XPET3 and the earnings shock on XVAR3, report each model's delay to its first screened forecast and the ratio of its VaR to the unscreened VaR issued at the same time. Compare Realized-CAViaR's ratio with the 0.95 benchmark at both events.
   \item[NF6. Extensibility.] A source inspection must find model-specific state and calls to fit and update the models in at most two native replay files outside the model implementations.
-  \item[NF7. Implementation.] The C++ replay must run all models in a single process, reading and writing CSV files directly. It must build with CMake and run its automated checks with CTest.
+  \item[NF7. Implementation.] The C++ replay must run all models in a single process and read and write comma-separated values (CSV) files directly. It must build with CMake and run its automated checks with CTest.
 \end{description}
 
 \chapter{Project Development} \label{cap:desenvolvimento}
@@ -599,9 +603,9 @@ The replay compares four models that forecast 99\% VaR for the same stock and 15
 
 The replay uses C++20 so the short numerical updates it repeats at each bar can run as optimized machine code. Each stock is replayed in a single process that runs the four models in sequence on one thread, using the same prepared prices and a common simulated issue time for forecasts targeting the same 15-minute interval. To compare the cost of those updates, the benchmark uses the standard library's monotonic clock to time each model's update and VaR calculation as one step, and reports the bytes of numerical state retained between bars.
 
-Python runs the comparison across stocks, using a thread pool to launch several separate C++ replays at once. The engine reads archived prices and saves forecasts and observed returns in comma-separated values (CSV) files, so the scripts can match the results by target time and recalculate statistics from the saved output \cite{project-comparison}.
+Python runs the comparison across stocks, using a thread pool to launch several separate C++ replays at once. The engine reads archived prices and saves forecasts and observed returns in CSV files, so the scripts can match the results by target time and recalculate statistics from the saved output (Section~\ref{sec:scoring}).
 
-CMake uses the same build definitions for the executable and its static libraries across platforms, and CTest verifies the implementation with C++ unit tests and test replays on selected simulated, historical B3, and degraded prices. When CMake detects a Python interpreter, CTest also uses the saved CSV output for an independent check of monetary VaR and exception counts \cite{project-atam}.
+CMake uses the same build definitions for the executable and its static libraries across platforms, and CTest verifies the implementation with C++ unit tests and test replays on selected simulated, historical B3, and degraded prices. When CMake detects a Python interpreter, CTest also uses the saved CSV output for an independent check of monetary VaR and exception counts (Section~\ref{sec:validation}).
 
 \section{Design and implementation}
 \label{sec:design-implementation}
@@ -684,13 +688,13 @@ We test how well the models forecast the lower tail of returns, how they respond
 \legend{Source: project team.}
 \end{figure}
 
-\subsection{Data and experimental scope}
+\subsection{Data and experimental scope} \label{sec:data-and-scope}
 
-All four models estimate the 1\% lower quantile, the threshold below which the model expects 1\% of next-bar returns to fall. The replay expresses this threshold in reais as 99\% VaR for a BRL~100,000 long position. The accuracy comparison uses the threshold in return units so it can be scored directly against the observed return \cite{project-comparison}.
+All four models estimate the 1\% lower quantile, the threshold below which the model expects 1\% of next-bar returns to fall. The replay expresses this threshold in reais as 99\% VaR for a BRL~100,000 long position. The accuracy comparison uses the threshold in return units so it can be scored directly against the observed return (Section~\ref{sec:scoring}).
 
-We simulated 15 stocks in five sectors from March to October 2026. To update each stock's price every 15 minutes, the simulation combined a market-wide move, a move shared by stocks in its sector, and a move specific to that stock. The random draws used a fixed seed, and prices tended to swing more near the open and close. We also scheduled a market crash followed by a two-bar trading halt and a separate 9\% drop in one stock to test how the models respond to known shocks \cite{project-data}.
+We simulated 15 stocks in five sectors from March to October 2026. To update each stock's price every 15 minutes, the simulation combined a market-wide move, a move shared by stocks in its sector, and a move specific to that stock. The random draws used a fixed seed, and prices tended to swing more near the open and close. We also scheduled a market crash followed by a two-bar trading halt and a separate 9\% drop in one stock to test how the models respond to known shocks (Section~\ref{sec:validation}).
 
-The historical sample uses Yahoo Finance bars for 15 B3 stocks from July to November 2026 and contains gaps and incomplete sessions. Table~\ref{tab:data} gives the number of sessions in each dataset, how many of them were evaluated after the initial fit, and the number of 15-minute intervals scored for all four models \cite{project-data,project-comparison}.
+The historical sample uses Yahoo Finance bars for 15 B3 stocks from July to November 2026 and contains gaps and incomplete sessions. Table~\ref{tab:data} gives the number of sessions in each dataset, how many of them were evaluated after the initial fit, and the number of 15-minute intervals scored for all four models.
 
 \begin{table}[htbp]
 \centering
@@ -717,7 +721,7 @@ In the fault tests, we enable screening on both the reference feed and its degra
 
 \subsubsection{Choice of a fixed 40-session window}
 
-All four models fit on the same preceding 40 sessions, leaving 110 of the 150 simulated sessions and 47 of the 87 B3 sessions for evaluation. A shorter window would respond faster to changes in the market with fewer observations for estimating large losses and patterns by time of day, while a longer window would give the models more training data at the cost of a smaller test sample \cite{project-comparison}.
+All four models fit on the same preceding 40 sessions, leaving 110 of the 150 simulated sessions and 47 of the 87 B3 sessions for evaluation. A shorter window would respond faster to changes in the market with fewer observations for estimating large losses and patterns by time of day, while a longer window would give the models more training data at the cost of a smaller test sample.
 
 A complete 10:00--17:00 session has 28 bars, so the window provides up to 1,120 returns for each fit, with fewer usable observations when prices are missing. About eleven of those returns would fall below a well-calibrated 1\% threshold. Those few returns are all the volatility models see of the tail, whereas every training return contributes to Realized-CAViaR's quantile loss, not only the ones below the threshold.
 
@@ -762,7 +766,7 @@ Figure~\ref{fig:time-of-day-adjustment} shows both steps with the factors fitted
 
 \subsubsection{Daily fits and updates between bars} \label{sec:model-fits}
 
-Each model has two kinds of numbers. Its coefficients, such as the EWMA decay or the GARCH weights, describe how it reacts to new returns, and the engine estimates them once before each session from the 40 preceding sessions. Its state, the variance $h$ or the quantile $q$, summarizes recent history and changes whenever a bar closes. In the morning, each model first chooses its coefficients and then replays the whole window with them, so the session starts from the state those coefficients imply. During the session the coefficients stay fixed, each closed bar updates the state, and Equation~\ref{eq:var} turns every forecast quantile into monetary VaR. The three volatility models choose their coefficients by \emph{maximum likelihood}: among all possible coefficient values, they pick the ones under which the returns actually observed in the window would have been most probable. Realized-CAViaR instead picks the coefficients that minimize its quantile loss.
+Each model has two kinds of numbers. Its coefficients, such as the EWMA decay or the GARCH weights, describe how it reacts to new returns, and the engine estimates them once before each session from the 40 preceding sessions. Its state, the variance $h$ or the quantile $q$, summarizes recent history and changes whenever a bar closes. In the morning, each model first chooses its coefficients and then replays the whole window with them, so the session starts from the state those coefficients imply. During the session the coefficients stay fixed, each closed bar updates the state, and Equation~\ref{eq:var} turns every forecast quantile into monetary VaR. The three volatility models choose their coefficients by \emph{maximum likelihood}: among all possible coefficient values, they pick the ones under which the returns actually observed in the window would have been most probable. Realized-CAViaR instead picks the coefficients that minimize its quantile loss. The GARCH-$t$ fit uses the Broyden--Fletcher--Goldfarb--Shanno (BFGS) method.
 
 The three volatility models work with the adjusted inputs $x_i$ of Equation~\ref{eq:slot-adjustment} and multiply their thresholds back by $s_{k+1}$. A missing return stays in the sequence as a gap. In the equations below, $O$ is the set of slots whose return was observed, among the $n=1{,}120$ slots of a 40-session window. When screening holds a price that the next bar confirms, EWMA and GARCH redo their updates from the state saved before it (Section~\ref{sec:feed-controls}). A fit needs at least 100 usable observations, and with fewer, or if the optimizer fails, the model keeps the previous day's coefficients (Section~\ref{sec:before-open}). Table~\ref{tab:model-fits} summarizes the four procedures.
 
@@ -860,7 +864,7 @@ After each bar closes, the model recomputes $R_t$ and $RV_t$ from the last four 
 
 At the close of bar $t+1$, the backtest computes $r_{t+1}$ from recorded prices and counts an exception if that return is below the threshold $q_{t+1}$ issued one bar earlier.
 
-Besides the overall results, the comparison groups the scored intervals of all stocks by the hour in which they begin, using the same intervals for all four models within each hour. The intervals that begin from 10:00 to 10:45 form the \emph{opening hour}, the only ones for which Realized-CAViaR's four-bar inputs still include returns from the previous session, and Section~\ref{sec:forecast-accuracy} compares them with the intervals from 11:00 onward \cite{project-comparison}.
+Besides the overall results, the comparison groups the scored intervals of all stocks by the hour in which they begin, using the same intervals for all four models within each hour. The intervals that begin from 10:00 to 10:45 form the \emph{opening hour}, the only ones for which Realized-CAViaR's four-bar inputs still include returns from the previous session, and Section~\ref{sec:forecast-accuracy} compares them with the intervals from 11:00 onward.
 
 \subsubsection{Exception frequency and the Kupiec test} \label{sec:kupiec}
 
@@ -902,7 +906,7 @@ The Diebold--Mariano test compares expected forecast loss for two models by subt
 
 The stock-level test uses one loss difference per interval, while the pooled test averages across stocks so that a move affecting several stocks contributes one observation per timestamp. If the first model's loss at 11:15 is 0.0002 higher on one stock and 0.0001 lower on another, the pooled difference for those two observations is 0.00005.
 
-A model that misses once tends to miss again on the following bars, so loss differences can be correlated across successive intervals even when the bars do not overlap. To account for that dependence, the test uses a Newey--West standard error with up to $L=\lfloor 4(n/100)^{2/9}\rfloor$ lags for $n$ observations. Bartlett weights decrease as observations are farther apart in the scored series, where one lag can span multiple bars if intervals are missing. The test divides the mean difference by this standard error and uses a two-sided Normal approximation \cite{newey-west-1987,project-comparison}.
+A model that misses once tends to miss again on the following bars, so loss differences can be correlated across successive intervals even when the bars do not overlap. To account for that dependence, the test uses a Newey--West standard error with up to $L=\lfloor 4(n/100)^{2/9}\rfloor$ lags for $n$ observations. Bartlett weights decrease as observations are farther apart in the scored series, where one lag can span multiple bars if intervals are missing. The test divides the mean difference by this standard error and uses a two-sided Normal approximation \cite{newey-west-1987}.
 
 \subsubsection{Interpreting statistical evidence} \label{sec:statistical-evidence}
 
@@ -922,21 +926,21 @@ The causality and reproducibility checks replay the simulated stock XPET3 with t
 
 The script then compares forecasts by model and issue time and checks the calibrations whose effective times are at or before the cutoff. It compares fields such as realized profit and loss or exception status only when the target bar has closed by then, and it also requires the altered prices to change at least one later forecast, so the check cannot pass because the alteration had no effect.
 
-For reproducibility, the script compares every output CSV across three runs after dropping timing and throughput columns. The team also reran the comparison and feed-fault scripts on the versioned data and confirmed that they reproduced the reported accuracy and fault counts \cite{project-atam}.
+For reproducibility, the script compares every output CSV across three runs after dropping timing and throughput columns. The team also reran the comparison and feed-fault scripts on the versioned data and confirmed that they reproduced the reported accuracy and fault counts (Section~\ref{sec:correctness-and-reproducibility}).
 
-For each of the two shocks built into the simulated market, the team replayed the clean simulated market with and without screening, measuring the delay to each model's first screened forecast and comparing its VaR with the unscreened value at the same time. The extensibility check counted the native replay files that contain model-specific state or call model-specific fitting and update routines \cite{project-atam}.
+For each of the two shocks built into the simulated market, the team replayed the clean simulated market with and without screening, measuring the delay to each model's first screened forecast and comparing its VaR with the unscreened value at the same time. The extensibility check counted the native replay files that contain model-specific state or call model-specific fitting and update routines (Section~\ref{sec:extensibility}).
 
 \subsubsection{Measuring computational cost} \label{sec:cost-measurement}
 
 During the replay, the engine saves the exact inputs that each model used at each forecast. The benchmark then feeds those same inputs again to a copy of each model's final fitted state, using the final time-of-day profile where applicable, so every model is timed on identical work. After a warm-up pass that is not timed, it measures 2,000,000 steps per model, timing batches of 1,000 and dividing the elapsed time by the batch size. It tests Realized-CAViaR first, followed by EWMA-Normal, GARCH-$t$, and EWMA-$t$. The timing results come from the three XPET3 runs of the reproducibility check.
 
-The timed step updates the model state, calculates the quantile, and converts it to monetary VaR, with several variance updates possible if returns accumulate between forecasts. In the replay, the two EWMA variants share those variance updates, while the benchmark times each variant separately. Validation, feature construction, output writing, and daily fitting fall outside the timed step \cite{project-atam}.
+The timed step updates the model state, calculates the quantile, and converts it to monetary VaR, with several variance updates possible if returns accumulate between forecasts. In the replay, the two EWMA variants share those variance updates, while the benchmark times each variant separately. Validation, feature construction, output writing, and daily fitting fall outside the timed step.
 
 The state measurement counts the bytes of numeric data retained between forecasts, including the shared time-of-day profile for each volatility model. The calibration timers include preparation within each fit, so the EWMA-$t$ time includes the shared EWMA fit and the tail fit. The time-of-day profile is estimated once per calibration, outside the model timers.
 
 \subsubsection{Measuring the effect of feed faults} \label{sec:fault-measurement}
 
-One experiment replays a faulty simulated feed with missing bars, duplicated and out-of-order rows, a frozen price, and bad ticks. A second applies the nine faults in Table~\ref{tab:fault-scenarios} to both datasets, first one at a time and then all together in a combined scenario. Each scenario draws its faults with a fixed seed, so the faulty feeds can be rebuilt. Because the loader places each observation by its market timestamp, a row that arrives late or out of order in the file tests how the replay handles an archive rather than a live feed. The models use the same settings and feed controls across runs, and their daily fits use prices from the feed being replayed, so faults can affect both calibration and within-session updates \cite{project-data,project-atam}.
+One experiment replays a faulty simulated feed with missing bars, duplicated and out-of-order rows, a frozen price, and bad ticks. A second applies the nine faults in Table~\ref{tab:fault-scenarios} to both datasets, first one at a time and then all together in a combined scenario. Each scenario draws its faults with a fixed seed, so the faulty feeds can be rebuilt. Because the loader places each observation by its market timestamp, a row that arrives late or out of order in the file tests how the replay handles an archive rather than a live feed. The models use the same settings and feed controls across runs, and their daily fits use prices from the feed being replayed, so faults can affect both calibration and within-session updates.
 
 \begin{table}[htbp]
 \centering
@@ -958,7 +962,7 @@ Out-of-order rows & A row moved after rows of a later bar & About 0.6\% of rows 
 Delayed rows & A row moved 2--4 bars later, within the session & 0.5\% of rows \\
 \bottomrule
 \end{tabular}
-\legend{Source: fault injection script in the project data \cite{project-data}. The combined scenario applies all nine faults, with lower rates for the last four.}
+\legend{Source: fault injection settings used in the replay. The combined scenario applies all nine faults, with lower rates for the last four.}
 \end{table}
 
 The comparison script reads \texttt{forecasts.csv} from each run into per-model lookup tables keyed by stock, issue time, and target time. Keys present in both tables give paired forecasts, while keys present in only one table identify forecasts issued on only one feed. Among pairs with positive reference VaR, it counts changes of more than 5\% relative to that value, such as a rise from BRL~100 to BRL~106. When the reference return is available, the script uses it to score both forecasts. It reads the status in \texttt{availability.csv} to count forecasts withheld because a price was on hold or model inputs were missing.
@@ -982,7 +986,7 @@ For example, with a forecast of $-1.00\%$, returns of $-1.02\%$ and $-0.98\%$ ar
 
 Every model had more exceptions than the 1\% target in both datasets, but by very different margins (Figure~\ref{fig:forecast-quality}). On simulated stocks, GARCH-$t$ (1.07\%) and Realized-CAViaR (1.05\%) came so close to the target that the Kupiec test (Section~\ref{sec:kupiec}) found no stock on which their rate differed significantly from 1\%, while on B3 GARCH-$t$ came closest, at 1.38\%. The clearest failure was EWMA-Normal, whose rate the Kupiec test rejected on 14 of 15 stocks in each dataset. Replacing the Normal with a Student-$t$ distribution on the same volatility forecast (EWMA-$t$) cut those rejections to 4 and lowered both the exception rate and the mean loss.
 
-The reason lies in how each distribution treats large moves. EWMA-Normal and EWMA-$t$ use exactly the same volatility forecast and differ only in the distribution that turns it into a threshold, so comparing them isolates the effect of that choice. The Normal distribution treats large moves as very rare and places the 1\% threshold 2.33 standard deviations below zero, while the Student-$t$ distribution allows large moves more often, to a degree set by its degrees of freedom $\nu$, with smaller values meaning more frequent extreme moves (Figure~\ref{fig:distribution-tails}). Fitted each day on the stock's recent returns, $\nu$ had a median of 7.2 on B3 and 8.5 on simulated stocks, which places the threshold about 2.5 standard deviations below zero and makes VaR about 9\% and 7\% larger than under the Normal. That modest increase removed about a quarter of EWMA-Normal's exceptions in both datasets, from 2.02\% to 1.51\% on B3, which shows that 15-minute returns produce extreme moves more often than the Normal distribution allows. Because the Student-$t$ tail also lowered the mean loss, its thresholds were better placed rather than merely more cautious. In both datasets, changing the tail from Normal to Student-$t$ reduced the number of Kupiec rejections more than switching from EWMA-$t$ to GARCH-$t$ \cite{project-comparison}.
+The reason lies in how each distribution treats large moves. EWMA-Normal and EWMA-$t$ use exactly the same volatility forecast and differ only in the distribution that turns it into a threshold, so comparing them isolates the effect of that choice. The Normal distribution treats large moves as very rare and places the 1\% threshold 2.33 standard deviations below zero, while the Student-$t$ distribution allows large moves more often, to a degree set by its degrees of freedom $\nu$, with smaller values meaning more frequent extreme moves (Figure~\ref{fig:distribution-tails}). Fitted each day on the stock's recent returns, $\nu$ had a median of 7.2 on B3 and 8.5 on simulated stocks, which places the threshold about 2.5 standard deviations below zero and makes VaR about 9\% and 7\% larger than under the Normal. That modest increase removed about a quarter of EWMA-Normal's exceptions in both datasets, from 2.02\% to 1.51\% on B3, which shows that 15-minute returns produce extreme moves more often than the Normal distribution allows. Because the Student-$t$ tail also lowered the mean loss, its thresholds were better placed rather than merely more cautious. In both datasets, changing the tail from Normal to Student-$t$ reduced the number of Kupiec rejections more than switching from EWMA-$t$ to GARCH-$t$.
 
 Exceptions also rarely came in runs. A run of breaches can signal that a model is slow to raise its VaR during a volatile period, even when its overall exception rate is close to 1\%. Christoffersen's independence test (Section~\ref{sec:christoffersen}) found evidence of clustering on at most one stock per model, except for Realized-CAViaR on B3 (3 of 15). The conditional coverage test checks both how often VaR is breached and whether breaches cluster, and the results suggest that most rejections in Table~\ref{tab:accuracy} came from VaR being breached more than 1\% of the time. With about 1,300 scored intervals and only 13 expected exceptions per B3 stock, the tests have limited power to detect subtler clustering.
 
@@ -1009,7 +1013,7 @@ B3 & EWMA-Normal & 2.02\% & 1.3240 & 0 & 14 & 12 \\
    & Realized-CAViaR & 1.47\% & 1.5079 & 1 & 5 & 4 \\
 \bottomrule
 \end{tabular}
-\legend{Source: matched comparison report \cite{project-comparison}. Exception rates pool all scored intervals across stocks, while mean losses give each stock equal weight. Lowest loss counts the stocks on which each model had the lowest mean loss. The Kupiec and Cond. cov. (Christoffersen conditional coverage) columns count the stocks on which the test rejected the model at the 5\% level.}
+\legend{Source: matched comparison using the scoring methods in Section~\ref{sec:scoring}. Exception rates pool all scored intervals across stocks, while mean losses give each stock equal weight. Lowest loss counts the stocks on which each model had the lowest mean loss. The Kupiec and Cond. cov. (Christoffersen conditional coverage) columns count the stocks on which the test rejected the model at the 5\% level.}
 \end{table}
 
 \begin{figure}[htbp]
@@ -1017,14 +1021,14 @@ B3 & EWMA-Normal & 2.02\% & 1.3240 & 0 & 14 & 12 \\
 \caption{Exception rates and mean quantile loss by model and dataset.}
 \label{fig:forecast-quality}
 \includegraphics[width=\linewidth]{media/forecast-quality.pdf}
-\legend{Source: matched comparison results \cite{project-comparison}. Exception rates pool the scored intervals, while quantile loss gives equal weight to stocks.}
+\legend{Source: matched comparison results for the intervals defined in Section~\ref{sec:matching-forecasts}. Exception rates pool the scored intervals, while quantile loss gives equal weight to stocks.}
 \end{figure}
 
 \subsubsection{Comparing mean quantile loss}
 
 GARCH-$t$ had the lowest mean quantile loss in both datasets and the lowest loss on 8 of 15 simulated stocks and 14 of 15 B3 stocks. Its advantage was clearest on B3, where the other models had mean losses 4.5\% (EWMA-$t$), 6.6\% (EWMA-Normal), and 21.4\% (Realized-CAViaR) higher, while on simulated stocks these gaps shrank to 0.4\%, 1.6\%, and 8.2\%. Coverage and loss can disagree, as on simulated stocks Realized-CAViaR had the exception rate closest to 1\% and yet the highest loss, because getting the number of exceptions right does not ensure that each threshold sits in the right place.
 
-Differences this small could arise by chance, so we used paired Diebold--Mariano tests to check whether each pair of models had the same expected quantile loss, using the difference between their scores on each shared interval (Section~\ref{sec:diebold-mariano}) and adjusting the $p$-values with Holm's procedure for the six comparisons in each dataset (Section~\ref{sec:statistical-evidence}). In Table~\ref{tab:diebold-mariano}, an adjusted $p$-value below 0.05 indicates a statistically significant difference in mean quantile loss. On simulated stocks, only Realized-CAViaR was significantly worse than the others, while the three volatility models could not be told apart. On B3 every pair differed significantly, so the ranking in Table~\ref{tab:accuracy} holds, with GARCH-$t$ ahead of all three other models. Realized-CAViaR's loss exceeded that of GARCH-$t$ by 0.26~bp, and a block bootstrap over trading sessions placed this gap between 0.19 and 0.36~bp with 95\% confidence (Section~\ref{sec:statistical-evidence}). When the tests were run one stock at a time, most of these comparisons were not significant, since the smaller sample makes it harder to detect differences of a few percent in mean loss \cite{project-comparison}.
+Differences this small could arise by chance, so we used paired Diebold--Mariano tests to check whether each pair of models had the same expected quantile loss, using the difference between their scores on each shared interval (Section~\ref{sec:diebold-mariano}) and adjusting the $p$-values with Holm's procedure for the six comparisons in each dataset (Section~\ref{sec:statistical-evidence}). In Table~\ref{tab:diebold-mariano}, an adjusted $p$-value below 0.05 indicates a statistically significant difference in mean quantile loss. On simulated stocks, only Realized-CAViaR was significantly worse than the others, while the three volatility models could not be told apart. On B3 every pair differed significantly, so the ranking in Table~\ref{tab:accuracy} holds, with GARCH-$t$ ahead of all three other models. Realized-CAViaR's loss exceeded that of GARCH-$t$ by 0.26~bp, and a block bootstrap over trading sessions placed this gap between 0.19 and 0.36~bp with 95\% confidence (Section~\ref{sec:statistical-evidence}). When the tests were run one stock at a time, most of these comparisons were not significant, since the smaller sample makes it harder to detect differences of a few percent in mean loss.
 
 \begin{table}[htbp]
 \centering
@@ -1046,24 +1050,24 @@ EWMA-Normal vs.\ GARCH-$t$ & 0.022 & 0.154 & 0.085 & \textbf{$<$0.001} \\
 EWMA-$t$ vs.\ GARCH-$t$ & 0.006 & 0.445 & 0.055 & \textbf{$<$0.001} \\
 \bottomrule
 \end{tabular}
-\legend{Source: matched comparison report \cite{project-comparison}. The difference is the mean loss of the first model minus that of the second, averaged across stocks at each time, so every positive value favors the second model. Bold $p$-values are below 0.05 after Holm adjustment.}
+\legend{Source: matched comparison described in Section~\ref{sec:diebold-mariano}. The difference is the mean loss of the first model minus that of the second, averaged across stocks at each time, so every positive value favors the second model. Bold $p$-values are below 0.05 after Holm adjustment.}
 \end{table}
 
 \subsubsection{Performance in the opening hour}
 
-Much of Realized-CAViaR's disadvantage on B3 came from the first trading hour (Figure~\ref{fig:hourly-exceptions}). That hour held only 14\% of the scored intervals but 57\% of its exceptions, with a rate of 6.13\% against 0.93\% to 1.42\% for the volatility models. After 11:00 its rate fell to 0.73\%, and from 12:00 it stayed below 1\% in every hour, so its overall rate of 1.47\% averages thresholds that were too small at the open with thresholds that were too cautious for the rest of the day. Even after the first hour, its mean loss remained above that of GARCH-$t$ on the same intervals. The simulated stocks showed the same pattern, with an opening rate of 3.05\% for Realized-CAViaR against 1.48\% for GARCH-$t$ \cite{project-comparison}.
+Much of Realized-CAViaR's disadvantage on B3 came from the first trading hour (Figure~\ref{fig:hourly-exceptions}). That hour held only 14\% of the scored intervals but 57\% of its exceptions, with a rate of 6.13\% against 0.93\% to 1.42\% for the volatility models. After 11:00 its rate fell to 0.73\%, and from 12:00 it stayed below 1\% in every hour, so its overall rate of 1.47\% averages thresholds that were too small at the open with thresholds that were too cautious for the rest of the day. Even after the first hour, its mean loss remained above that of GARCH-$t$ on the same intervals. The simulated stocks showed the same pattern, with an opening rate of 3.05\% for Realized-CAViaR against 1.48\% for GARCH-$t$.
 
 \begin{figure}[!htbp]
 \centering
 \caption{Hourly exception rates for the four models on B3 and simulated stocks.}
 \label{fig:hourly-exceptions}
 \includegraphics[width=\linewidth]{media/hourly-exception-rates.pdf}
-\legend{Source: matched comparison results \cite{project-comparison}. Rates pool stocks, using the same intervals for all four models within each hour. Each hourly point covers 2,676 to 2,820 intervals on B3 and 6,555 to 6,600 on simulated stocks.}
+\legend{Source: matched comparison results for the intervals defined in Section~\ref{sec:matching-forecasts}. Rates pool stocks, using the same intervals for all four models within each hour. Each hourly point covers 2,676 to 2,820 intervals on B3 and 6,555 to 6,600 on simulated stocks.}
 \end{figure}
 
 A likely explanation lies in how each model starts the day. Realized-CAViaR computes its opening inputs, the return and realized variance of the last hour, from the previous session's final four bars, so a quiet close leaves its VaR too small for the larger moves that often occur at the open. The volatility models instead carry their volatility estimate over from the previous day and also adjust the opening forecast with a time-of-day factor fitted for that slot (Section~\ref{sec:seasonality}).
 
-In short, GARCH-$t$ gave the most accurate forecasts on B3, with the lowest loss, the fewest coverage rejections, and a significant advantage over every other model, whereas on simulated stocks the three volatility models performed alike and only Realized-CAViaR was clearly worse. Excluding forecasts issued before 11:00, GARCH-$t$ still had the lowest pooled mean quantile loss in both datasets, at 1.133~bp on B3 and 1.218~bp on simulated stocks \cite{project-comparison}.
+In short, GARCH-$t$ gave the most accurate forecasts on B3, with the lowest loss, the fewest coverage rejections, and a significant advantage over every other model, whereas on simulated stocks the three volatility models performed alike and only Realized-CAViaR was clearly worse. Excluding forecasts issued before 11:00, GARCH-$t$ still had the lowest pooled mean quantile loss in both datasets, at 1.133~bp on B3 and 1.218~bp on simulated stocks.
 
 \subsection{Computational cost} \label{sec:computational-cost}
 
@@ -1088,30 +1092,30 @@ GARCH-$t$       & 19.9 & 19.6 & 20.7 & 25.4 & 1.288 & 1.620 & 280 \\
 Realized-CAViaR & 10.8 & 10.5 & 11.6 & 14.2 & 22.041 & 42.199 & 40 \\
 \bottomrule
 \end{tabular}
-\legend{Source: matched XPET3 replay \cite{project-xpet3-cost}. Each entry is the median of three runs with 110 daily fits each. p50, p95, and p99 are percentiles of the time per update across batches of 1,000 updates. State excludes input history, prepared inputs, and memory-allocation overhead.}
+\legend{Source: matched XPET3 replay described in Section~\ref{sec:cost-measurement}. Each entry is the median of three runs with 110 daily fits each. p50, p95, and p99 are percentiles of the time per update across batches of 1,000 updates. State excludes input history, prepared inputs, and memory-allocation overhead.}
 \end{table}
 
 Realized-CAViaR had the fastest update step, at about 11~ns against about 20~ns for the three volatility models, and the smallest state, at 40 bytes. Both advantages come from the simplicity of its update, a single weighted sum of its previous threshold and two measures of recent price movement (Equation~\ref{eq:caviar}), whereas the volatility models also adjust each return and each forecast for the time of day. Most of their 240 to 280 bytes is the time-of-day profile itself, whose 28 factors, one per 15-minute slot, take 224 bytes. Even the occasional slow update, measured by the 99th percentile, stayed below about 31~ns for every model. These times cover the model alone, as preparing Realized-CAViaR's inputs from the last four bars and screening prices fall outside the timed step for every model, so the full cost of producing a forecast is somewhat higher than the table shows.
 
-The ranking reverses for the daily fit (Figure~\ref{fig:computational-cost}). EWMA-Normal was the quickest, at a median of 0.08~ms, because it searches over a single parameter, the decay $\lambda$, and estimating the Student-$t$ tail on top of the same fit more than doubled that time, to 0.19~ms for EWMA-$t$. GARCH-$t$, which estimates four parameters together, took 1.3~ms, and Realized-CAViaR took 22~ms, because the quantile loss it minimizes has corners rather than a smooth slope, so its fit compares many trial sets of coefficients from several starting points (Section~\ref{sec:fit-caviar}). The longest fit observed in any run took 42.3~ms, or 42.2~ms as the median of the three runs' longest fits in Table~\ref{tab:cost}, well within the 1,000~ms limit set by NF3 \cite{project-xpet3-cost}.
+The ranking reverses for the daily fit (Figure~\ref{fig:computational-cost}). EWMA-Normal was the quickest, at a median of 0.08~ms, because it searches over a single parameter, the decay $\lambda$, and estimating the Student-$t$ tail on top of the same fit more than doubled that time, to 0.19~ms for EWMA-$t$. GARCH-$t$, which estimates four parameters together, took 1.3~ms, and Realized-CAViaR took 22~ms, because the quantile loss it minimizes has corners rather than a smooth slope, so its fit compares many trial sets of coefficients from several starting points (Section~\ref{sec:fit-caviar}). The longest fit observed in any run took 42.3~ms, or 42.2~ms as the median of the three runs' longest fits in Table~\ref{tab:cost}, well within the 1,000~ms limit set by NF3.
 
 \begin{figure}[htbp]
 \centering
 \caption{Update and daily fit times for the four models.}
 \label{fig:computational-cost}
 \includegraphics[width=\linewidth]{media/computational-cost.pdf}
-\legend{Source: XPET3 timing results \cite{project-xpet3-cost}. The panels show the mean time per update and the median daily fit time, each summarized across three runs.}
+\legend{Source: XPET3 timing results from the benchmark in Section~\ref{sec:cost-measurement}. The panels show the mean time per update and the median daily fit time, each summarized across three runs.}
 \end{figure}
 
 At the scale of this study, neither cost limits the choice of model. With 15 minutes between forecasts and model updates taking about 11 to 20~ns, accuracy and the response to faulty prices matter more to the choice of model. The roughly 9~ns gap between the fastest and slowest updates could matter in high-frequency trading if the forecast feeds directly into an order decision. Daily fitting took about 40~ms at most in the benchmark, and at the median fit times in Table~\ref{tab:cost}, refitting 1,000 stocks each morning would take about 22 seconds with Realized-CAViaR and under a tenth of a second with EWMA-Normal.
 
-\subsection{Correctness and reproducibility}
+\subsection{Correctness and reproducibility} \label{sec:correctness-and-reproducibility}
 
 The comparisons above are only meaningful if the engine computes what it is meant to compute and if each forecast uses only the prices known when it is issued, so the team checked both before interpreting the results (Section~\ref{sec:validation}). The clean build passed all seven automated checks, which cover the return and input calculations, quantile loss, the coverage tests, missing data, and the format of the replay output (NF7). One of these checks verifies the hardest fit independently, since on three simulated samples the Realized-CAViaR coefficients found by the C++ search reached the same mean quantile loss, to within one part in a million, as an exact solution computed separately with linear programming in SciPy.
 
 A backtest can also look better than it should if a forecast, even by mistake, uses prices from after the moment it was issued. To rule this out (NF1), the team replayed XPET3 with every price after a cutoff either shifted by a small random drift or deleted, at three cutoffs spread across the sample. In every case, all forecasts issued up to the cutoff, between 3,060 and 9,076 of the run's 12,316 forecasts, and all calibrations already in effect, between 112 and 328 of its 440 daily fits, were identical to those of the original run, as was the scoring of every interval that had already closed. The altered prices did change almost every later forecast, for example 6,152 of 6,156 after the second cutoff, so the check would have detected any use of future prices.
 
-Running the same XPET3 replay three times produced identical results, as all 37,492 rows of its nine output files matched once the timing columns were removed (NF2). The team also reran the comparison and feed-fault scripts on the versioned data and recovered the accuracy figures and fault counts reported in this chapter. Together, these checks indicate that the differences between models in Sections~\ref{sec:forecast-accuracy} and~\ref{sec:computational-cost} come from the models themselves rather than from errors in the pipeline, information leaking from the future, or variation from one run to the next \cite{project-atam}.
+Running the same XPET3 replay three times produced identical results, as all 37,492 rows of its nine output files matched once the timing columns were removed (NF2). The team also reran the comparison and feed-fault scripts on the versioned data and recovered the accuracy figures and fault counts reported in this chapter. Together, these checks indicate that the differences between models in Sections~\ref{sec:forecast-accuracy} and~\ref{sec:computational-cost} come from the models themselves rather than from errors in the pipeline, information leaking from the future, or variation from one run to the next.
 
 \subsection{Robustness to degraded inputs} \label{sec:robustness}
 
@@ -1140,7 +1144,7 @@ Realized-CAViaR & 13.99\% & 26.62\% & 26.79\% \\
 Evaluation benchmark & 1\% & 10\% & 10\% \\
 \bottomrule
 \end{tabular}
-\legend{Source: matched single-stock replays \cite{project-feed-faults}. A pair counts as affected when VaR changes by more than 5\%. The faulty simulated feed column also counts unpaired forecasts as affected, while the combined-fault columns use paired forecasts only.}
+\legend{Source: matched single-stock replays described in Section~\ref{sec:fault-measurement}. A pair counts as affected when VaR changes by more than 5\%. The faulty simulated feed column also counts unpaired forecasts as affected, while the combined-fault columns use paired forecasts only.}
 \end{table}
 
 Faults also changed whether a forecast was issued at all. The volatility models issued at every scheduled interval, because a missing return only means one update without new information, whereas Realized-CAViaR needs the last four bar returns to build its inputs and withholds its forecast, issuing no VaR for that interval, when it cannot form them (Section~\ref{sec:feed-controls}). It withheld 448 forecasts on the faulty simulated feed (0.97\% of those issued on the original feed) and, under combined faults, 1,249 on simulated stocks (2.71\%) and 830 on B3 (4.26\%).
@@ -1150,10 +1154,10 @@ Faults also changed whether a forecast was issued at all. The volatility models 
 \caption{Affected forecast shares relative to the feed-fault benchmarks.}
 \label{fig:feed-robustness}
 \includegraphics[width=\linewidth]{media/feed-robustness.pdf}
-\legend{Source: matched feed-fault results \cite{project-feed-faults}. Dashed lines mark the benchmarks, with denominators as in Table~\ref{tab:faults}.}
+\legend{Source: results in Table~\ref{tab:faults}. Dashed lines mark the benchmarks.}
 \end{figure}
 
-Applying each fault of Table~\ref{tab:fault-scenarios} on its own shows where these changes come from (Table~\ref{tab:fault-individual}). Duplicated, out-of-order, and delayed rows changed no forecast on either dataset, because the loader orders the prices by timestamp and keeps the first copy of a repeated row, and bad ticks changed at most 1.6\% of the forecasts, because screening held the false prices back. Missing rows had the largest effect, changing 6.32\% to 10.07\% of the volatility models' forecasts and 19.83\% of Realized-CAViaR's on simulated stocks and 16.52\% on B3, followed by truncated sessions and invalid values. Realized-CAViaR had the highest share for almost every fault, since a missing or invalid price removes a return from its four-bar window and changes the realized variance built from those returns, while the volatility models only skip one update. The exceptions were bad ticks on simulated stocks and the frozen quote on B3, where the two EWMA variants were the most affected \cite{project-feed-faults}.
+Applying each fault of Table~\ref{tab:fault-scenarios} on its own shows where these changes come from (Table~\ref{tab:fault-individual}). Duplicated, out-of-order, and delayed rows changed no forecast on either dataset, because the loader orders the prices by timestamp and keeps the first copy of a repeated row, and bad ticks changed at most 1.6\% of the forecasts, because screening held the false prices back. Missing rows had the largest effect, changing 6.32\% to 10.07\% of the volatility models' forecasts and 19.83\% of Realized-CAViaR's on simulated stocks and 16.52\% on B3, followed by truncated sessions and invalid values. Realized-CAViaR had the highest share for almost every fault, since a missing or invalid price removes a return from its four-bar window and changes the realized variance built from those returns, while the volatility models only skip one update. The exceptions were bad ticks on simulated stocks and the frozen quote on B3, where the two EWMA variants were the most affected.
 
 \begin{table}[htbp]
 \centering
@@ -1183,19 +1187,19 @@ Bad ticks & 0.17\% & 0.17\% & 0.20\% & 1.13\% & 10 \\
 Invalid values & 2.86\% & 2.88\% & 2.14\% & 5.87\% & 144 \\
 \bottomrule
 \end{tabular}
-\legend{Source: matched single-stock replays \cite{project-feed-faults}. Shares use paired forecasts with positive reference VaR. The last column counts Realized-CAViaR forecasts issued on only one feed, all but two of them forecasts it withheld on the faulty archive, while the other three models issued every forecast on both feeds. Duplicated, out-of-order, and delayed rows left every forecast unchanged and paired on both datasets.}
+\legend{Source: matched single-stock replays described in Section~\ref{sec:fault-measurement}. Shares use paired forecasts with positive reference VaR. The last column counts Realized-CAViaR forecasts issued on only one feed, all but two of them forecasts it withheld on the faulty archive, while the other three models issued every forecast on both feeds. Duplicated, out-of-order, and delayed rows left every forecast unchanged and paired on both datasets.}
 \end{table}
 
 Despite these shifts, the faults barely changed forecast accuracy. Scored against the original returns, the share of exceptions changed by at most about 0.05 percentage points in the three comparisons, and the mean quantile loss under combined faults on B3 rose by only 0.006 to 0.010~bp. The faults therefore moved many individual VaR values past the 5\% threshold without measurably changing how often or by how much the models missed, which makes the benchmarks, judging each value against its own reference, a much stricter measure than accuracy.
 
-Screening has its own cost when a large move is genuine, so the team also replayed two shocks built into the simulated market with and without screening, comparing each screened forecast with the unscreened one issued at the same time (NF5). After the simulated market-wide crash on XPET3 at 10:15 on July 17, 2026, every model issued at once with the same VaR as without screening, consistent with the other stocks confirming the move in the same bar (requirement F6). After XVAR3's isolated $-9\%$ earnings move at 13:15 on August 21, 2026, screening held the price until the next bar confirmed it. Realized-CAViaR then waited 15 minutes and issued exactly the unscreened VaR, so the ratio of its VaR to the unscreened VaR at that time was 1.000, above the 0.95 benchmark, while the volatility models issued on time but with only 13--14\% of the unscreened VaR, reaching at least 95\% at 13:30 (Figure~\ref{fig:shock-response}). For an isolated move, screening therefore cost Realized-CAViaR one forecast and left most of the genuine move out of the volatility models' VaR for one bar \cite{project-atam}.
+Screening has its own cost when a large move is genuine, so the team also replayed two shocks built into the simulated market with and without screening, comparing each screened forecast with the unscreened one issued at the same time (NF5). After the simulated market-wide crash on XPET3 at 10:15 on July 17, 2026, every model issued at once with the same VaR as without screening, consistent with the other stocks confirming the move in the same bar (requirement F6). After XVAR3's isolated $-9\%$ earnings move at 13:15 on August 21, 2026, screening held the price until the next bar confirmed it. Realized-CAViaR then waited 15 minutes and issued exactly the unscreened VaR, so the ratio of its VaR to the unscreened VaR at that time was 1.000, above the 0.95 benchmark, while the volatility models issued on time but with only 13--14\% of the unscreened VaR, reaching at least 95\% at 13:30 (Figure~\ref{fig:shock-response}). For an isolated move, screening therefore cost Realized-CAViaR one forecast and left most of the genuine move out of the volatility models' VaR for one bar.
 
 \begin{figure}[!htb]
 \centering
 \caption{Forecast issuance and screened VaR at the two simulated shocks.}
 \label{fig:shock-response}
 \includegraphics[width=\linewidth]{media/shock-response.pdf}
-\legend{Source: XPET3 and XVAR3 shock-response replays \cite{project-atam}. All times are exchange-local.}
+\legend{Source: XPET3 and XVAR3 shock-response replays described in Section~\ref{sec:validation}. All times are exchange-local.}
 \end{figure}
 
 In short, no model met the stability benchmarks, but the faults changed individual values far more than they changed accuracy. The volatility models, and GARCH-$t$ in particular, were the most stable and never missed a forecast, while Realized-CAViaR was both the most sensitive to faults and the only model that stopped forecasting when its inputs were damaged.
@@ -1206,11 +1210,11 @@ Extensibility asks how much of the engine would have to change to add a fifth mo
 
 Only two files did so, which meets the limit of two set by NF6. The header \texttt{replay.hpp} defines the records that the replay produces, with fields for the outputs of the four models and for the coefficients, status, and timing of each fit, and the source file \texttt{replay.cpp} holds the four model states and calls their fitting and update routines inside the forecast loop (Figure~\ref{fig:arquitetura-modulos}). The remaining replay files load and screen the prices and prepare the inputs, and they contain no model state and no calls to fit or update a model.
 
-This concentration reflects a deliberate trade-off. Keeping all four models in one central loop makes it simple to hold the schedule, the training window, and the timing boundary identical for every model, which the comparison depends on, but the models do not share a common programming interface, so a fifth model would require editing both files to add fields to the records and a new step to the forecast loop. The evaluation scripts and thesis figures would also need to include the new model \cite{project-atam}.
+This concentration reflects a deliberate trade-off. Keeping all four models in one central loop makes it simple to hold the schedule, the training window, and the timing boundary identical for every model, which the comparison depends on, but the models do not share a common programming interface, so a fifth model would require editing both files to add fields to the records and a new step to the forecast loop. The evaluation scripts and thesis figures would also need to include the new model.
 
 \subsection{Architecture risks and trade-offs} \label{sec:architecture-tradeoffs}
 
-The architecture evaluation (Section~\ref{sec:evaluation-criteria}) ends by listing where the design of the replay is at risk and which design choices gain one quality at the cost of another. These findings bring together results from the previous sections and explain what each choice costs \cite{project-atam}.
+The architecture evaluation (Section~\ref{sec:evaluation-criteria}) ends by listing where the design of the replay is at risk and which design choices gain one quality at the cost of another. These findings bring together results from the previous sections and explain what each choice costs.
 
 The main risk is unstable forecasts when the price feed is damaged. Under combined faults on B3, 14\% to 27\% of each model's forecasts moved by more than 5\%, and Realized-CAViaR also stopped forecasting in 830 intervals while the volatility models kept issuing (Section~\ref{sec:robustness}). A model that keeps forecasting is not necessarily more reliable, because its forecasts may still have moved, so how often a model forecasts and how much its forecasts move have to be read together. By contrast, the cost of computing forecasts poses little risk, since the slowest daily fit took about 42~ms and forecasts are 15 minutes apart (Section~\ref{sec:computational-cost}).
 
@@ -1222,7 +1226,7 @@ Four design choices each improve one quality at the expense of another.
   \item \textbf{Ordering prices by their market timestamp.} Sorting each archive by timestamp makes duplicated, delayed, and out-of-order rows harmless in this replay, but a live system would also need to know when each price actually arrived and to meet a deadline for each forecast.
 \end{itemize}
 
-\subsection{Requirement verification}
+\subsection{Requirement verification} \label{sec:requirement-verification}
 
 Chapter~\ref{cap:requisitos} set two groups of requirements, and this section checks each against the evidence above. The functional requirements describe what the replay must do, and they were verified through the design of the engine, its automated checks, and the records it writes (Table~\ref{tab:f-verification}). The quality and evaluation requirements describe what had to be measured and, in some cases, a limit to respect (Table~\ref{tab:nf-verification}).
 
@@ -1243,10 +1247,10 @@ F5. Compare forecast accuracy & The four models were scored on a common sample o
 F6. Forecast under degraded inputs & Screening held the isolated XVAR3 move until the next bar confirmed it and let the market-wide XPET3 crash through, and under faults the volatility models issued at every slot while Realized-CAViaR withheld only when its inputs were missing (Section~\ref{sec:robustness}) & Met \\
 \bottomrule
 \end{tabular}
-\legend{Source: replay design, automated checks, and results in this section \cite{project-atam,project-comparison,project-feed-faults}.}
+\legend{Source: replay design, automated checks, and results in this section (Sections~\ref{sec:design-implementation} and~\ref{sec:validation}).}
 \end{table}
 
-All seven quality and evaluation requirements were met, but Met does not mean the same thing for each of them. NF1, NF2, NF3, NF6, and NF7 set a condition or a limit, and the engine satisfied it. NF4 and NF5 instead required the team to measure stability and shock response and compare the results with benchmarks, so Met there means the measurement was made, while the Status column also shows how the models fared against the benchmark. Under NF4 every model exceeded the benchmarks, whereas under NF5 Realized-CAViaR reached its benchmark at both shocks. Reproducibility rests on the three identical XPET3 runs and on scripts that regenerate the accuracy comparison on Linux, macOS, and Windows and the fault counts from the Release executable \cite{project-comparison,project-feed-faults,project-xpet3-cost}.
+All seven quality and evaluation requirements were met, but Met does not mean the same thing for each of them. NF1, NF2, NF3, NF6, and NF7 set a condition or a limit, and the engine satisfied it. NF4 and NF5 instead required the team to measure stability and shock response and compare the results with benchmarks, so Met there means the measurement was made, while the Status column also shows how the models fared against the benchmark. Under NF4 every model exceeded the benchmarks, whereas under NF5 Realized-CAViaR reached its benchmark at both shocks. Reproducibility rests on the three identical XPET3 runs and on scripts that regenerate the accuracy comparison on Linux, macOS, and Windows and the fault counts from the Release executable (Section~\ref{sec:correctness-and-reproducibility}).
 
 \begin{table}[htbp]
 \centering
@@ -1266,7 +1270,7 @@ NF6. Extensibility & Model-specific state and calls found in two native replay f
 NF7. Implementation & C++20 in a single process with CSV inputs and outputs, built with CMake and passing all seven CTest checks (Section~\ref{sec:tecnologias}) & Met \\
 \bottomrule
 \end{tabular}
-\legend{Source: results in this section, evaluated using the criteria in Section~\ref{sec:evaluation-criteria} \cite{project-atam,project-xpet3-cost,project-feed-faults}.}
+\legend{Source: results in this section, evaluated using the criteria in Section~\ref{sec:evaluation-criteria}.}
 \end{table}
 
 \needspace{18\baselineskip}
