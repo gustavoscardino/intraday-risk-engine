@@ -733,17 +733,24 @@ The window moves forward one session at a time. Figure~\ref{fig:rolling-calibrat
 
 \subsubsection{Adjusting for time of day} \label{sec:seasonality}
 
-Prices move more near the open and the close than at midday, so a model that treated every 15-minute bar alike would underestimate risk at the open and overestimate it at midday. The engine therefore estimates a scale factor for each slot of the trading day, that is, each of its 28 15-minute periods, from the training window, and together these factors form the \emph{time-of-day profile}. It averages the size of the returns in each slot, first capping them at the 99.5th percentile so that a single extreme move does not distort the profile, and then rescales the averages so that their mean square is one, which places a typical slot near a factor of one. A slot with fewer than five usable returns or no average movement gets a factor of one, and a factor of 1.2 means moves 20\% larger than that typical slot.
+Prices move more near the open and the close than at midday. A model that treated every 15-minute bar alike would therefore underestimate risk at the open and overestimate it at midday. To avoid this, the engine measures how large returns usually are in each slot of the trading day, that is, in each of its 28 15-minute periods. Together, these 28 scale factors form the \emph{time-of-day profile}.
 
-The volatility models divide the input return $r_t^{\mathrm{in}}$ by the factor $s_k$ of its slot, where $k$ is the slot of the bar that has just closed and $k+1$ the slot being forecast, so a return of $-1.2\%$ in a slot with a factor of 1.2 enters the model as $-1.0\%$. To return the forecast quantile $\widetilde q_{t+1}$ to the scale of the stock's returns, the models multiply it by $s_{k+1}$, the factor for the target slot in that session (Equation~\ref{eq:slot-adjustment}).
+The engine builds the profile from the training window in three steps:
+\begin{enumerate}
+  \item It averages the size of the returns in each slot, after capping them at the 99.5th percentile so that a single extreme move does not distort the average.
+  \item It rescales the 28 averages so that a typical slot has a factor of about one. A factor of 1.2 then means that moves in that slot are usually 20\% larger than in a typical slot, and a factor of 0.8 that they are 20\% smaller.
+  \item It gives a factor of one to any slot with fewer than five usable returns or no average movement.
+\end{enumerate}
+
+The three volatility models use the profile twice. Before updating, they remove the time-of-day effect from the new return, so the model sees every return as if it came from a typical slot. After forecasting, they put the effect back for the slot being forecast. For example, a return of $-1.2\%$ in a slot with a factor of 1.2 enters the model as $-1.0\%$, and a forecast of $-1.0\%$ for a slot with a factor of 0.8 becomes $-0.8\%$. In symbols, with $k$ the slot of the bar that has just closed and $k+1$ the slot being forecast,
 \begin{equation}
   x_t=\frac{r_t^{\mathrm{in}}}{s_k},\qquad
-  q_{t+1}=s_{k+1}\widetilde q_{t+1}.
+  q_{t+1}=s_{k+1}\widetilde q_{t+1},
   \label{eq:slot-adjustment}
 \end{equation}
-An adjusted forecast of $-1.0\%$ for a slot with a factor of 0.8 becomes $-0.8\%$. Realized-CAViaR uses the last four completed bar returns directly, so its threshold is already on the same return scale as the three rescaled forecasts.
+where $r_t^{\mathrm{in}}$ is the observed return, $x_t$ the adjusted return that the model receives, and $\widetilde q_{t+1}$ the model's forecast before the factor is put back. Realized-CAViaR does not use the profile, since it works with the returns as observed.
 
-Figure~\ref{fig:time-of-day-adjustment} shows the two steps using the factors fitted for PETR4 on one evaluation day. The model divides the return observed at 10:15 by the factor for the bar that just closed and multiplies its quantile forecast by the factor for the bar ending at 10:30.
+Figure~\ref{fig:time-of-day-adjustment} shows both steps with the factors fitted for PETR4 on one evaluation day, for the return observed at 10:15 and the forecast for the bar ending at 10:30.
 
 \begin{figure}[htbp]
 \centering
