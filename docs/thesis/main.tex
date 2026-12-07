@@ -597,11 +597,11 @@ The replay compares four models that forecast 99\% VaR for the same stock and 15
 \section{Technologies used}
 \label{sec:tecnologias}
 
-The replay repeats many short numerical updates, so we chose C++20 to compile those loops to optimized machine code before the run. The benchmark uses the standard library's monotonic clock to time each model's update and VaR calculation and counts the bytes of state it retains between bars. For each stock, one process evaluates the four models in sequence on a single thread, using the same prepared price series. Forecasts issued for the same 15-minute interval carry the same simulated issue time.
+The replay uses C++20 so the short numerical updates it repeats at each bar can run as optimized machine code. Each stock is replayed in a single process that runs the four models in sequence on one thread, using the same prepared prices and a common simulated issue time for forecasts targeting the same 15-minute interval. To compare the cost of those updates, the benchmark uses the standard library's monotonic clock to time each model's update and VaR calculation as one step, and reports the bytes of numerical state retained between bars.
 
-We use Python to run the experiments across stocks and analyze the results. A thread pool in the comparison script lets separate C++ replay processes run concurrently across stocks. The engine reads the price archive and writes results as comma-separated values (CSV), so the Python scripts can match saved forecasts with observed returns by target time and recompute the statistics without rerunning the models \cite{project-comparison}.
+Python runs the comparison across stocks, using a thread pool to launch several separate C++ replays at once. The engine reads archived prices and saves forecasts and observed returns in comma-separated values (CSV) files, so the scripts can match the results by target time and recalculate statistics from the saved output \cite{project-comparison}.
 
-CMake uses the same build definitions for the executable and its static libraries across platforms, and CTest runs the C++ unit tests and exercises the executable on simulated, historical B3, and degraded prices. If CMake finds Python during configuration, CTest also runs a script that reads the CSVs produced by the executable and independently checks values such as monetary VaR and exception counts \cite{project-atam}.
+CMake uses the same build definitions for the executable and its static libraries across platforms, and CTest verifies the implementation with C++ unit tests and test replays on selected simulated, historical B3, and degraded prices. When CMake detects a Python interpreter, CTest also uses the saved CSV output for an independent check of monetary VaR and exception counts \cite{project-atam}.
 
 \section{Design and implementation}
 \label{sec:design-implementation}
