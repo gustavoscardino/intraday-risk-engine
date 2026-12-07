@@ -289,6 +289,7 @@ We used the recorded prices as the reference feed and matched each model's forec
   \item[$RV_t$] realized variance over the last four completed bars
   \item[$q_{\mathrm{prev}}$] most recent quantile stored by Realized-CAViaR
   \item[$\beta_0,\ldots,\beta_3$] Realized-CAViaR coefficients
+  \item[$\hat\lambda,\hat\nu,\hat\beta$] a hat marks the value of a coefficient estimated in the daily fit and kept fixed for the session
   \item[$s_k$] historical volatility scale for intraday slot $k$
   \item[$u$] signed difference between the observed return and its quantile forecast
   \item[$\rho_\tau(u)$] quantile loss for the signed difference $u$ at probability $\tau$
@@ -625,14 +626,14 @@ After the run, the writer saves one row per issued forecast to \texttt{forecasts
 
 Each row of the price CSV gives the prices and volume for one stock at one closing time. The loader groups rows with the same closing time in \texttt{BarPanel}, placing each stock in its own column in the order given by \texttt{assets.csv}, the dataset's stock list. There is a separate matrix for each of the open, high, low, close, and volume fields. All five have the same row and column labels and store their rows consecutively in flat vectors. Where the CSV repeats a stock and time, the loader keeps the first parsed row, and any unfilled cell stays missing (\texttt{NaN} in C++).
 
-The matrices contain rows for the times found in the CSV. The replay places the selected stock's prices on a session grid with 28 scheduled closes for each date in the reference archive. Figure~\ref{fig:price-matrix-grid} follows AAA3 through both steps. At 10:15 only BBB3 has a close, leaving AAA3's cell empty. At 10:30 neither stock has a bar, so the grid adds the missing slot for AAA3.
+The matrices contain rows for the times found in the CSV. The replay places the selected stock's prices on a session grid with 28 scheduled closes for each date in the reference archive. Figure~\ref{fig:price-matrix-grid} illustrates both steps with two hypothetical stocks, AAA3 and BBB3, which are not part of either dataset, following AAA3 as the selected stock. At 10:15 only BBB3 has a close, leaving AAA3's cell empty. At 10:30 neither stock has a bar, so the grid adds the missing slot for AAA3.
 
 \begin{figure}[!htb]
 \centering
 \caption{Why two AAA3 closes are missing on the replay grid.}
 \label{fig:price-matrix-grid}
 \includegraphics[width=\linewidth]{media/price-matrix-grid.pdf}
-\legend{Source: illustrative closing prices.}
+\legend{Source: illustrative closing prices for two hypothetical stocks, AAA3 and BBB3.}
 \end{figure}
 
 The replay scores forecasts with the recorded prices and checks a separate copy for model inputs (Section~\ref{sec:feed-controls}). It computes log returns for each series using the session open for the first bar and the preceding scheduled close thereafter. The missing closes leave AAA3 without a scoring return at 10:15 or 10:30, and the return at 10:45 is also missing because it needs the 10:30 close. Scoring can resume at 11:00, using the observed closes at 10:45 and 11:00.
@@ -654,7 +655,7 @@ In Figure~\ref{fig:timeline}, the first scheduled issue time is 10:00 and the ta
 \subsection{Handling missing prices and jumps}
 \label{sec:feed-controls}
 
-When screening is enabled, the \emph{jump filter} compares each close with the last accepted close in the session, or with the bar's opening price when there is no accepted close yet. It flags a move larger than ten times a scale based on the stock's recent median absolute return, adjusted for time of day. If at least three stocks and at least 20\% of the stocks in the dataset are flagged in the same bar, the replay treats it as a market move and keeps the flagged prices.
+\emph{Screening} checks each incoming price before the models use it, so that an isolated erroneous price, such as a mistyped tick, does not distort the forecasts. When screening is enabled, the \emph{jump filter} compares each close with the last accepted close in the session, or with the bar's opening price when there is no accepted close yet. It flags a move larger than ten times a scale based on the stock's recent median absolute return, adjusted for time of day. If at least three stocks and at least 20\% of the stocks in the dataset are flagged in the same bar, the replay treats it as a market move and keeps the flagged prices.
 
 Otherwise, the filter treats the price as missing while it waits for the next valid close in the session. If that close reverses more than half the flagged log return, the filter rejects the held price. Otherwise it confirms the move, restores the price to its original slot, and records the confirmation time. If the session ends before another valid close, the hold expires (Figure~\ref{fig:feed-recovery}).
 
@@ -689,21 +690,21 @@ All four models estimate the 1\% lower quantile, the threshold below which the m
 
 We simulated 15 stocks in five sectors from March to October 2026. To update each stock's price every 15 minutes, the simulation combined a market-wide move, a move shared by stocks in its sector, and a move specific to that stock. The random draws used a fixed seed, and prices tended to swing more near the open and close. We also scheduled a market crash followed by a two-bar trading halt and a separate 9\% drop in one stock to test how the models respond to known shocks \cite{project-data}.
 
-The historical sample uses Yahoo Finance bars for 15 B3 stocks from July to November 2026 and contains gaps and incomplete sessions. Table~\ref{tab:data} gives the number of sessions in each dataset and the number of returns scored for all four models \cite{project-data,project-comparison}.
+The historical sample uses Yahoo Finance bars for 15 B3 stocks from July to November 2026 and contains gaps and incomplete sessions. Table~\ref{tab:data} gives the number of sessions in each dataset, how many of them were evaluated after the initial fit, and the number of 15-minute intervals scored for all four models \cite{project-data,project-comparison}.
 
 \begin{table}[htbp]
 \centering
 \caption{Datasets used in the matched model comparison.}
 \label{tab:data}
-\begin{tabular}{lrrr}
+\begin{tabular}{lrrrr}
 \toprule
-Dataset & Stocks & Sessions & Scored targets per model \\
+Dataset & Stocks & Sessions & Evaluated sessions & Scored intervals \\
 \midrule
-Simulated market & 15 & 150 & 46,125 \\
-Historical B3 & 15 & 87 & 19,461 \\
+Simulated market & 15 & 150 & 110 & 46,125 \\
+Historical B3 & 15 & 87 & 47 & 19,461 \\
 \bottomrule
 \end{tabular}
-\legend{Source: project data and matched replay. Scored targets are summed across stocks and shared by all four models.}
+\legend{Source: project data and matched replay. Scored intervals are 15-minute intervals with an observed return for which all four models issued a forecast, summed across stocks, so each model is scored on the same intervals. The first 40 sessions of each dataset are used only for the initial fit.}
 \end{table}
 
 \subsubsection{Matching forecast times and outcomes}
@@ -718,7 +719,7 @@ In the fault tests, we enable screening on both the reference feed and its degra
 
 All four models fit on the same preceding 40 sessions, leaving 110 of the 150 simulated sessions and 47 of the 87 B3 sessions for evaluation. A shorter window would respond faster to changes in the market with fewer observations for estimating large losses and patterns by time of day, while a longer window would give the models more training data at the cost of a smaller test sample \cite{project-comparison}.
 
-A complete 10:00--17:00 session has 28 bars, so the window provides up to 1,120 returns for the volatility fits and 1,120 targets for Realized-CAViaR, with fewer usable observations when prices are missing. At the 1\% target rate, about eleven of those 1,120 returns would fall below the forecast quantile on average, and every observed training target contributes to quantile loss.
+A complete 10:00--17:00 session has 28 bars, so the window provides up to 1,120 returns for each fit, with fewer usable observations when prices are missing. About eleven of those returns would fall below a well-calibrated 1\% threshold. Those few returns are all the volatility models see of the tail, whereas every training return contributes to Realized-CAViaR's quantile loss, not only the ones below the threshold.
 
 The window moves forward one session at a time. Figure~\ref{fig:rolling-calibration} shows when session 41 joins the training window and which sessions are available for each opening forecast.
 
@@ -732,9 +733,9 @@ The window moves forward one session at a time. Figure~\ref{fig:rolling-calibrat
 
 \subsubsection{Adjusting for time of day} \label{sec:seasonality}
 
-The engine estimates a scale factor for each slot of the trading day from the training window. Together, these factors form the \emph{time-of-day profile}. The engine caps absolute returns at the 99.5th percentile before averaging them by slot, then rescales the eligible averages so their mean square is one. Slots with fewer than five usable returns or no average movement get a factor of one, and a factor of 1.2 represents a scale 20\% above that baseline.
+Prices move more near the open and the close than at midday, so a model that treated every 15-minute bar alike would underestimate risk at the open and overestimate it at midday. The engine therefore estimates a scale factor for each slot of the trading day from the training window, and together these factors form the \emph{time-of-day profile}. It averages the size of the returns in each slot, first capping them at the 99.5th percentile so that a single extreme move does not distort the profile, and then rescales the averages so that their mean square is one, which places a typical slot near a factor of one. A slot with fewer than five usable returns or no average movement gets a factor of one, and a factor of 1.2 means moves 20\% larger than that typical slot.
 
-The variance models divide the input return $r_t^{\mathrm{in}}$ by its slot factor $s_k$, so a return of $-1.2\%$ in a slot with a factor of 1.2 enters the model as $-1.0\%$. To return the forecast quantile $\widetilde q_{t+1}$ to the scale of the stock's returns, the models multiply it by $s_{k+1}$, the factor for the target slot in that session (Equation~\ref{eq:slot-adjustment}).
+The volatility models divide the input return $r_t^{\mathrm{in}}$ by the factor $s_k$ of its slot, where $k$ is the slot of the bar that has just closed and $k+1$ the slot being forecast, so a return of $-1.2\%$ in a slot with a factor of 1.2 enters the model as $-1.0\%$. To return the forecast quantile $\widetilde q_{t+1}$ to the scale of the stock's returns, the models multiply it by $s_{k+1}$, the factor for the target slot in that session (Equation~\ref{eq:slot-adjustment}).
 \begin{equation}
   x_t=\frac{r_t^{\mathrm{in}}}{s_k},\qquad
   q_{t+1}=s_{k+1}\widetilde q_{t+1}.
@@ -756,7 +757,7 @@ Figure~\ref{fig:time-of-day-adjustment} shows the two steps using the factors fi
 
 Each model has two kinds of numbers. Its coefficients, such as the EWMA decay or the GARCH weights, describe how it reacts to new returns, and the engine estimates them once before each session from the 40 preceding sessions. Its state, the variance $h$ or the quantile $q$, summarizes recent history and changes whenever a bar closes. In the morning, each model first chooses its coefficients and then replays the whole window with them, so the session starts from the state those coefficients imply. During the session the coefficients stay fixed, each closed bar updates the state, and Equation~\ref{eq:var} turns every forecast quantile into monetary VaR.
 
-The three variance models work with the adjusted inputs $x_i$ of Equation~\ref{eq:slot-adjustment} and multiply their thresholds back by $s_{k+1}$. A missing return stays in the sequence as a gap, and $O$ denotes the observed ones among the $n=1{,}120$ slots of a 40-session window. When screening holds a price that the next bar confirms, EWMA and GARCH redo their updates from the state saved before it (Section~\ref{sec:feed-controls}). A fit needs at least 100 usable observations, and with fewer, or if the optimizer fails, the model keeps the previous day's coefficients (Section~\ref{sec:before-open}). Table~\ref{tab:model-fits} summarizes the four procedures.
+The three volatility models work with the adjusted inputs $x_i$ of Equation~\ref{eq:slot-adjustment} and multiply their thresholds back by $s_{k+1}$. A missing return stays in the sequence as a gap, and $O$ denotes the observed ones among the $n=1{,}120$ slots of a 40-session window. When screening holds a price that the next bar confirms, EWMA and GARCH redo their updates from the state saved before it (Section~\ref{sec:feed-controls}). A fit needs at least 100 usable observations, and with fewer, or if the optimizer fails, the model keeps the previous day's coefficients (Section~\ref{sec:before-open}). Table~\ref{tab:model-fits} summarizes the four procedures.
 
 \begin{table}[htbp]
 \centering
@@ -797,7 +798,7 @@ With $\hat\lambda$ chosen, the engine runs the recursion again over the whole wi
 
 \subsubsection{Fitting and updating EWMA-\texorpdfstring{$t$}{t}} \label{sec:fit-ewma-t}
 
-EWMA-$t$ keeps the EWMA-Normal variance and changes only the shape of the tail. Dividing each return after the first $m$ slots by its forecast standard deviation, $u_i=x_i/\sqrt{h_i(\hat\lambda)}$, measures each move in units of what the model expected. Under a Normal distribution these residuals would seldom exceed three in absolute value, so frequent large residuals call for a heavier tail. The engine picks the degrees of freedom $\nu$ that maximize $\sum_i\ln f_\nu(u_i)$, where $f_\nu$ is the Student-$t$ density rescaled to variance one, searching between 2.5 and 60 with Brent's method.
+EWMA-$t$ keeps the EWMA-Normal variance and changes only the shape of the tail. Dividing each return after the first $m$ slots by its forecast standard deviation, $u_i=x_i/\sqrt{h_i(\hat\lambda)}$, measures each move in units of what the model expected. Under a Normal distribution these residuals would rarely exceed three in absolute value, so frequent large residuals call for a heavier tail. The engine picks the degrees of freedom $\nu$ that maximize $\sum_i\ln f_\nu(u_i)$, where $f_\nu$ is the Student-$t$ density rescaled to variance one, searching between 2.5 and 60 with Brent's method.
 \begin{equation}
   f_\nu(u)=\frac{\Gamma\bigl(\tfrac{\nu+1}{2}\bigr)}{\Gamma\bigl(\tfrac{\nu}{2}\bigr)\sqrt{\pi(\nu-2)}}
   \left(1+\frac{u^2}{\nu-2}\right)^{-\frac{\nu+1}{2}},\qquad \nu>2.
@@ -852,17 +853,17 @@ After each bar closes, the model recomputes $R_t$ and $RV_t$ from the last four 
 
 At the close of bar $t+1$, the backtest computes $r_{t+1}$ from recorded prices and counts an exception if that return is below the threshold $q_{t+1}$ issued one bar earlier.
 
-Besides the full-session results, the comparison pools the scored targets across stocks by the hour in which each target begins, using the same targets for all four models within each hour. Targets that begin from 10:00 to 10:45 form the \emph{opening hour}, the only targets for which Realized-CAViaR's four-bar inputs still include returns from the previous session, and Section~\ref{sec:forecast-accuracy} compares them with the targets from 11:00 onward \cite{project-comparison}.
+Besides the overall results, the comparison groups the scored intervals of all stocks by the hour in which they begin, using the same intervals for all four models within each hour. The intervals that begin from 10:00 to 10:45 form the \emph{opening hour}, the only ones for which Realized-CAViaR's four-bar inputs still include returns from the previous session, and Section~\ref{sec:forecast-accuracy} compares them with the intervals from 11:00 onward \cite{project-comparison}.
 
 \subsubsection{Exception frequency and the Kupiec test} \label{sec:kupiec}
 
-At 99\% confidence, a well-calibrated forecast should yield about ten VaR breaches per 1,000 scored returns. The Kupiec test compares the likelihood of the observed count under the 1\% target and under the sample exception rate, so a large enough departure in either direction can lead to rejection. Only the count enters the test, irrespective of the timing or size of the breaches \cite{kupiec-1995}.
+At 99\% confidence, a well-calibrated forecast should yield about ten exceptions per 1,000 scored returns. The Kupiec test asks whether the number of exceptions is too far from that expectation to be explained by chance. It compares the likelihood of the observed count under the 1\% target and under the sample exception rate, so a large enough departure in either direction can lead to rejection. Only the count enters the test, irrespective of the timing or size of the exceptions \cite{kupiec-1995}.
 
 \subsubsection{Exception clustering and the Christoffersen tests} \label{sec:christoffersen}
 
 Ten isolated exceptions give the same rate as ten in a row. Christoffersen's independence test looks at consecutive observed intervals within the same session, comparing a single exception probability with separate probabilities for bars that follow an exception and bars that follow a non-exception \cite{christoffersen-1998}.
 
-The conditional coverage test adds the Kupiec statistic from all scored targets to the independence statistic from consecutive within-session pairs, giving an asymptotic chi-square distribution with two degrees of freedom, one from each test. Rejection can indicate departures from the target exception rate, dependence, or both, with gaps and rare exceptions limiting the information available to estimate dependence.
+The conditional coverage test checks both questions at once, the rate and the clustering. It adds the Kupiec statistic from all scored intervals to the independence statistic from consecutive within-session pairs, giving an asymptotic chi-square distribution with two degrees of freedom, one from each test. Rejection can indicate departures from the target exception rate, dependence, or both, with gaps and rare exceptions limiting the information available to estimate dependence.
 
 \subsubsection{Quantile loss}
 
@@ -876,7 +877,7 @@ At lower-tail probability $\tau$, quantile loss $\rho_\tau(u)$ uses the signed d
   \label{eq:pinball}
 \end{equation}
 
-The loss weights distance above the threshold by $\tau$ and distance below it by $1-\tau$, as Figure~\ref{fig:quantile-loss} illustrates. At a threshold of $-1\%$, a return of $-2\%$ incurs $0.99(0.01)=0.0099$ in loss, while a return of 0\% is equally far from the threshold and incurs $0.01(0.01)=0.0001$.
+The loss weights distance above the threshold by $\tau$ and distance below it by $1-\tau$, as Figure~\ref{fig:quantile-loss} illustrates. At a threshold of $-1\%$, a return of $-2\%$ incurs $0.99(0.01)=0.0099$ in loss, while a return of 0\% is equally far from the threshold and incurs $0.01(0.01)=0.0001$. Losses are reported in basis points (bp), where 1~bp is 0.0001 in decimal return units.
 
 \begin{figure}[htbp]
 \centering
@@ -890,11 +891,11 @@ The accuracy comparison scores all four models with this loss on observed test o
 
 \subsubsection{Comparing paired forecasts with the Diebold--Mariano test} \label{sec:diebold-mariano}
 
-The Diebold--Mariano test compares expected forecast loss for two models by subtracting the second model's loss from the first model's on each common target. A positive difference favors the second model \cite{diebold-mariano-1995}.
+The Diebold--Mariano test compares expected forecast loss for two models by subtracting the second model's loss from the first model's on each common interval. A positive difference favors the second model \cite{diebold-mariano-1995}.
 
-The stock-level test uses one loss difference per target, while the pooled test averages across stocks so that a move affecting several stocks contributes one observation per timestamp. If the first model's loss at 11:15 is 0.0002 higher on one stock and 0.0001 lower on another, the pooled difference for those two observations is 0.00005.
+The stock-level test uses one loss difference per interval, while the pooled test averages across stocks so that a move affecting several stocks contributes one observation per timestamp. If the first model's loss at 11:15 is 0.0002 higher on one stock and 0.0001 lower on another, the pooled difference for those two observations is 0.00005.
 
-Loss differences can be correlated across successive targets even when the bars do not overlap, so the test uses a Newey--West standard error with up to $L=\lfloor 4(n/100)^{2/9}\rfloor$ lags for $n$ observations. Bartlett weights decrease as observations are farther apart in the scored series, where one lag can span multiple bars if targets are missing. The test divides the mean difference by this standard error and uses a two-sided Normal approximation \cite{newey-west-1987,project-comparison}.
+A model that misses once tends to miss again on the following bars, so loss differences can be correlated across successive intervals even when the bars do not overlap. To account for that dependence, the test uses a Newey--West standard error with up to $L=\lfloor 4(n/100)^{2/9}\rfloor$ lags for $n$ observations. Bartlett weights decrease as observations are farther apart in the scored series, where one lag can span multiple bars if intervals are missing. The test divides the mean difference by this standard error and uses a two-sided Normal approximation \cite{newey-west-1987,project-comparison}.
 
 \subsubsection{Interpreting statistical evidence} \label{sec:statistical-evidence}
 
@@ -902,9 +903,9 @@ Under the null hypothesis of equal expected loss, the $p$-value measures how oft
 
 Four models yield six pooled comparisons per dataset, so the analysis uses Holm's procedure to control the probability of at least one false rejection. Starting with the smallest $p$-value, the procedure checks it against $0.05/6$ and moves on to $0.05/5$ for the next value if the first hypothesis is rejected. It continues in that order until a test fails to reject, and the adjusted $p$-values express the same decisions against a common threshold of 0.05 \cite{holm-1979}.
 
-The six pooled comparisons form one family per dataset, and the stock-level Diebold--Mariano tests form a separate family for each model pair within each dataset. The stock-level coverage tests use the nominal 5\% level (Section~\ref{sec:forecast-accuracy}).
+The six pooled comparisons form one family per dataset, and the stock-level Diebold--Mariano tests form a separate family for each model pair within each dataset. The stock-level Kupiec and Christoffersen tests are not adjusted for multiple comparisons and use the 5\% level directly.
 
-To estimate the 95\% confidence interval for the full-session B3 loss difference between Realized-CAViaR and GARCH-$t$, the team used a \emph{block bootstrap}. It drew 10,000 samples by resampling five consecutive sessions at a time with replacement, wrapping around to the first session when a block crossed the end of the sample. Each block keeps all stocks together, and each resampled dataset yields a mean of the paired loss differences across stocks and bars. The interval runs from the 2.5th to the 97.5th percentile of those 10,000 means, and a fixed random seed makes it reproducible.
+To estimate the 95\% confidence interval for the B3 loss difference between Realized-CAViaR and GARCH-$t$ over all hours of the session, the team used a \emph{block bootstrap}. It drew 10,000 samples by resampling five consecutive sessions at a time with replacement, wrapping around to the first session when a block crossed the end of the sample. Resampling whole blocks of sessions keeps together days whose losses are related, so the interval is not made too narrow. Each block keeps all stocks together, and each resampled dataset yields a mean of the paired loss differences across stocks and bars. The interval runs from the 2.5th to the 97.5th percentile of those 10,000 means, and a fixed random seed makes it reproducible.
 
 \subsection{Validation and measurement} \label{sec:validation}
 
@@ -914,19 +915,19 @@ The causality and reproducibility checks replay the simulated stock XPET3 with t
 
 For reproducibility, the script compares every output CSV across three runs after dropping timing and throughput columns. The team also reran the comparison and feed-fault scripts on the versioned data and confirmed that they reproduced the reported accuracy and fault counts \cite{project-atam}.
 
-For each scripted shock, the team replayed the clean simulated market with and without screening, measuring the delay to each model's first screened forecast and comparing its VaR with the unscreened value at the same time. The extensibility check counted the native replay files that contain model-specific state or call model-specific fitting and update routines \cite{project-atam}.
+For each of the two shocks built into the simulated market, the team replayed the clean simulated market with and without screening, measuring the delay to each model's first screened forecast and comparing its VaR with the unscreened value at the same time. The extensibility check counted the native replay files that contain model-specific state or call model-specific fitting and update routines \cite{project-atam}.
 
 \subsubsection{Measuring computational cost} \label{sec:cost-measurement}
 
-The forecast loop records the range of return indices consumed by the variance models at each forecast and the feature records used by Realized-CAViaR. The benchmark cycles through those inputs from a copy of each model's final fitted state, using the final time-of-day profile where applicable. After an untimed pass, it measures 2,000,000 steps per model, timing batches of 1,000 and dividing the elapsed time by the batch size. It tests Realized-CAViaR first, followed by EWMA-Normal, GARCH-$t$, and EWMA-$t$. The timing results come from the three XPET3 runs of the reproducibility check.
+During the replay, the engine saves the exact inputs that each model used at each forecast. The benchmark then feeds those same inputs again to a copy of each model's final fitted state, using the final time-of-day profile where applicable, so every model is timed on identical work. After a warm-up pass that is not timed, it measures 2,000,000 steps per model, timing batches of 1,000 and dividing the elapsed time by the batch size. It tests Realized-CAViaR first, followed by EWMA-Normal, GARCH-$t$, and EWMA-$t$. The timing results come from the three XPET3 runs of the reproducibility check.
 
 The timed step updates the model state, calculates the quantile, and converts it to monetary VaR, with several variance updates possible if returns accumulate between forecasts. In the replay, the two EWMA variants share those variance updates, while the benchmark times each variant separately. Validation, feature construction, output writing, and daily fitting fall outside the timed step \cite{project-atam}.
 
-The state measurement counts the bytes of numeric data retained between forecasts, including the shared time-of-day profile for each variance model. The calibration timers include preparation within each fit, so the EWMA-$t$ time includes the shared EWMA fit and the tail fit. The time-of-day profile is estimated once per calibration, outside the model timers.
+The state measurement counts the bytes of numeric data retained between forecasts, including the shared time-of-day profile for each volatility model. The calibration timers include preparation within each fit, so the EWMA-$t$ time includes the shared EWMA fit and the tail fit. The time-of-day profile is estimated once per calibration, outside the model timers.
 
 \subsubsection{Measuring the effect of feed faults} \label{sec:fault-measurement}
 
-One experiment replays a faulty synthetic feed with missing bars, duplicated and out-of-order rows, a frozen price, and bad ticks. A second applies the nine faults in Table~\ref{tab:fault-scenarios} to both datasets, first one at a time and then all together in a combined scenario. Each scenario draws its faults with a fixed seed, so the faulty feeds can be rebuilt. Because the loader places each observation by its market timestamp, a row that arrives late or out of order in the file tests how the replay handles an archive rather than a live feed. The models use the same settings and feed controls across runs, and their daily fits use prices from the feed being replayed, so faults can affect both calibration and within-session updates \cite{project-data,project-atam}.
+One experiment replays a faulty simulated feed with missing bars, duplicated and out-of-order rows, a frozen price, and bad ticks. A second applies the nine faults in Table~\ref{tab:fault-scenarios} to both datasets, first one at a time and then all together in a combined scenario. Each scenario draws its faults with a fixed seed, so the faulty feeds can be rebuilt. Because the loader places each observation by its market timestamp, a row that arrives late or out of order in the file tests how the replay handles an archive rather than a live feed. The models use the same settings and feed controls across runs, and their daily fits use prices from the feed being replayed, so faults can affect both calibration and within-session updates \cite{project-data,project-atam}.
 
 \begin{table}[htbp]
 \centering
@@ -953,7 +954,7 @@ Delayed rows & A row moved 2--4 bars later, within the session & 0.5\% of rows \
 
 The comparison script reads \texttt{forecasts.csv} from each run into per-model lookup tables keyed by stock, issue time, and target time. Keys present in both tables give paired forecasts, while keys present in only one table identify forecasts issued on only one feed. Among pairs with positive reference VaR, it counts changes of more than 5\% relative to that value, such as a rise from BRL~100 to BRL~106. When the reference return is available, the script uses it to score both forecasts. It reads the status in \texttt{availability.csv} to count forecasts withheld because a price was on hold or model inputs were missing.
 
-On the faulty synthetic feed, forecasts issued on only one feed enter both the affected count and the total used to compute the share, which is compared with the 1\% benchmark. Under combined faults, the 10\% benchmark applies to eligible pairs, and the comparison reports unpaired forecasts separately. The faults applied one at a time have no benchmark, and their shares also use paired forecasts.
+On the faulty simulated feed, forecasts issued on only one feed enter both the affected count and the total used to compute the share, which is compared with the 1\% benchmark. Under combined faults, the 10\% benchmark applies to eligible pairs, and the comparison reports unpaired forecasts separately. The faults applied one at a time have no benchmark, and their shares also use paired forecasts.
 
 \section{Results and discussion}
 \label{sec:resultados}
