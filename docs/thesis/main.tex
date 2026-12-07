@@ -928,21 +928,23 @@ To estimate the 95\% confidence interval for the B3 loss difference between Real
 
 \subsection{Validation and measurement} \label{sec:validation}
 
-The automated tests cover return and feature calculations, quantile loss, coverage tests at session boundaries, missing data, and replay output. They also check that the Realized-CAViaR fit does no worse than its constant candidate and that the jump filter rejects an isolated bad print, accepts a lasting move in one stock once the next bar confirms it, and accepts a move shared by several stocks at once.
+Before the results could be trusted, the team checked that the engine computes correctly, uses no future information, and gives the same results every time. It then measured the cost of each model, its response to faulty prices and to genuine shocks, and the effort needed to add a model. Each check corresponds to one of the quality requirements in Chapter~\ref{cap:requisitos}, and Section~\ref{sec:resultados} reports the outcomes.
 
-The causality and reproducibility checks replay the simulated stock XPET3 with the comparison settings, except that jump screening is on. For the causality check, a Python script writes copies of the price CSV that alter or remove every row after each of three cutoffs. The first cutoff falls at 12:00 on June 9, 2026, the second at the 17:00 close on July 16, one session before the simulated crash, and the third at 10:15 on August 24, when the first bar of the session ends. The alteration scales each stock's later prices by its own random walk in logs, with steps whose standard deviation is 0.5\%.
+The automated tests cover return and input calculations, quantile loss, coverage tests at session boundaries, missing data, and the format of the files the replay writes. They also check that the Realized-CAViaR fit never ends worse than a constant threshold equal to the 1\% quantile of the training returns, and that the jump filter rejects a single wrong price, accepts a lasting move in one stock once the next bar confirms it, and accepts a move shared by several stocks at once. A separate check compares the Realized-CAViaR fit with an exact solution computed by linear programming in SciPy.
 
-The script then compares forecasts by model and issue time and checks the calibrations whose effective times are at or before the cutoff. It compares fields such as realized profit and loss or exception status only when the target bar has closed by then, and it also requires the altered prices to change at least one later forecast, so the check cannot pass because the alteration had no effect.
+A forecast must not use prices from after the moment it is issued (NF1). To test this, the team replayed the simulated stock XPET3 with the comparison settings, except that jump screening is on, and a Python script changed or deleted every price after each of three cutoffs. If any earlier forecast changed, information would be leaking from the future. The cutoffs fall at different moments of the session: 12:00 on June 9, 2026; the 17:00 close on July 16, one session before the simulated crash; and 10:15 on August 24, when the first bar of the session ends. In the changed copies, each later price is shifted by a small random drift that moves about 0.5\% per bar.
 
-For reproducibility, the script compares every output CSV across three runs after dropping timing and throughput columns. The team also reran the comparison and feed-fault scripts on the versioned data and confirmed that they reproduced the reported accuracy and fault counts (Section~\ref{sec:correctness-and-reproducibility}).
+The script then compares the forecasts issued up to the cutoff, model by model, and checks the daily fits already in use by then. It compares outcome fields, such as realized profit and loss or exception status, only for intervals that had closed by the cutoff, and it also requires the changed prices to alter at least one later forecast, so the check cannot pass simply because the change had no effect.
 
-For each of the two shocks built into the simulated market, the team replayed the clean simulated market with and without screening, measuring the delay to each model's first screened forecast and comparing its VaR with the unscreened value at the same time. The extensibility check counted the native replay files that contain model-specific state or call model-specific fitting and update routines (Section~\ref{sec:extensibility}).
+For reproducibility (NF2), the script compares every output file across three identical runs after dropping the timing columns. The team also reran the comparison and feed-fault scripts on the versioned data and confirmed that they reproduced the reported accuracy and fault counts (Section~\ref{sec:correctness-and-reproducibility}).
+
+To measure extensibility (NF6), the team inspected the native replay source and counted the files outside the model code that hold model-specific state or call a model's fitting and update routines (Section~\ref{sec:extensibility}).
 
 \subsubsection{Measuring computational cost} \label{sec:cost-measurement}
 
-During the replay, the engine saves the exact inputs that each model used at each forecast. The benchmark then feeds those same inputs again to a copy of each model's final fitted state, using the final time-of-day profile where applicable, so every model is timed on identical work. After a warm-up pass that is not timed, it measures 2,000,000 steps per model, timing batches of 1,000 and dividing the elapsed time by the batch size. It tests Realized-CAViaR first, followed by EWMA-Normal, GARCH-$t$, and EWMA-$t$. The timing results come from the three XPET3 runs of the reproducibility check.
+During the replay, the engine saves the exact inputs that each model used at each forecast. The benchmark then feeds those same inputs again to a copy of each model's final fitted state, using the final time-of-day profile where applicable, so every model is timed on identical work. After a warm-up pass that is not timed, it measures 2,000,000 steps per model, timing batches of 1,000 and dividing the elapsed time by the batch size. It tests the models in a fixed order, Realized-CAViaR first, followed by EWMA-Normal, GARCH-$t$, and EWMA-$t$, which may affect the timings because earlier runs leave the processor's memory caches in a different state. The timing results come from the three XPET3 runs of the reproducibility check.
 
-The timed step updates the model state, calculates the quantile, and converts it to monetary VaR, with several variance updates possible if returns accumulate between forecasts. In the replay, the two EWMA variants share those variance updates, while the benchmark times each variant separately. Validation, feature construction, output writing, and daily fitting fall outside the timed step.
+The timed step updates the model state, calculates the quantile, and converts it to monetary VaR, and if prices were missing it may include several variance updates at once. In the replay, the two EWMA variants share those variance updates, while the benchmark times each variant separately. Validation, feature construction, output writing, and daily fitting fall outside the timed step.
 
 The state measurement counts the bytes of numeric data retained between forecasts, including the shared time-of-day profile for each volatility model. The calibration timers include preparation within each fit, so the EWMA-$t$ time includes the shared EWMA fit and the tail fit. The time-of-day profile is estimated once per calibration, outside the model timers.
 
@@ -955,27 +957,31 @@ One experiment replays a faulty simulated feed with missing bars, duplicated and
 \caption{Faults applied to the reference archives.}
 \label{tab:fault-scenarios}
 \small
-\begin{tabular}{@{}l>{\raggedright\arraybackslash}p{0.54\textwidth}l@{}}
+\begin{tabular}{@{}l>{\raggedright\arraybackslash}p{0.46\textwidth}rr@{}}
 \toprule
-Fault & Change to the archive & Dose alone \\
+ & & \multicolumn{2}{c}{Dose} \\
+\cmidrule(l){3-4}
+Fault & Change to the archive & Alone & Combined \\
 \midrule
-Missing rows & Rows removed at random & 1\% of rows \\
-Halted stock & One stock with no rows for a whole session & 3 sessions \\
-Truncated session & All rows stop 2 hours before the close & 3 sessions \\
-Frozen quote & Last close repeated for 10 bars, with zero volume & 3 episodes \\
-Bad ticks & A close 5--10\% off, with the next bar correct & 10 closes \\
-Invalid values & Zero, negative, or empty close, or nonnumeric volume & 0.5\% of rows \\
-Duplicated rows & A row delivered twice in succession & 2\% of rows \\
-Out-of-order rows & A row moved after rows of a later bar & About 0.6\% of rows \\
-Delayed rows & A row moved 2--4 bars later, within the session & 0.5\% of rows \\
+Missing rows & Rows removed at random & 1\% & 1\% \\
+Halted stock & One stock with no rows for a whole session & 3 sessions & 3 sessions \\
+Truncated session & All rows stop 2 hours before the close & 3 sessions & 3 sessions \\
+Frozen quote & Last close repeated for 10 bars, with zero volume & 3 episodes & 3 episodes \\
+Bad ticks & A close 5--10\% off, with the next bar correct & 10 closes & 10 closes \\
+Invalid values & Zero, negative, or empty close, or nonnumeric volume & 0.5\% & 0.2\% \\
+Duplicated rows & A row delivered twice in succession & 2\% & 0.5\% \\
+Out-of-order rows & A row moved after rows of a later bar & about 0.6\% & about 0.2\% \\
+Delayed rows & A row moved 2--4 bars later, within the session & 0.5\% & 0.2\% \\
 \bottomrule
 \end{tabular}
-\legend{Source: fault injection settings used in the replay. The combined scenario applies all nine faults, with lower rates for the last four.}
+\legend{Source: fault injection settings used in the replay. Alone gives the dose when a fault is applied by itself, and Combined the dose when all nine faults are applied together to the same archive. Percentages are shares of the rows in the archive. The combined scenario applies moderate doses of every fault, with smaller doses than alone for the last four.}
 \end{table}
 
-The comparison script reads \texttt{forecasts.csv} from each run into per-model lookup tables keyed by stock, issue time, and target time. Keys present in both tables give paired forecasts, while keys present in only one table identify forecasts issued on only one feed. Among pairs with positive reference VaR, it counts changes of more than 5\% relative to that value, such as a rise from BRL~100 to BRL~106. When the reference return is available, the script uses it to score both forecasts. It reads the status in \texttt{availability.csv} to count forecasts withheld because a price was on hold or model inputs were missing.
+The comparison script matches each forecast on the faulty feed with the one for the same model, stock, and interval on the original feed. Forecasts found on both feeds are paired, and a forecast found on only one is unpaired. Among paired forecasts with a positive reference VaR, since a relative change cannot be computed from zero, it counts changes of more than 5\% relative to that value, such as a rise from BRL~100 to BRL~106. When the reference return is available, the script uses it to score both forecasts. It reads the status in \texttt{availability.csv} to count forecasts withheld because a price was on hold or model inputs were missing.
 
-On the faulty simulated feed, forecasts issued on only one feed enter both the affected count and the total used to compute the share, which is compared with the 1\% benchmark. Under combined faults, the 10\% benchmark applies to eligible pairs, and the comparison reports unpaired forecasts separately. The faults applied one at a time have no benchmark, and their shares also use paired forecasts.
+On the faulty simulated feed, forecasts issued on only one feed enter both the affected count and the total used to compute the share, which is compared with the 1\% benchmark. Under combined faults, the 10\% benchmark applies to paired forecasts, and the comparison reports unpaired forecasts separately. The faults applied one at a time have no benchmark, and their shares also use paired forecasts.
+
+Screening can also delay the response to a large move that is genuine (NF5). For each of the two shocks built into the simulated market, the team therefore replayed the clean simulated market with and without screening, measuring the delay to each model's first screened forecast and comparing its VaR with the unscreened value at the same time.
 
 \section{Results and discussion}
 \label{sec:resultados}
