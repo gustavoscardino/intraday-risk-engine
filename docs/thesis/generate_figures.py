@@ -380,6 +380,59 @@ def replay_architecture():
     save(fig, "replay-architecture", svg_path=HERE.parent / "architecture" / "replay.svg")
 
 
+def replay_components():
+    """Static view: the parts of the replay, what they depend on, and the two price paths."""
+    fig, ax = diagram(452, 326)
+    width, height = 130, 30
+
+    def band(top, bottom, label, right=False):
+        ax.add_patch(FancyBboxPatch((4, top), 444, bottom - top, boxstyle="round,pad=0,rounding_size=4",
+                                    facecolor="#f7f9fa", edgecolor=GRID, linewidth=.8, zorder=0))
+        ax.text(442 if right else 10, top + 9, label, ha="right" if right else "left", va="center",
+                fontsize=8.5, style="italic", color="#5b6b75")
+
+    def dashed(*points):
+        ax.add_patch(FancyArrowPatch(path=PlotPath(points), arrowstyle="-|>", mutation_scale=10,
+                                    linewidth=1, linestyle=(0, (4, 3)), color=INK, zorder=2))
+
+    band(56, 218, "C++ replay, one process per stock")
+    band(256, 320, "Python scripts", right=True)
+
+    diagram_box(ax, 226, 24, 190, 30, "Price archive", "recorded prices or a faulty copy")
+    diagram_box(ax, 226, 82, 150, height, "Loader", "one price matrix per field")
+    diagram_box(ax, 80, 134, width, height, "Screening", "holds isolated jumps")
+    diagram_box(ax, 226, 134, width, height, "Input preparation", "returns and features")
+    diagram_box(ax, 372, 134, width, height, "Daily fit", "coefficients before the open")
+    diagram_box(ax, 372, 194, width, height, "Update and VaR", "at each 15-minute slot")
+    diagram_box(ax, 226, 194, width, height, "Logging", "forecasts, status, fits")
+    diagram_box(ax, 80, 194, width, height, "Observed returns", "from recorded prices", fill=PALE)
+    for x, label, detail in ((80, "Accuracy comparison", "runs stocks, scores, tests"),
+                             (226, "Fault comparison", "pairs clean and faulty runs"),
+                             (372, "Checks and figures", "causality, timing, plots")):
+        diagram_box(ax, x, 292, width, height, label, detail)
+
+    # Model path: screened prices feed preparation, fitting and updates.
+    diagram_arrow(ax, (226, 39), (226, 66))
+    diagram_arrow(ax, (151, 78), (80, 78), (80, 118))
+    diagram_arrow(ax, (145, 134), (160, 134))
+    diagram_arrow(ax, (291, 134), (306, 134))
+    diagram_arrow(ax, (372, 149), (372, 178))
+    diagram_arrow(ax, (282, 149), (316, 178))
+    diagram_arrow(ax, (307, 194), (292, 194))
+    # Scoring path: recorded prices, never screened, give the outcome each forecast is scored on.
+    diagram_arrow(ax, (151, 88), (10, 88), (10, 194), (14, 194), color=RUST)
+    diagram_arrow(ax, (145, 194), (160, 194), color=RUST)
+    ax.text(80, 164, "scoring path: not screened", ha="center", va="center", fontsize=8.5, color=RUST)
+    # Python reads the output files written by the replay.
+    dashed((226, 209), (226, 276))
+    dashed((226, 236), (80, 236), (80, 276))
+    dashed((226, 236), (372, 236), (372, 276))
+    ax.text(232, 228, "CSV output files", ha="left", va="center", fontsize=8.5, color=INK)
+    dashed((32, 277), (32, 219))
+    ax.text(37, 248, "launches\nthe replays", ha="left", va="center", fontsize=8, color=INK)
+    save(fig, "replay-components")
+
+
 def price_matrix_grid():
     width, height = 444, 142
     fig, ax = diagram(width, height)
@@ -489,5 +542,6 @@ if __name__ == "__main__":
     time_of_day_adjustment()
     shock_response()
     replay_architecture()
+    replay_components()
     price_matrix_grid()
     session_boundary()

@@ -614,7 +614,17 @@ CMake uses the same build definitions for the executable and its static librarie
 
 \subsection{Replay components}
 
-The replay follows one stock on a common 15-minute schedule for all four models. Each forecast gives the 1\% quantile of the next bar's return and the corresponding 99\% VaR in reais. Figure~\ref{fig:arquitetura-modulos} shows when the engine issues forecasts during a session and refits the models before the next open.
+Figure~\ref{fig:replay-components} shows the parts of the replay and the data each one uses. A Python script launches one C++ process per stock, and inside it the loader reads the price archive, either the recorded prices or a faulty copy, into one matrix per price field. From there the prices follow two separate paths. On the model path, screening holds isolated jumps, input preparation turns the screened prices into the returns and features each model needs, the daily fit sets each model's coefficients before the open, and the update step uses them to issue VaR at every 15-minute slot. On the scoring path, the observed return of each interval comes from the recorded prices and is never screened, so screening can change what the models see but not the outcome their forecasts are judged against. The logger writes the forecasts, their issuance status, and the daily fits to CSV files, which the Python scripts read to compare accuracy, pair clean and faulty runs, and produce the checks and figures.
+
+\begin{figure}[!htb]
+\centering
+\caption{Components of the single-stock replay and the two paths of the prices.}
+\label{fig:replay-components}
+\includegraphics[width=\linewidth]{media/replay-components.pdf}
+\legend{Source: project team. Blue arrows follow the model path and red arrows the scoring path, while dashed arrows connect the Python scripts with the replay.}
+\end{figure}
+
+The replay follows one stock on a common 15-minute schedule for all four models. Each forecast gives the 1\% quantile of the next bar's return and the corresponding 99\% VaR in reais. Whereas Figure~\ref{fig:replay-components} shows what each part does, Figure~\ref{fig:arquitetura-modulos} shows when the engine runs them, issuing forecasts during a session and refitting the models before the next open.
 
 The models share the issue time, target close, and observed return, so the replay stores those values once per interval in a \texttt{Forecast} record. Matching slots in the four-element arrays \texttt{quantile} and \texttt{var} store each model's return quantile and monetary VaR. The \texttt{ReplayResult} structure holds these records in \texttt{forecasts} and keeps one record per session in \texttt{calibrations}, with the training dates, coefficients, fit status, and time the fit takes effect.
 
@@ -642,7 +652,7 @@ The matrices contain rows for the times found in the CSV. The replay places the 
 \legend{Source: illustrative closing prices for two hypothetical stocks, AAA3 and BBB3.}
 \end{figure}
 
-The replay scores forecasts with the recorded prices and checks a separate copy for model inputs (Section~\ref{sec:feed-controls}). It computes log returns for each series using the session open for the first bar and the preceding scheduled close thereafter. The missing closes leave AAA3 without a scoring return at 10:15 or 10:30, and the return at 10:45 is also missing because it needs the 10:30 close. Scoring can resume at 11:00, using the observed closes at 10:45 and 11:00.
+The replay scores forecasts with the recorded prices and checks a separate copy for model inputs, following the two paths of Figure~\ref{fig:replay-components} (Section~\ref{sec:feed-controls}). It computes log returns for each series using the session open for the first bar and the preceding scheduled close thereafter. The missing closes leave AAA3 without a scoring return at 10:15 or 10:30, and the return at 10:45 is also missing because it needs the 10:30 close. Scoring can resume at 11:00, using the observed closes at 10:45 and 11:00.
 
 \subsection{Before the open and after each bar} \label{sec:before-open}
 
