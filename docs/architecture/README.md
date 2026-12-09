@@ -12,10 +12,10 @@ The three evaluation criteria use different measurements. Forecast accuracy uses
 
 [Mermaid source](evaluation.mmd) · [Comparison results](../../evaluation/comparison/) · [Thesis, Chapters 3 and 4](../thesis/main.pdf)
 
-The replay SVG and thesis Figure 5 come from the same generator. To regenerate just that diagram, run this from the repository root.
+The component and replay loop SVGs share a generator with thesis Figures 5 and 6. To regenerate both diagrams, run this from the repository root.
 
 ```sh
-uv run --with matplotlib --with scipy python -c 'import runpy; runpy.run_path("docs/thesis/generate_figures.py")["replay_architecture"]()'
+uv run --with matplotlib --with scipy python -c 'import runpy; figures = runpy.run_path("docs/thesis/generate_figures.py"); figures["replay_components"](); figures["replay_architecture"]()'
 ```
 
 To regenerate the evaluation diagram, run the Mermaid CLI in this directory.

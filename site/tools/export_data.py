@@ -70,7 +70,7 @@ def main():
         "xpet3_cost": typed(rows(comp / "xpet3_cost.csv")),
     })
 
-    for name in ("replay.svg", "evaluation.svg"):
+    for name in ("replay-components.svg", "replay.svg", "evaluation.svg"):
         shutil.copyfile(REPO / "docs" / "architecture" / name, ASSETS / name)
         print(f"  assets/{name}")
 

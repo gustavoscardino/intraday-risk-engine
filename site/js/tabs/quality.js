@@ -78,10 +78,10 @@ export function render() {
         <th class="num">Issuance delay (min)</th><th class="num">Ratio at shock</th><th class="num">Ratio at first forecast</th><th class="num">Time to 95% (min)</th></tr></thead>
         <tbody>${shocks}</tbody></table></div></div>
     </section>
-    <section class="page-section">
+    <section class="page-section" id="quality-diagrams">
       <h2>${t('q.diagrams')}</h2>
       <div class="diagram-list">
-        ${['replay', 'evaluation'].map((diagram) => `<details class="card" data-diagram="${diagram}" ${openDiagrams.has(diagram) ? 'open' : ''}>
+        ${['replay-components', 'replay', 'evaluation'].map((diagram) => `<details class="card" data-diagram="${diagram}" ${openDiagrams.has(diagram) ? 'open' : ''}>
           <summary>${t(`q.diagram.${diagram}`)}</summary>
           <p class="small"><a href="assets/${diagram}.svg" target="_blank" rel="noopener">${t('q.diagram.open')}</a></p>
           <img class="diagram" src="assets/${diagram}.svg" alt="${escapeHtml(t(`q.diagram.${diagram}.alt`))}">

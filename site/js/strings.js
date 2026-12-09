@@ -184,6 +184,8 @@ export const STRINGS = {
   'q.lead': 'See what the replay times, how it responds to faulty prices and genuine shocks, and how its components fit together.',
   'q.diagrams': 'Replay and evaluation diagrams',
   'q.diagram.open': 'Open full-size diagram',
+  'q.diagram.replay-components': 'Replay components and data paths',
+  'q.diagram.replay-components.alt': 'The replay prepares model inputs from a copy of the prices that can be screened and calculates observed returns from the prices as loaded. The logger writes forecasts, issuance status, observed returns, and daily fits to CSV files for the Python evaluation scripts. The fault comparison scores paired forecasts against reference returns.',
   'q.diagram.replay': 'Forecast and calibration loops',
   'q.diagram.replay.alt': 'The single-stock replay fits the models before the open, updates them and records VaR at each 15-minute slot, refits at the next session, and writes CSVs at the end.',
   'q.diagram.evaluation': 'Three evaluation criteria',
