@@ -280,8 +280,8 @@ button.btn:disabled { opacity: .55; cursor: progress; }
 }
 .research-masthead h1 span { display: block; margin-top: .24em; color: var(--ink-2); font-size: .64em; letter-spacing: -.028em; line-height: 1.16; }
 .research-byline { color: var(--ink-2); font: 18px/1.55 var(--serif); margin-bottom: 17px; }
-.research-navigation, .research-actions, .research-links { display: flex; flex-wrap: wrap; align-items: center; }
-.research-navigation { gap: 8px 24px; }
+.research-navigation { display: grid; gap: 4px; }
+.research-actions, .research-links { display: flex; flex-wrap: wrap; align-items: center; }
 .research-actions { gap: 8px; }
 .research-actions .btn { display: inline-flex; align-items: center; justify-content: center; min-height: 44px; text-align: center; text-decoration: none; }
 .research-actions .btn.secondary { background: var(--card); color: var(--ink); border-color: var(--line); }
@@ -445,7 +445,6 @@ button.btn:disabled { opacity: .55; cursor: progress; }
   #tab-overview .research-abstract { display: block; margin-top: 24px; }
   .research-masthead h1 { font-size: clamp(32px, 9vw, 49px); text-wrap: balance; }
   .research-byline span { display: inline-block; max-width: 100%; }
-  .research-navigation { display: grid; gap: 4px; }
   .research-actions { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr); align-items: stretch; }
   .research-actions .btn { font-size: 13px; padding-inline: 7px; }
   .research-actions .btn.secondary { grid-column: 1 / -1; }
