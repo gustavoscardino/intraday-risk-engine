@@ -2,7 +2,7 @@
 
 This capstone studies how accurately four models forecast 99% Value at Risk (VaR) for the next 15 minutes, how much they cost to run, and how their forecasts change when price records contain faults. The C++20 engine replays recorded prices for one stock at a time. It compares **EWMA-Normal, EWMA-t, GARCH-t, and Realized-CAViaR** on the same return targets, beginning at the market open.
 
-[Explore the project website](https://intraday-risk-engine-dashboard.vercel.app/) · [GitHub Pages backup](https://gustavoscardino.github.io/intraday-risk-engine/) · [Read the thesis (PDF)](docs/thesis/main.pdf) · [View the final presentation (PowerPoint)](docs/presentation/Intraday_Value_at_Risk_Final_Presentation.pptx)
+[Explore the project website](https://intraday-risk-engine-dashboard.vercel.app/) · [GitHub Pages backup](https://gustavoscardino.github.io/intraday-risk-engine/) · [Read the thesis (PDF)](docs/thesis/main.pdf) · [View the final presentation (PDF)](docs/presentation/Apresentacao_PCS3860_QUADRIMESTRAL_2026_Grupo_C17.pdf) · [Editable presentation (PowerPoint)](docs/presentation/Apresentacao_PCS3860_QUADRIMESTRAL_2026_Grupo_C17.pptx)
 
 ## What the study found
 

@@ -122,14 +122,19 @@ export function render() {
     <header class="research-masthead">
       <p class="research-affiliation">${t('ov.affiliation')}</p>
       <h1>${t('ov.title')} <span>${t('ov.subtitle')}</span></h1>
-      <p class="research-byline">Gabriel Corteletti Prezotti Palassi, Gustavo Hess Vaz de Lima, Gustavo Scardino</p>
-      <nav class="research-links" aria-label="${escapeHtml(t('ov.contents'))}">
-        <a class="btn" href="assets/thesis.pdf" download="intraday-value-at-risk-thesis.pdf">${t('ov.download')}</a>
-        <a class="btn secondary" href="${REPOSITORY_URL}" target="_blank" rel="noopener">${t('ov.repository')}</a>
-        <a href="#overview/methodology">${t('ov.method')}</a>
-        <a href="#overview/results">${t('ov.findings')}</a>
-        <a href="#replay">${t('ov.replay')}</a>
-      </nav>
+      <p class="research-byline"><span>Gabriel Corteletti Prezotti Palassi,</span> <span>Gustavo Hess Vaz de Lima,</span> <span>Gustavo Scardino</span></p>
+      <div class="research-navigation">
+        <div class="research-actions">
+          <a class="btn" href="assets/thesis.pdf" download="intraday-value-at-risk-thesis.pdf">${t('ov.download')}</a>
+          <a class="btn" href="assets/presentation.pdf" download="intraday-value-at-risk-presentation.pdf">${t('ov.download.presentation')}</a>
+          <a class="btn secondary" href="${REPOSITORY_URL}" target="_blank" rel="noopener">${t('ov.repository')}</a>
+        </div>
+        <nav class="research-links" aria-label="${escapeHtml(t('ov.contents'))}">
+          <a href="#overview/methodology">${t('ov.method')}</a>
+          <a href="#overview/results">${t('ov.findings')}</a>
+          <a href="#replay">${t('ov.replay')}</a>
+        </nav>
+      </div>
     </header>
 
     <section class="overview-section research-abstract" aria-labelledby="overview-abstract">
