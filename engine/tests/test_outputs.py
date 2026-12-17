@@ -160,6 +160,9 @@ def main():
         run(exe, data, root / "daily", "--refit", "daily")
         daily = verify_output(root / "daily", 100000, 0.99)
         verify_fit(root / "daily", history, 0.99)
+        reordered = run(exe, data, root / "reordered", "--refit", "daily", "--benchmark-order", "3210")
+        assert reordered == daily
+        assert {r["model"] for r in rows(root / "reordered" / "benchmark.csv")} == MODELS
         opening = daily[0]
         assert int(opening["forecast_time"]) % 86400 == 10 * 3600
         idx = sorted(history).index(int(opening["target_time"]))
@@ -242,6 +245,7 @@ def main():
             ("--diurnal", "maybe"),
             ("--exposure", "nan"),
             ("--window-days", "4x"),
+            ("--benchmark-order", "1102"),
             ("--unknown", "1"),
         ]:
             proc = subprocess.run(

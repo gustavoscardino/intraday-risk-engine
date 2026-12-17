@@ -23,6 +23,8 @@ struct ReplayConfig {
     // Model-stage latency is timed over batches of this many updates (clock resolution).
     std::size_t benchmark_batch = 1000, benchmark_min_updates = 2000000;
     caviar::FitOptions fit_options;
+    std::array<std::size_t, model::Count> benchmark_order{
+        model::Caviar, model::EwmaNormal, model::GarchT, model::EwmaT};
 };
 
 struct Forecast {

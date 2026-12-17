@@ -485,16 +485,19 @@ private:
     std::vector<BenchStats> benchmark() const {
         std::vector<BenchStats> bench(cfg.compare ? static_cast<std::size_t>(model::Count) : 1);
         const std::size_t ops = result.forecasts.size();
-        caviar::Filter filter = *caviar;
-        bench[model::Caviar] = time_batches(
-            caviar_updates.size(), cfg.benchmark_batch, cfg.benchmark_min_updates, [&](std::size_t i) {
+        auto measure_caviar = [&] {
+            caviar::Filter filter = *caviar;
+            return time_batches(caviar_updates.size(), cfg.benchmark_batch,
+                                cfg.benchmark_min_updates, [&](std::size_t i) {
                 const auto& row = caviar_updates[i]->observation;
                 return position_var(cfg.exposure,
                                     filter.update(row.aggregate_return, row.realized_variance));
             });
-
-        if (!cfg.compare)
+        };
+        if (!cfg.compare) {
+            bench[model::Caviar] = measure_caviar();
             return bench;
+        }
 
         struct Return {
             std::int64_t confirmed;
@@ -535,15 +538,28 @@ private:
         auto update_ewma = [](BaselineState& state, double r) {
             state.variance = ewma::update_variance(state.variance, r, state.lambda);
         };
-        bench[model::EwmaNormal] = measure(update_ewma, [&](const BaselineState& state, double scale) {
-            return state.ewma_quantile(normal_tail, scale);
-        });
-        bench[model::GarchT] = measure(
-            [](BaselineState& state, double r) { state.garch.update(r); },
-            [](const BaselineState& state, double scale) { return state.garch_quantile(scale); });
-        bench[model::EwmaT] = measure(update_ewma, [](const BaselineState& state, double scale) {
-            return state.ewma_quantile(state.ewma_t_tail, scale);
-        });
+        for (const auto m : cfg.benchmark_order) {
+            switch (m) {
+            case model::Caviar:
+                bench[m] = measure_caviar();
+                break;
+            case model::EwmaNormal:
+                bench[m] = measure(update_ewma, [&](const BaselineState& state, double scale) {
+                    return state.ewma_quantile(normal_tail, scale);
+                });
+                break;
+            case model::GarchT:
+                bench[m] = measure(
+                    [](BaselineState& state, double r) { state.garch.update(r); },
+                    [](const BaselineState& state, double scale) { return state.garch_quantile(scale); });
+                break;
+            case model::EwmaT:
+                bench[m] = measure(update_ewma, [](const BaselineState& state, double scale) {
+                    return state.ewma_quantile(state.ewma_t_tail, scale);
+                });
+                break;
+            }
+        }
         return bench;
     }
 

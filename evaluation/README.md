@@ -36,8 +36,11 @@ After building, run the following commands. On Windows, substitute the path to
 python3 evaluation/tools/compare_feed_faults.py --binary build/engine/realized_caviar \
   --out evaluation/results/comparison/feed_faults.csv
 python3 evaluation/tools/check_replay.py --binary build/engine/realized_caviar \
-  --timing-out evaluation/results/comparison/xpet3_cost.csv \
+  --timing-out evaluation/results/comparison/repeatability_cost.csv \
   --shocks-out evaluation/results/comparison/shock_response.csv
+python3 evaluation/tools/collect_cost.py --binary build/engine/realized_caviar \
+  --out evaluation/results/comparison
+python3 evaluation/tools/paired_inference.py evaluation/results/comparison
 ```
 
 [compare_feed_faults.py](tools/compare_feed_faults.py) builds temporary faulty feeds and
@@ -48,6 +51,30 @@ synthetic feed and a reproducible copy of the B3 archive with the same fault set
 [check_replay.py](tools/check_replay.py) tests repeatability, changes future prices at
 three cutoffs, measures XPET3 costs and compares screened and unscreened forecasts at
 two scripted shocks. Timing varies across machines and runs.
+
+[collect_cost.py](tools/collect_cost.py) runs XPET3 sequentially in 41 fresh
+processes. The published Linux run used `taskset -c 4` before the Python command.
+The script randomizes update order with seed 2026 and checks that non-timing
+outputs match. The order column uses 0 for Realized-CAViaR, 1 for EWMA-Normal,
+2 for GARCH-t and 3 for EWMA-t. Daily fits retain the engine's original order.
+
+[paired_inference.py](tools/paired_inference.py) also works directly on
+`evaluation/comparison` to reproduce the statistics from the saved measurements.
+To collect only the fixed and combined fault scenarios, pass `--benchmarks-only`
+to the feed comparison with a separate output path. It writes daily counts next
+to that file. Running the full comparison produces the same daily counts.
+
+The paired bootstrap uses 10,000 draws (seed 2026). It resamples whole runs for
+update times and circular five-session blocks for fits and fault rates. All
+models use the same sampled indices. For fits each draw uses the same dates in
+every run, then takes the median of the run medians. Feed draws pool counts
+before division and keep stocks together. Inference is conditional on the
+recorded faults. Withholding uses reference forecasts as the denominator.
+Each gap is model A minus B. The interval uses the 2.5th and 97.5th percentiles
+before adjustment. The two-sided p-value counts absolute centered draws at
+least as large as the absolute observed gap, adding one to numerator and
+denominator. Holm adjusts the six pairs within each metric, dataset and scenario.
+Identical zero withholding rates give a constant zero gap and p = 1.
 
 [replay.py](tools/replay.py) holds the common replay settings, command invocation and CSV helpers.
 
@@ -64,7 +91,10 @@ two scripted shocks. Timing varies across machines and runs.
 | `by_hour.csv` | exceptions per hour of the target start, pooled over the stocks |
 | `diebold_mariano.csv` | every pair of models, per stock and pooled: mean pinball-loss difference, DM statistic, p-value and Holm-adjusted p-value |
 | `feed_faults.csv` | matched counts and forecast availability on clean and degraded records |
-| `xpet3_cost.csv` | three XPET3 benchmark runs for model-stage and daily fit timings |
+| `xpet3_cost.csv` | 41 XPET3 benchmark runs for model-stage and daily fit timings |
+| `daily_cost.csv` | fitting times by XPET3 session, model and run |
+| `daily_faults.csv` | session totals for both NF4 scenarios, indexed by exchange-local day since 1970-01-01 |
+| `paired_inference.csv` | paired timing gaps (ns or ms) and affected and withheld gaps (percentage points), with intervals and raw and adjusted p-values |
 
 Diebold-Mariano tests whether two models have the same expected pinball loss,
 with a Newey-West variance (Bartlett weights, lag `4 (n/100)^(2/9)`); p-values

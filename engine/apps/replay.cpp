@@ -1,5 +1,6 @@
 #include "risk/replay.hpp"
 
+#include <algorithm>
 #include <cmath>
 #include <filesystem>
 #include <fstream>
@@ -49,6 +50,7 @@ int main(int argc, char** argv) {
                     << "  --caviar-only            disable matched EWMA/GARCH comparison\n"
                     << "  --no-jump-filter         shared mode: let every isolated price jump into the models\n"
                     << "  --session-only           reference replay with same-session features and matched issuance\n"
+                    << "  --benchmark-order 0123   update timing order (0 CAViaR, 1 EWMA-N, 2 GARCH-t, 3 EWMA-t)\n"
                     << "  --prices FILE            alternate 15-minute price CSV\n";
                 return 0;
             }
@@ -66,12 +68,19 @@ int main(int argc, char** argv) {
             }
             if (arg != "--prices" && arg != "--data" && arg != "--ticker" && arg != "--window-days" &&
                 arg != "--out" && arg != "--refit" && arg != "--exposure" && arg != "--confidence" &&
-                arg != "--lambda" && arg != "--diurnal")
+                arg != "--lambda" && arg != "--diurnal" && arg != "--benchmark-order")
                 throw std::invalid_argument("unknown option: " + arg);
             if (i + 1 >= argc)
                 throw std::invalid_argument("incomplete option: " + arg);
             const std::string value = argv[++i];
-            if (arg == "--prices")
+            if (arg == "--benchmark-order") {
+                auto sorted = value;
+                std::sort(sorted.begin(), sorted.end());
+                if (sorted != "0123")
+                    throw std::invalid_argument("--benchmark-order requires a permutation of 0123");
+                for (std::size_t j = 0; j < value.size(); ++j)
+                    cfg.benchmark_order[j] = static_cast<std::size_t>(value[j] - '0');
+            } else if (arg == "--prices")
                 prices = value;
             else if (arg == "--data")
                 dataset = value;

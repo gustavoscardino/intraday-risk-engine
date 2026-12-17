@@ -86,16 +86,23 @@ def loss(error, tau):
     return error * (tau - (error < 0))
 
 
-def session_bootstrap(blocks, draws=10000, width=5):
-    """Circular moving-block bootstrap of session totals. Stocks and bars stay together."""
+def bootstrap_indices(n, draws, width):
+    """Circular blocks in observation order, with the last block truncated to length n."""
+    if min(n, draws, width) < 1:
+        raise ValueError("bootstrap requires observations, draws and a positive block width")
     rng = random.Random(2026)
-    n = len(blocks)
-    sims = []
     for _ in range(draws):
         indices = []
         while len(indices) < n:
             start = rng.randrange(n)
             indices.extend((start + j) % n for j in range(min(width, n - len(indices))))
+        yield indices
+
+
+def session_bootstrap(blocks, draws=10000, width=5):
+    """Circular moving-block bootstrap of session totals. Stocks and bars stay together."""
+    sims = []
+    for indices in bootstrap_indices(len(blocks), draws, width):
         sims.append(sum(blocks[i][0] for i in indices) / sum(blocks[i][1] for i in indices))
     sims.sort()
     return sims[int(draws * 0.025)], sims[int(draws * 0.975)]

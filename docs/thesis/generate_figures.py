@@ -216,7 +216,7 @@ def computational_cost():
     data = rows("xpet3_cost.csv")
     maxima = []
     for ax, key, fmt, color in (
-        (update, "mean_ns", "%.1f", BLUE), (fit, "median_fit_ms", "%.3f", RUST),
+        (update, "mean_ns", "%.2f", BLUE), (fit, "median_fit_ms", "%.3f", RUST),
     ):
         values = [median(float(r[key]) for r in data if r["model"] == m) for m in MODELS]
         maxima.append(max(values))

@@ -192,7 +192,7 @@ export const STRINGS = {
   'q.diagram.evaluation': 'Three evaluation criteria',
   'q.diagram.evaluation.alt': 'Forecast accuracy uses common observed returns, update timing uses prepared inputs, and the fault evaluation compares reference and degraded forecasts and counts forecasts issued on only one feed.',
   'q.cost': 'Computational cost',
-  'q.cost.note': 'The table summarizes three native runs on the simulated stock XPET3. Forecast times cover state updates, return thresholds, and conversion to monetary VaR with prepared inputs. Daily fits were timed separately.',
+  'q.cost.note': 'The table summarizes 41 native runs on the simulated stock XPET3. Forecast times cover state updates, return thresholds, and conversion to monetary VaR with prepared inputs. Daily fits were timed separately.',
   'q.cost.update': 'Mean forecast step (ns)',
   'q.cost.fit': 'Median daily fit (ms)',
   'q.robust': 'Resilience to price feed faults',

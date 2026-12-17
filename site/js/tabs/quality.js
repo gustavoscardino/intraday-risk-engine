@@ -21,7 +21,7 @@ function costRows() {
   return models.map((model) => {
     const runs = evaluation.xpet3_cost.filter((row) => row.model === model);
     return `<tr><td>${escapeHtml(model)}</td>
-      <td class="num">${fmt.num(median(runs.map((row) => row.mean_ns)), 1)}</td>
+      <td class="num">${fmt.num(median(runs.map((row) => row.mean_ns)), 2)}</td>
       <td class="num">${fmt.num(median(runs.map((row) => row.median_fit_ms)), 3)}</td></tr>`;
   }).join('');
 }

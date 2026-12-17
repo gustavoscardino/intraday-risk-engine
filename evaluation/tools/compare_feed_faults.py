@@ -4,6 +4,7 @@ import argparse
 import math
 import subprocess
 import sys
+from collections import Counter, defaultdict
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from tempfile import TemporaryDirectory
@@ -41,6 +42,27 @@ def replay(binary, work, dataset, scenario, prices, ticker):
         key = (ticker, row["forecast_time"], row["target_time"])
         opportunities[row["model"]][key] = row["status"]
     return dataset, scenario, forecasts, opportunities
+
+
+def session_counts(dataset, scenario, model, clean, faulty, availability):
+    """Preserve the NF4 denominators and all stocks together on each trading day."""
+    days = defaultdict(Counter)
+    for key in availability:
+        day = days[int(key[1]) // 86400]
+        if key in clean:
+            day["reference"] += 1
+            if key not in faulty:
+                day["withheld"] += 1
+            elif clean[key][0] > 0:
+                day["comparable"] += 1
+                day["shifted"] += abs(faulty[key][0] / clean[key][0] - 1) > 0.05
+        elif key in faulty:
+            day["extra"] += 1
+    for date, counts in sorted(days.items()):
+        unpaired = counts["withheld"] + counts["extra"] if scenario == "faulty_feed" else 0
+        yield dict(dataset=dataset, scenario=scenario, model=model, day=date,
+                   affected=counts["shifted"] + unpaired, eligible=counts["comparable"] + unpaired,
+                   withheld=counts["withheld"], reference=counts["reference"])
 
 
 def summarize(dataset, scenario, model, clean, faulty, availability):
@@ -86,7 +108,10 @@ def main():
     parser.add_argument("--binary", type=Path, required=True, help="Release replay executable")
     parser.add_argument("--jobs", type=int, default=4)
     parser.add_argument("--out", type=Path, required=True, help="destination CSV")
+    parser.add_argument("--benchmarks-only", action="store_true",
+                        help="run just the fixed and combined scenarios for paired inference")
     args = parser.parse_args()
+    individual = () if args.benchmarks_only else INDIVIDUAL
     with TemporaryDirectory(prefix="matched-feed-faults-") as temporary:
         work = Path(temporary)
         subprocess.run(
@@ -94,7 +119,7 @@ def main():
                 sys.executable,
                 str(ROOT / "data/tools/inject_faults.py"),
                 "--only",
-                ",".join(("everything", "faulty_feed", *INDIVIDUAL)),
+                ",".join(("everything", "faulty_feed", *individual)),
                 "--out",
                 str(work / "feeds"),
             ],
@@ -104,7 +129,7 @@ def main():
             dataset: {
                 "clean": DATA / dataset / "prices_15m.csv",
                 "combined": work / "feeds" / dataset / "everything" / "prices_15m.csv",
-                **{name: work / "feeds" / dataset / name / "prices_15m.csv" for name in INDIVIDUAL},
+                **{name: work / "feeds" / dataset / name / "prices_15m.csv" for name in individual},
             }
             for dataset in DATASETS
         }
@@ -145,7 +170,20 @@ def main():
         if scenario != "clean"
         for model in MODELS
     ]
+    daily = []
+    for row in rows:
+        dataset, scenario, model = row["dataset"], row["scenario"], row["model"]
+        if scenario not in ("combined", "faulty_feed"):
+            continue
+        counts = list(session_counts(dataset, scenario, model, series[dataset, "clean"][model],
+                                     series[dataset, scenario][model], availability[dataset, scenario][model]))
+        unpaired = row["clean_only"] + row["faulty_only"] if scenario == "faulty_feed" else 0
+        totals = [sum(d[k] for d in counts) for k in ("affected", "eligible", "withheld", "reference")]
+        if totals != [row["shifted"] + unpaired, row["comparable"] + unpaired, row["clean_only"], row["clean"]]:
+            raise ValueError(f"Daily counts disagree with totals for {dataset}/{scenario}/{model}")
+        daily.extend(counts)
     write_csv(args.out, rows)
+    write_csv(args.out.with_name("daily_faults.csv"), daily)
 
 
 if __name__ == "__main__":

@@ -67,7 +67,7 @@ def main():
     write("evaluation.json", {
         "feed_faults": typed(rows(comp / "feed_faults.csv")),
         "shock_response": typed(rows(comp / "shock_response.csv")),
-        "xpet3_cost": typed(rows(comp / "xpet3_cost.csv")),
+        "xpet3_cost": typed([{k: v for k, v in r.items() if k != "order"} for r in rows(comp / "xpet3_cost.csv")]),
     })
 
     for name in ("replay-components.svg", "replay.svg", "evaluation.svg"):
