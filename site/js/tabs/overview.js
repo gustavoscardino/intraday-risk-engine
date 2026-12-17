@@ -70,8 +70,8 @@ function findings(results) {
     },
     {
       key: 'cost',
-      number: `${fmt.num(caviar.update, 1)} ns`,
-      body: t('ov.cost.body', { fit: fmt.num(caviar.fit, 1) }),
+      number: `${fmt.num(caviar.update, 2)} ns`,
+      body: t('ov.cost.body', { fit: fmt.num(caviar.fit, 3) }),
       detail: t('ov.cost.detail', { bytes: fmt.int(caviar.state) }),
       href: '#quality/cost',
     },
@@ -88,8 +88,8 @@ function findings(results) {
 function scorecard(results) {
   const metrics = [
     { key: 'loss', value: (row) => row.mean_pinball, format: (value) => fmt.num(value * 1e4, 3) },
-    { key: 'update', value: (row) => row.update, format: (value) => fmt.num(value, 1) },
-    { key: 'fit', value: (row) => row.fit, format: (value) => fmt.num(value, 2) },
+    { key: 'update', value: (row) => row.update, format: (value) => fmt.num(value, 2) },
+    { key: 'fit', value: (row) => row.fit, format: (value) => fmt.num(value, 3) },
     { key: 'faults', value: (row) => row.affected, format: (value) => fmt.pct(value, 2) },
   ].map((metric) => ({ ...metric, minimum: Math.min(...results.map(metric.value)) }));
   return `<div class="card overview-scorecard">

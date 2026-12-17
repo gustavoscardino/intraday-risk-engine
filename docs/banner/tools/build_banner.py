@@ -123,38 +123,34 @@ ACCURACY_TEXT = [
     (" had higher forecast loss than GARCH-t in the full-session B3 comparison.", {}),
 ]
 ROBUST_MEASURE = [
-    ("What we measure: ", {"bold": True}),
-    ("each stock is replayed twice, on the clean feed and on a copy with injected faults (missing, "
-     "duplicated, out-of-order, frozen and wrong prices). A forecast is affected when its VaR moves "
-     "more than 5%.", {}),
+    ("Affected forecasts. ", {"bold": True}),
+    ("We count pairs whose VaR changed by more than 5% from a positive reference value. For fixed faults we also count forecasts issued on only one feed.", {}),
 ]
-ROBUST_CAPTION = ("Share of affected forecasts per model. Dashed lines: tolerance (1% for the faulty synthetic "
-                  "feed, 10% for combined faults).")
+ROBUST_CAPTION = ("Dashed lines mark the limits for fixed faults (1%) and combined faults (10%) in both datasets.")
 ROBUST_TEXT = [
-    ("What we found: ", {"bold": True}),
-    ("faults changed many VaR values, beyond the tolerance for every model: 14% of paired B3 forecasts for ", {}),
-    ("GARCH-t", {"bold": True, "color": BLUE}), (", the most stable, and 27% for ", {}),
+    ("Combined B3 faults. ", {"bold": True}),
+    ("Faults affected 14% of paired forecasts for ", {}),
+    ("GARCH-t", {"bold": True, "color": BLUE}), (", significantly fewer than for either EWMA model or ", {}),
     ("Realized-CAViaR", {"bold": True, "color": RUST}),
-    (", the least.", {}),
+    (" (27%).", {}),
 ]
 # Who wins what: B3 loss, model-stage update, median daily fit, B3 combined-fault share
 SCORECARD_HEADER = ["Model", "B3 loss (bp)", "Update (ns)", "Fit (ms)", "Faulty feed"]
 SCORECARD_ROWS = [
     # a trailing "^" marks the best value in the column (printed in bold, the "^" is dropped)
-    ("EWMA-Normal", BLUE, ["1.324", "20.4", "0.08^", "17.6%"]),
-    ("EWMA-t", BLUE, ["1.298", "20.3", "0.19", "18.0%"]),
-    ("GARCH-t", BLUE, ["1.242^", "19.9", "1.29", "14.3%^"]),
-    ("Realized-CAViaR", RUST, ["1.508", "10.8^", "22.04", "26.8%"]),
+    ("EWMA-Normal", BLUE, ["1.324", "13.77", "0.079^", "17.6%"]),
+    ("EWMA-t", BLUE, ["1.298", "13.73", "0.187", "18.0%"]),
+    ("GARCH-t", BLUE, ["1.242^", "15.87", "1.113", "14.3%^"]),
+    ("Realized-CAViaR", RUST, ["1.508", "10.65^", "21.866", "26.8%"]),
 ]
 SCORECARD_COLS = [9.85, 5.75, 5.75, 5.75, 5.75]
 SCORECARD_PT, SCORECARD_ROW_H, SCORECARD_HEAD_H = 22, 1.2, 1.3
-SCORECARD_NOTE = ("Bold: best in each column. Fit: median "
-                  "daily refit. Faulty feed: B3 forecasts whose VaR moved more than 5% under combined faults.")
+SCORECARD_NOTE = ("Bold marks the lowest value in each column. The last column shows the share of affected B3 forecast pairs under combined faults.")
 CONCLUSION_TEXT = [
     ("Realized-CAViaR", {"bold": True, "color": RUST}),
-    (" updates fastest but is the most fault-sensitive; ", {}),
+    (" had the highest affected share in all four tests. ", {}),
     ("GARCH-t", {"bold": True, "color": BLUE}),
-    (" is the most accurate and the least affected by combined B3 faults.", {}),
+    (" had the lowest mean loss and was least affected by combined B3 faults.", {}),
 ]
 RIGHT_SECTION_GAP = 0.8
 STAT_H, STAT_NUM_PT, STAT_LABEL_PT, STAT_PAD = 3.6, 38, 18, 0.2   # highlight cards (cm / pt)
@@ -558,13 +554,12 @@ def right_column(s):
 
     y = header(s, x, y, "Computational cost")
     y = figure(s, fx, y, fw, "computational-cost",
-               "Mean time per forecast step and median daily fit on one simulated stock (XPET3).",
+               "Medians across 41 XPET3 runs. Each run reports the mean step time and median daily fit.",
                "Model-stage time per forecast in nanoseconds and daily calibration time in milliseconds per model.")
     y += 0.4
     y = rich_block(s, x, y, w, [
         [("Realized-CAViaR", {"bold": True, "color": RUST}),
-         (" updates fastest (10.8 ns, 40 bytes of state) but takes longest to refit (22.0 ms). "
-          "All four are far within a 15-minute budget.", {})],
+         (" updated fastest but took longest to refit. Only the EWMA update gap fell short of significance (adjusted p = 0.052).", {})],
     ])
     y += RIGHT_SECTION_GAP
 

@@ -58,6 +58,7 @@ export function render() {
       <div class="card"><div class="table-wrap" tabindex="0" role="region" aria-labelledby="quality-cost-title"><table class="compact-table"><thead><tr><th>${t('tbl.model')}</th>
         <th class="num">${t('q.cost.update')}</th><th class="num">${t('q.cost.fit')}</th></tr></thead>
         <tbody>${costRows()}</tbody></table></div></div>
+      <p class="small">${t('q.cost.tests')}</p>
     </section>
     <section class="page-section" id="quality-faults">
       <h2 id="quality-faults-title">${t('q.robust')}</h2>
