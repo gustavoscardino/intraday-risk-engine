@@ -61,11 +61,11 @@ def rows(name):
 
 def position_threshold():
     fig, ax = plt.subplots(figsize=(6.25, 2.25), layout="constrained")
-    current, var = 4950, 49.50
+    current, var = 4950, 39.60
     cutoff = current - var
     ax.axhspan(4877, cutoff, color=PALE)
     ax.axhline(cutoff, ls="--", lw=1.25, color=RUST)
-    ax.text(0.035, cutoff + 3, "Threshold value: BRL 4,900.50", color=RUST, va="bottom")
+    ax.text(0.035, cutoff - 4, f"Threshold value: BRL {cutoff:,.2f}", color=RUST, va="top")
     for stop in (4970, 4920, 4890):
         color = RUST if stop < cutoff else BLUE
         ax.plot([0, 1], [current, stop], marker="o", ms=4, color=color, lw=1.65)
@@ -380,6 +380,51 @@ def replay_architecture():
     save(fig, "replay-architecture", svg_path=HERE.parent / "architecture" / "replay.svg")
 
 
+def replay_records():
+    """Show data flow with arrows and record ownership with nested boxes."""
+    fig, ax = diagram(450, 199)
+
+    def box(x, y, w, h, fill, edge):
+        ax.add_patch(FancyBboxPatch(
+            (x, y), w, h, boxstyle="round,pad=0,rounding_size=4",
+            facecolor=fill, edgecolor=edge, linewidth=.8))
+
+    def label(x, y, text, size=9.5, bold=False, color=INK):
+        ax.text(x, y, text, fontsize=size, va="center", ha="center",
+                color=color, weight="bold" if bold else "normal")
+
+    for x, title, scope, fields in [
+        (1, "BarPanel", "All stocks by closing time", "open, high, low, close, volume"),
+        (263, "ReplayInput", "One stock on the session grid", "returns, windows, session_starts"),
+    ]:
+        box(x, 1, 186, 53, "#edf4f6", BLUE)
+        label(x + 93, 13, title, 11, True, BLUE)
+        label(x + 93, 29, scope)
+        label(x + 93, 43, fields)
+    label(225, 19, "Prepare", 9)
+    label(225, 30, "inputs", 9)
+    diagram_arrow(ax, (188, 40), (262, 40))
+    diagram_arrow(ax, (356, 54), (356, 78))
+    label(304, 66, "Run replay", 9.5)
+
+    box(1, 79, 448, 119, INK, INK)
+    label(225, 91, "ReplayResult", 11, True, "white")
+    for x, member, record, scope, fields in [
+        (8, "calibrations", "Calibration", "One per session",
+         ("training_start, training_end", "effective_time, status", "caviar, baselines")),
+        (228, "forecasts", "Forecast", "One per 15-minute interval",
+         ("forecast_time, target_time", "target_return", "quantile, var  (4 values each)")),
+    ]:
+        box(x, 104, 214, 87, "white", "white")
+        label(x + 107, 116, f"{member}   ·   vector<{record}>", 10, True, BLUE)
+        label(x + 107, 131, scope, 9.5, True)
+        ax.plot([x + 10, x + 204], [141, 141], color=GRID, lw=.8)
+        for j, field in enumerate(fields):
+            label(x + 107, 151 + j * 15, field)
+    save(fig, "replay-records")
+
+
+
 def replay_components():
     """Show the replay components and the data passed between them."""
     fig, ax = diagram(452, 355)
@@ -551,5 +596,6 @@ if __name__ == "__main__":
     shock_response()
     replay_architecture()
     replay_components()
+    replay_records()
     price_matrix_grid()
     session_boundary()
