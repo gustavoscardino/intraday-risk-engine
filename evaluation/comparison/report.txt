@@ -1,45 +1,45 @@
 Matched comparison: Realized-CAViaR, EWMA-N, EWMA-t and GARCH-t on every stock
 VaR confidence 0.99 (expected exception rate 1.00%); daily rolling calibration;
 estimation window fixed per dataset: synthetic 40 sessions, b3_real 40 sessions.
-Code: commit fd6b919 with uncommitted changes; machine: x86_64.
+Code: commit a81a636 with uncommitted changes; machine: x86_64.
 Reference archives use the recorded prices; jump screening is studied in the fault experiment.
 Targets: scheduled 15-minute bars from 10:00 to 17:00 with identical observed outcomes for all four models.
 
 synthetic: 15 stocks
   model                 n   exc    rate  Kupiec rej  CC rej  pinball (bp)  lowest loss  ns/update
-  Realized-CAViaR   46125   483   1.05%     0/15      1/15         1.4560      1/15          22.2
-  EWMA-N            46125   780   1.69%    14/15     14/15         1.3677      1/15          41.2
-  EWMA-t            46125   588   1.27%     4/15      3/15         1.3510      5/15          45.4
-  GARCH-t           46125   493   1.07%     0/15      1/15         1.3455      8/15          37.5
+  Realized-CAViaR   46125   574   1.24%     2/15      2/15         1.3803      1/15          21.8
+  EWMA-N            46125   780   1.69%    14/15     14/15         1.3677      1/15          26.0
+  EWMA-t            46125   588   1.27%     4/15      3/15         1.3510      5/15          25.9
+  GARCH-t           46125   493   1.07%     0/15      1/15         1.3455      8/15          28.6
   Diebold-Mariano on the pinball loss (negative difference = model A better):
     A vs B                              pooled diff (bp)      DM        p   p Holm   per stock, significant at 5% (raw p | Holm p): A better / B better / neither
-    Realized-CAViaR vs EWMA-N                     0.0884    2.88   0.0040   0.0159   0 / 5 / 10 | 0 / 3 / 12
-    Realized-CAViaR vs EWMA-t                     0.1050    3.37   0.0007   0.0037   0 / 6 / 9 | 0 / 3 / 12
-    Realized-CAViaR vs GARCH-t                    0.1105    3.86   0.0001   0.0007   1 / 9 / 5 | 0 / 4 / 11
-    EWMA-N vs EWMA-t                              0.0166    2.17   0.0303   0.0909   0 / 1 / 14 | 0 / 0 / 15
-    EWMA-N vs GARCH-t                             0.0221    1.77   0.0771   0.1543   1 / 2 / 12 | 1 / 0 / 14
-    EWMA-t vs GARCH-t                             0.0055    0.76   0.4449   0.4449   1 / 3 / 11 | 1 / 1 / 13
+    Realized-CAViaR vs EWMA-N                     0.0126    0.94   0.3498   0.6995   0 / 2 / 13 | 0 / 1 / 14
+    Realized-CAViaR vs EWMA-t                     0.0293    2.78   0.0055   0.0273   0 / 3 / 12 | 0 / 3 / 12
+    Realized-CAViaR vs GARCH-t                    0.0348    4.07   0.0000   0.0003   1 / 5 / 9 | 1 / 1 / 13
+    EWMA-N vs EWMA-t                              0.0166    2.17   0.0303   0.1212   0 / 1 / 14 | 0 / 0 / 15
+    EWMA-N vs GARCH-t                             0.0221    1.77   0.0771   0.2314   1 / 2 / 12 | 1 / 0 / 14
+    EWMA-t vs GARCH-t                             0.0055    0.76   0.4449   0.6995   1 / 3 / 11 | 1 / 1 / 13
 
 b3_real: 15 stocks
   model                 n   exc    rate  Kupiec rej  CC rej  pinball (bp)  lowest loss  ns/update
-  Realized-CAViaR   19461   286   1.47%     5/15      4/15         1.5079      1/15          23.4
-  EWMA-N            19461   394   2.02%    14/15     12/15         1.3240      0/15          43.8
-  EWMA-t            19461   294   1.51%     4/15      3/15         1.2978      0/15          46.6
-  GARCH-t           19461   268   1.38%     2/15      1/15         1.2418     14/15          38.8
+  Realized-CAViaR   19461   347   1.78%     9/15      7/15         1.3108      4/15          14.8
+  EWMA-N            19461   394   2.02%    14/15     12/15         1.3240      0/15          18.5
+  EWMA-t            19461   294   1.51%     4/15      3/15         1.2978      0/15          18.7
+  GARCH-t           19461   268   1.38%     2/15      1/15         1.2418     11/15          21.7
   Diebold-Mariano on the pinball loss (negative difference = model A better):
     A vs B                              pooled diff (bp)      DM        p   p Holm   per stock, significant at 5% (raw p | Holm p): A better / B better / neither
-    Realized-CAViaR vs EWMA-N                     0.1781    2.84   0.0045   0.0091   0 / 5 / 10 | 0 / 0 / 15
-    Realized-CAViaR vs EWMA-t                     0.2075    3.36   0.0008   0.0023   0 / 7 / 8 | 0 / 0 / 15
-    Realized-CAViaR vs GARCH-t                    0.2628    4.43   0.0000   0.0001   0 / 9 / 6 | 0 / 3 / 12
-    EWMA-N vs EWMA-t                              0.0294    2.26   0.0239   0.0239   0 / 1 / 14 | 0 / 0 / 15
+    Realized-CAViaR vs EWMA-N                    -0.0128   -0.81   0.4181   0.7715   2 / 0 / 13 | 0 / 0 / 15
+    Realized-CAViaR vs EWMA-t                     0.0166    0.87   0.3858   0.7715   2 / 0 / 13 | 0 / 0 / 15
+    Realized-CAViaR vs GARCH-t                    0.0718    2.96   0.0031   0.0122   0 / 2 / 13 | 0 / 0 / 15
+    EWMA-N vs EWMA-t                              0.0294    2.26   0.0239   0.0717   0 / 1 / 14 | 0 / 0 / 15
     EWMA-N vs GARCH-t                             0.0846    4.12   0.0000   0.0002   0 / 5 / 10 | 0 / 0 / 15
-    EWMA-t vs GARCH-t                             0.0552    3.71   0.0002   0.0008   0 / 5 / 10 | 0 / 1 / 14
+    EWMA-t vs GARCH-t                             0.0552    3.71   0.0002   0.0011   0 / 5 / 10 | 0 / 1 / 14
 
 Opening-hour and post-opening matched results (pinball in bp):
-  synthetic opening                full_session Realized-CAViaR    6555  200  3.05% 2.5658
-  synthetic post_opening           full_session Realized-CAViaR   39570  283  0.72% 1.2722
-  synthetic post_opening_matched   full_session Realized-CAViaR   39570  283  0.72% 1.2722
-  synthetic post_opening_matched   session_only Realized-CAViaR   39570  446  1.13% 1.2317
+  synthetic opening                full_session Realized-CAViaR    6555  100  1.53% 2.1324
+  synthetic post_opening           full_session Realized-CAViaR   39570  474  1.20% 1.2557
+  synthetic post_opening_matched   full_session Realized-CAViaR   39570  474  1.20% 1.2557
+  synthetic post_opening_matched   session_only Realized-CAViaR   39570  505  1.28% 1.2624
   synthetic opening                full_session EWMA-N             6555  125  1.91% 2.1640
   synthetic post_opening           full_session EWMA-N            39570  655  1.66% 1.2357
   synthetic post_opening_matched   full_session EWMA-N            39570  655  1.66% 1.2357
@@ -52,10 +52,10 @@ Opening-hour and post-opening matched results (pinball in bp):
   synthetic post_opening           full_session GARCH-t           39570  396  1.00% 1.2176
   synthetic post_opening_matched   full_session GARCH-t           39570  396  1.00% 1.2176
   synthetic post_opening_matched   session_only GARCH-t           39570  396  1.00% 1.2176
-  b3_real   opening                full_session Realized-CAViaR    2676  164  6.13% 3.3727
-  b3_real   post_opening           full_session Realized-CAViaR   16785  122  0.73% 1.2105
-  b3_real   post_opening_matched   full_session Realized-CAViaR   16785  122  0.73% 1.2105
-  b3_real   post_opening_matched   session_only Realized-CAViaR   16785  267  1.59% 1.1700
+  b3_real   opening                full_session Realized-CAViaR    2676   39  1.46% 1.9951
+  b3_real   post_opening           full_session Realized-CAViaR   16785  308  1.83% 1.2014
+  b3_real   post_opening_matched   full_session Realized-CAViaR   16785  308  1.83% 1.2014
+  b3_real   post_opening_matched   session_only Realized-CAViaR   16785  295  1.76% 1.2011
   b3_real   opening                full_session EWMA-N             2676   38  1.42% 1.9669
   b3_real   post_opening           full_session EWMA-N            16785  356  2.12% 1.2213
   b3_real   post_opening_matched   full_session EWMA-N            16785  356  2.12% 1.2213
@@ -68,7 +68,7 @@ Opening-hour and post-opening matched results (pinball in bp):
   b3_real   post_opening           full_session GARCH-t           16785  243  1.45% 1.1331
   b3_real   post_opening_matched   full_session GARCH-t           16785  243  1.45% 1.1331
   b3_real   post_opening_matched   session_only GARCH-t           16785  244  1.45% 1.1333
-B3 full-session paired CAViaR minus GARCH-t: 0.2661 bp (95% interval 0.1855 to 0.3548 bp; 47 sessions, five-session blocks).
+B3 full-session paired CAViaR minus GARCH-t: 0.0689 bp (95% interval 0.0236 to 0.1330 bp; 47 sessions, five-session blocks).
 Notes: the pooled test uses, at each target time, the mean loss difference over the stocks (it accounts
 for the stocks moving together). p-values are asymptotic (normal), Newey-West variance with Bartlett weights.
 p Holm: Holm-adjusted for multiple comparisons (family-wise 5%); families are, per dataset, the pooled tests of

@@ -83,7 +83,7 @@ void write_results(const ReplayInput& in, const ReplayConfig& cfg, const ReplayR
         << (cfg.estimate_lambda ? "estimated at each calibration (Gaussian predictive QLIKE)"
                                 : "fixed at " + std::to_string(cfg.ewma_lambda))
         << "; EWMA-t: the EWMA-N sigma with a unit-variance t tail, nu estimated at each calibration (maximum likelihood on the standardized EWMA residuals)"
-        << "; GARCH: zero-mean Student-t; baselines "
+        << "; GARCH: zero-mean Student-t; all models "
         << (result.diurnal ? "deseasonalized by the U profile of each training window (r / s_slot)"
                            : "without diurnal adjustment")
         << ".\n"
@@ -96,7 +96,7 @@ void write_results(const ReplayInput& in, const ReplayConfig& cfg, const ReplayR
         << cfg.benchmark_batch
         << " over the out-of-sample sequence (clock overhead spread over the batch); prepared inputs, no CSV/features/scoring/refit.\n"
         << "Baselines consume all intervening observations of their timeline; CAViaR consumes complete feature windows.\n"
-        << "State bytes: persistent filter and cached quantiles only; excludes history, prepared features, allocator overhead and measurements.\n"
+        << "State bytes: persistent filter, cached quantiles and slot factors; excludes history, prepared features, allocator overhead and measurements.\n"
         << "Shorts fit the lower tail of -return. Coverage tests are asymptotic; small tail samples have low power.\n";
     for (const auto& s : result.summaries) {
         const auto& c = s.coverage;

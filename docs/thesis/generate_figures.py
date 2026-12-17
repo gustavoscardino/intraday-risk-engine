@@ -247,7 +247,7 @@ def feed_robustness():
             ax.barh(y, 100 * affected, height=.5, color=BLUE)
         model_axis(ax, labels=idx == 0)
         ax.axvline(tolerance, color=RUST, ls="--", lw=1.35)
-        ax.set(title=title, xlabel="Affected (%)", xlim=(0, 30), xticks=[0, 10, 20, 30])
+        ax.set(title=title, xlabel="Affected (%)", xlim=(0, 35), xticks=[0, 10, 20, 30])
     save(fig, "feed-robustness")
 
 

@@ -117,18 +117,25 @@ def verify_output(out, exposure, confidence, models=MODELS):
 
 def verify_fit(out, history, confidence):
     """Reconstruct features and recursive training objective independently of C++."""
-    features = []
     times = sorted(history)
-    for i in range(4, len(times)):
-        time = times[i]
-        past = [history[t] for t in times[i - 4 : i]]
-        features.append((time - 900, time, sum(past), sum(r * r for r in past), history[time]))
+    forecasts = {int(r["forecast_time"]): r for r in rows(out / "forecasts.csv")
+                 if r["model"] == "Realized-CAViaR"}
     for row in rows(out / "params_daily.csv"):
         if row["model"] != "Realized-CAViaR":
             continue
         start, end, effective = map(
             int, (row["training_start"], row["training_end"], row["effective_time"])
         )
+        magnitudes = [abs(history[t]) for t in times if start <= t <= end]
+        cap = sorted(magnitudes)[int(0.995 * len(magnitudes))]
+        factors = [sum(min(x, cap) for x in magnitudes[k::28]) / len(magnitudes[k::28]) for k in range(28)]
+        rms = math.sqrt(sum(x * x for x in factors) / 28)
+        factors = [x / rms for x in factors] if (out / "diurnal_profile.csv").exists() else [1.0] * 28
+        adjusted = [history[t] / factors[i % 28] for i, t in enumerate(times)]
+        features = []
+        for i in range(4, len(times)):
+            past = adjusted[i - 4 : i]
+            features.append((times[i] - 900, times[i], sum(past), sum(r * r for r in past), adjusted[i]))
         train = [f for f in features if start <= f[0] < effective]
         targets = sorted(f[4] for f in train if f[1] <= end)
         tau = 1 - confidence
@@ -149,6 +156,14 @@ def verify_fit(out, history, confidence):
         assert math.isclose(float(row["last_quantile"]), q, abs_tol=1e-13)
         assert math.isclose(float(row["constant_pinball"]), constant, abs_tol=1e-13)
         assert loss <= constant + 1e-13
+        for issue, target, aggregate, rv, _ in features:
+            if effective <= issue < effective + 86400:
+                forecast = forecasts[issue]
+                assert math.isclose(float(forecast["aggregate_return"]), aggregate, abs_tol=1e-13)
+                assert math.isclose(float(forecast["realized_variance"]), rv, abs_tol=1e-13)
+                q = beta[0] + beta[1] * q + beta[2] * abs(aggregate) + beta[3] * math.sqrt(rv)
+                expected = q * factors[times.index(target) % 28]
+                assert math.isclose(float(forecast["quantile"]), expected, abs_tol=1e-13)
 
 
 def main():
@@ -165,11 +180,6 @@ def main():
         assert {r["model"] for r in rows(root / "reordered" / "benchmark.csv")} == MODELS
         opening = daily[0]
         assert int(opening["forecast_time"]) % 86400 == 10 * 3600
-        idx = sorted(history).index(int(opening["target_time"]))
-        previous_session = [history[t] for t in sorted(history)[idx - 4 : idx]]
-        assert math.isclose(
-            float(opening["realized_variance"]), sum(r * r for r in previous_session), rel_tol=1e-11
-        )
         # A missing input bar stops CAViaR at its close, while the variance models continue.
         prices = root / "drop.csv"
         missing = int(opening["target_time"]) + 900
@@ -183,10 +193,23 @@ def main():
                 if int(datetime.fromisoformat(row["timestamp"]).replace(tzinfo=timezone.utc).timestamp())
                 != missing
             )
-        degraded = run(exe, data, root / "missing", "--prices", str(prices))
+        degraded = run(exe, data, root / "missing", "--prices", str(prices), "--refit", "once")
         emitted = {r["model"] for r in degraded if int(r["forecast_time"]) == missing}
         assert emitted == MODELS - {"Realized-CAViaR"}
         assert len(rows(root / "missing" / "availability.csv")) == 4 * 28 * len(MODELS)
+
+        # After the next close the two-bar return bridges the gap. The first bar
+        # of the day and the last bar of the previous session retain their own scales.
+        factors = [float(r["factor"]) for r in rows(root / "missing" / "diurnal_profile.csv")]
+        merged = next(r for r in degraded if r["model"] == "Realized-CAViaR"
+                      and int(r["forecast_time"]) == missing + 900)
+        start = int(opening["target_time"])
+        prior_close = max(t for t in history if t < start)
+        scale = math.sqrt((factors[1] ** 2 + factors[2] ** 2) / 2)
+        parts = [history[prior_close] / factors[-1], history[start] / factors[0],
+                 (history[missing] + history[missing + 900]) / scale]
+        assert math.isclose(float(merged["aggregate_return"]), sum(parts), abs_tol=1e-13)
+        assert math.isclose(float(merged["realized_variance"]), sum(x * x for x in parts), abs_tol=1e-13)
 
         params = rows(root / "daily" / "params_daily.csv")
         calendars = defaultdict(list)
@@ -206,6 +229,8 @@ def main():
         assert len(rows(root / "daily" / "diurnal_profile.csv")) == 28
         run(exe, data, root / "once", "--refit", "once")
         assert len(rows(root / "once" / "params_daily.csv")) == 4
+        run(exe, data, root / "raw", "--refit", "daily", "--diurnal", "off")
+        verify_fit(root / "raw", history, 0.99)
         # RiskMetrics reference: fixed lambda .94, raw returns -> named EWMA-N (ref).
         run(exe, data, root / "reference", "--refit", "once", "--diurnal", "off", "--lambda", ".94")
         verify_output(

@@ -67,7 +67,7 @@ struct ModelSummary {
 };
 
 struct ReplayResult {
-    bool diurnal = false;  // baselines deseasonalized
+    bool diurnal = false;  // all models deseasonalized
     std::vector<Forecast> forecasts;
     std::vector<Calibration> calibrations;
     std::vector<ModelSummary> summaries;

@@ -69,7 +69,7 @@ export function render() {
       <h2>Realized-CAViaR</h2>
       <p class="overview-intro">${t('how.caviar.text')}</p>
       <div class="card">
-      <p class="formula">q(t+1) = β₀ + β₁ · q(t) + β₂ · |R(t)| + β₃ · √RV(t)&nbsp;&nbsp;&nbsp;&nbsp;R = Σ r,&nbsp;&nbsp;RV = Σ r²&nbsp;&nbsp;(${t('how.caviar.window')})</p>
+      <p class="formula">q(t+1) = β₀ + β₁ · q(t) + β₂ · |R(t)| + β₃ · √RV(t)&nbsp;&nbsp;&nbsp;&nbsp;R = Σ x,&nbsp;&nbsp;RV = Σ x²&nbsp;&nbsp;(${t('how.caviar.window')})</p>
       <p class="status ${run ? '' : 'busy'}" id="how-status">${run ? t('how.example', { ticker: run.ticker, ms: fmt.num(run.elapsed_ms / 1000, 1) }) : t('how.loading')}</p>
       <div class="controls"><label class="field">${t('how.caviar.day')}<select id="how-day"></select></label></div>
       <div class="legend" id="how-caviar-legend" role="group" aria-label="Realized-CAViaR chart series"></div>

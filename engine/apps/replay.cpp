@@ -45,7 +45,7 @@ int main(int argc, char** argv) {
                     << "  --exposure E             signed monetary exposure (default 100000)\n"
                     << "  --confidence C           VaR confidence in (.5,1), default .99\n"
                     << "  --lambda L               fixed EWMA lambda in (0,1); default: estimated at each calibration\n"
-                    << "  --diurnal on|off         shared mode: baselines on r / U-profile factor (default on)\n"
+                    << "  --diurnal on|off         all models on r / U-profile factor (default on)\n"
                     << "                           EWMA is named EWMA-N (ref) with --diurnal off --lambda .94 (RiskMetrics)\n"
                     << "  --caviar-only            disable matched EWMA/GARCH comparison\n"
                     << "  --no-jump-filter         shared mode: let every isolated price jump into the models\n"

@@ -276,6 +276,9 @@ int main() {
                     const double target = .002 * std::sin(day * 28 + slot + 1) +
                                           .001 * std::cos(.37 * (day * 28 + slot + 1));
                     input.windows.push_back({time, time + 900, {aggregate, rv, target}});
+                    auto& window = input.windows.back();
+                    for (int k = slot - 3; k <= slot; ++k)
+                        window.segments[window.segment_count++] = {input.returns[day * 28 + k], k, k};
                 }
             }
         }

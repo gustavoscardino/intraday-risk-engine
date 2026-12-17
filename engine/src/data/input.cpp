@@ -58,6 +58,8 @@ std::vector<Window> make_bar_windows(const BarPanel& panel, std::size_t asset, c
         // whenever the prices at the start and end are known. Up to
         // two of the four closes may be missing (a two-bar halt after a shock still reaches the
         // features); a window with three missing closes is dropped.
+        Window w{};
+        int first_slot = s - 3;
         int missing = 0;
         double aggregate = 0, rv = 0, prev = start;
         bool prev_is_last = true;  // the previous available price is the one just before (no merge)
@@ -71,6 +73,8 @@ std::vector<Window> make_bar_windows(const BarPanel& panel, std::size_t asset, c
             // Reuse the stored return for consecutive closes. Across a gap,
             // measure one return between the two available prices.
             const double r = prev_is_last ? panel.at(returns, at[k], asset) : std::log(c / prev);
+            w.segments[w.segment_count++] = {r, first_slot, slots[at[k]]};
+            first_slot = slots[at[k]] + 1;
             aggregate += r;
             rv += r * r;
             prev = c;
@@ -86,8 +90,9 @@ std::vector<Window> make_bar_windows(const BarPanel& panel, std::size_t asset, c
         double target = std::nan("");
         if (next_bar && valid_close(i + 1))
             target = panel.at(returns, i + 1, asset);
-        Window w{
-            panel.time_key[i] / 1000, panel.time_key[i] / 1000 + bar_seconds, {aggregate, rv, target}};
+        w.forecast_time = panel.time_key[i] / 1000;
+        w.target_time = w.forecast_time + bar_seconds;
+        w.observation = {aggregate, rv, target};
         if (printed) {  // the same target as printed: what the forecast is scored on
             const double c = printed->at(printed->close, i + 1 < panel.num_bars() ? i + 1 : i, asset);
             w.scored_return = next_bar && std::isfinite(c) && c > 0
@@ -177,6 +182,7 @@ void build_full_session(ReplayInput& data, const BarPanel& raw, const BarPanel& 
                     valid = false;
                     break;
                 }
+                int first_slot = grid[begin].slot;
                 for (auto j = begin; j < end; ++j) {
                     const double close = close_as_of(j);
                     if (!valid_price(close)) {
@@ -184,6 +190,8 @@ void build_full_session(ReplayInput& data, const BarPanel& raw, const BarPanel& 
                         continue;
                     }
                     const double r = log_return(previous, close);
+                    w.segments[w.segment_count++] = {r, first_slot, grid[j].slot};
+                    first_slot = grid[j].slot + 1;
                     aggregate += r;
                     rv += r * r;
                     previous = close;

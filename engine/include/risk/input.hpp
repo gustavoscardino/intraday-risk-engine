@@ -1,6 +1,7 @@
 #pragma once
 
 #include "risk/caviar.hpp"
+#include <array>
 #include <cstdint>
 #include <optional>
 
@@ -23,6 +24,14 @@ struct Window {
     int target_slot = -1;  // -1 for the session-only reference schedule
     std::int64_t confirmed_at = 0;
     bool held_price = false;
+
+    // Keep the original intervals so each daily fit can apply its own slot factors.
+    struct Segment {
+        double value;
+        int first_slot, last_slot;
+    };
+    std::array<Segment, 4> segments{};
+    std::size_t segment_count = 0;
 };
 
 // Four consecutive intraday returns form the information window; the next

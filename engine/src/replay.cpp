@@ -193,7 +193,7 @@ public:
         if (first == in.windows.end())
             throw std::invalid_argument("no out-of-sample forecasts");
 
-        result.diurnal = cfg.compare && cfg.diurnal && !in.return_slots.empty() && in.bars_per_day > 0;
+        result.diurnal = cfg.diurnal && !in.return_slots.empty() && in.bars_per_day > 0;
         for (const auto& w : in.windows)
             if (w.confirmed_at > 0 && std::isfinite(w.observation.aggregate_return))
                 catch_up.push_back(&w);
@@ -301,10 +301,52 @@ private:
             session > in.training_sessions ? session - in.training_sessions : 0;
         record.training_start = in.session_starts[start_session];
 
+        const auto begin =
+            std::lower_bound(in.return_times.begin(), in.return_times.end(), record.training_start);
+        const auto stop =
+            std::upper_bound(in.return_times.begin(), in.return_times.end(), record.training_end);
+        if (result.diurnal) {
+            std::vector<double> rows;
+            std::vector<int> slots;
+            for (auto it = begin; it != stop; ++it) {
+                const auto j = static_cast<std::size_t>(it - in.return_times.begin());
+                if (in.return_slots[j] >= 0) {
+                    rows.push_back(in.returns[j]);
+                    slots.push_back(in.return_slots[j]);
+                }
+            }
+            profile = ewma::diurnal_profile(in.bars_per_day, rows, slots);
+            record.diurnal = profile;
+        }
+
         fit_caviar(record);
         if (cfg.compare)
-            fit_baselines(record);
+            fit_baselines(record, begin, stop);
         result.calibrations.push_back(std::move(record));
+    }
+
+    caviar::Observation features(const Window& w) const {
+        auto row = w.observation;
+        if (profile.empty() || !std::isfinite(row.aggregate_return))
+            return row;
+        if (!w.segment_count)
+            throw std::invalid_argument("diurnal adjustment requires window returns");
+        row.aggregate_return = row.realized_variance = 0;
+        for (std::size_t i = 0; i < w.segment_count; ++i) {
+            const auto& part = w.segments.at(i);
+            double scale = profile.at(part.last_slot);
+            // A merged return retains its duration. Remove only the RMS seasonal factor.
+            if (part.first_slot != part.last_slot) {
+                double squares = 0;
+                for (int k = part.first_slot; k <= part.last_slot; ++k)
+                    squares += profile.at(k) * profile.at(k);
+                scale = std::sqrt(squares / (part.last_slot - part.first_slot + 1));
+            }
+            const double r = part.value / scale;
+            row.aggregate_return += r;
+            row.realized_variance += r * r;
+        }
+        return row;
     }
 
     void fit_caviar(Calibration& record) {
@@ -316,10 +358,12 @@ private:
             if (w.forecast_time < record.training_start || w.confirmed_at > end ||
                 !std::isfinite(w.observation.aggregate_return))
                 continue;
-            auto row = w.observation;
+            auto row = features(w);
 
             // Keep known features even if the target has not closed yet.
-            row.target_return = w.target_time <= end ? sign * row.target_return : std::nan("");
+            row.target_return = w.target_time <= end
+                                    ? sign * row.target_return / target_factor(w.forecast_time, w.target_slot)
+                                    : std::nan("");
             training.push_back(row);
         }
 
@@ -342,25 +386,8 @@ private:
         record.elapsed_ms[model::Caviar] = elapsed(start) / 1e6;
     }
 
-    void fit_baselines(Calibration& record) {
-        const auto begin =
-            std::lower_bound(in.return_times.begin(), in.return_times.end(), record.training_start);
-        const auto stop =
-            std::upper_bound(in.return_times.begin(), in.return_times.end(), record.training_end);
-        if (result.diurnal) {
-            std::vector<double> rows;
-            std::vector<int> slots;
-            for (auto it = begin; it != stop; ++it) {
-                const auto j = static_cast<std::size_t>(it - in.return_times.begin());
-                if (in.return_slots[j] >= 0) {
-                    rows.push_back(in.returns[j]);
-                    slots.push_back(in.return_slots[j]);
-                }
-            }
-            profile = ewma::diurnal_profile(in.bars_per_day, rows, slots);
-            record.diurnal = profile;
-        }
-
+    void fit_baselines(Calibration& record, std::vector<std::int64_t>::const_iterator begin,
+                       std::vector<std::int64_t>::const_iterator stop) {
         std::vector<double> history;
         history.reserve(static_cast<std::size_t>(stop - begin));
         for (auto it = begin; it != stop; ++it) {
@@ -439,14 +466,16 @@ private:
             const auto& delayed = *catch_up[next_catch_up++];
             if (delayed.confirmed_at <= result.calibrations.back().training_end)
                 continue;
-            caviar->update(delayed.observation.aggregate_return, delayed.observation.realized_variance);
+            const auto row = features(delayed);
+            caviar->update(row.aggregate_return, row.realized_variance);
             caviar_updates.push_back(&delayed);
         }
     }
 
     void process_window(const Window& w) {
         if (!w.emit && w.target_slot < 0) {  // session-only reference replay
-            caviar->update(w.observation.aggregate_return, w.observation.realized_variance);
+            const auto row = features(w);
+            caviar->update(row.aggregate_return, row.realized_variance);
             return;
         }
 
@@ -454,13 +483,15 @@ private:
         f.forecast_time = w.forecast_time;
         f.target_time = w.target_time;
         f.target_slot = w.target_slot;
-        f.aggregate_return = w.observation.aggregate_return;
-        f.realized_variance = w.observation.realized_variance;
+        const auto row = features(w);
+        f.aggregate_return = row.aggregate_return;
+        f.realized_variance = row.realized_variance;
+        const double scale = target_factor(w.forecast_time, w.target_slot);
         f.target_return = w.scored_return.value_or(w.observation.target_return);
         f.held_price = w.held_price;
         f.caviar_issued = w.emit && std::isfinite(f.aggregate_return);
         if (f.caviar_issued) {
-            f.quantile[model::Caviar] = caviar->update(f.aggregate_return, f.realized_variance);
+            f.quantile[model::Caviar] = scale * caviar->update(f.aggregate_return, f.realized_variance);
             f.var[model::Caviar] = position_var(cfg.exposure, f.quantile[model::Caviar]);
             caviar_updates.push_back(&w);
         } else {
@@ -469,7 +500,6 @@ private:
         }
         if (cfg.compare) {
             consumed.push_back(advance_baselines(w.forecast_time));
-            const double scale = target_factor(w.forecast_time, w.target_slot);
             f.quantile[model::EwmaNormal] = baselines.ewma_quantile(normal_tail, scale);
             f.quantile[model::GarchT] = baselines.garch_quantile(scale);
             f.quantile[model::EwmaT] = baselines.ewma_quantile(baselines.ewma_t_tail, scale);
@@ -486,12 +516,20 @@ private:
         std::vector<BenchStats> bench(cfg.compare ? static_cast<std::size_t>(model::Count) : 1);
         const std::size_t ops = result.forecasts.size();
         auto measure_caviar = [&] {
+            struct Input { double aggregate, rv, scale; };
+            std::vector<Input> prepared;
+            prepared.reserve(caviar_updates.size());
+            for (const auto* w : caviar_updates) {
+                const auto row = features(*w);
+                prepared.push_back({row.aggregate_return, row.realized_variance,
+                                    target_factor(w->forecast_time, w->target_slot)});
+            }
             caviar::Filter filter = *caviar;
             return time_batches(caviar_updates.size(), cfg.benchmark_batch,
                                 cfg.benchmark_min_updates, [&](std::size_t i) {
-                const auto& row = caviar_updates[i]->observation;
+                const auto& row = prepared[i];
                 return position_var(cfg.exposure,
-                                    filter.update(row.aggregate_return, row.realized_variance));
+                                    row.scale * filter.update(row.aggregate, row.rv));
             });
         };
         if (!cfg.compare) {
@@ -598,7 +636,7 @@ private:
                 summary.mean_ns > 0 ? 1e9 / summary.mean_ns : std::numeric_limits<double>::infinity();
             // Persistent parameters and filter state, including the intraday profile.
             const std::size_t profile_bytes = profile.size() * sizeof(double);
-            summary.state_bytes = m == model::Caviar       ? sizeof(caviar::Filter)
+            summary.state_bytes = m == model::Caviar       ? sizeof(caviar::Filter) + profile_bytes
                                   : m == model::EwmaNormal ? 2 * sizeof(double) + profile_bytes
                                   : m == model::EwmaT
                                       ? 3 * sizeof(double) + profile_bytes

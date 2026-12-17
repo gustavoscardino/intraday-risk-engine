@@ -74,7 +74,7 @@ additional CLI arguments to both runs.
 | `--exposure E` | signed monetary exposure, negative for shorts | 100000 |
 | `--confidence C` | confidence in (.5, 1) | .99 |
 | `--lambda L` | fixes the EWMA decay in (0, 1) | estimated at each calibration |
-| `--diurnal on\|off` | baselines on returns divided by the U profile | on |
+| `--diurnal on\|off` | all models on returns divided by the U profile | on |
 | `--caviar-only` | disable the matched baselines | all four models |
 | `--no-jump-filter` | let every isolated price jump into the features and baselines | filter on |
 
@@ -105,10 +105,12 @@ outcomes.
 
 **Diurnal profile (default on).** Intraday volatility is U-shaped:
 the first bars of a session are several times more volatile than midday. At each
-calibration the baselines estimate the U factor `s_k` of each slot on the
+calibration the engine estimates the U factor `s_k` of each slot on the
 training window (winsorized mean absolute return, normalized to mean `s^2 = 1`).
-They run their filters on `r / s_k` and scale the forecast by the factor of the
-target bar. Without the profile, a GARCH-t fitted on raw returns absorbs the U shape
+All four models run their filters on `r / s_k` and scale the forecast by the factor of the
+target bar. Realized-CAViaR also fits adjusted targets and constructs both four-bar
+features from adjusted returns. A merged return uses the root mean square of the
+factors for its constituent slots. Without the profile, a GARCH-t fitted on raw returns absorbs the U shape
 into fat tails (nu about 5 instead of 7) and its midday VaR is too wide: on the
 15 synthetic stocks it had 0.57% exceptions at 99% (Kupiec rejected for 9 of 15),
 against 0.98% (0 of 15) with the profile (measured with a 60-session window). The profile is written to
@@ -226,7 +228,7 @@ feature construction, lookups, CSV, scoring and fitting are excluded. The
 baselines consume all intervening observations of their timeline (including
 the division by the U factor). The state size includes the CAViaR coefficients
 and quantile, EWMA variance and lambda, GARCH filter and tail factor, and
-the U profile shared by the baselines.
+the U profile shared by all four models.
 The benchmark measures model updates. Fit durations are recorded separately.
 
 ## C++ replay API

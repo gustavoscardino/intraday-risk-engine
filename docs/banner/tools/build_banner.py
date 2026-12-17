@@ -51,14 +51,14 @@ HEAD_H, AFTER_HEAD, BLOCK_GAP, SECTION_GAP = 2.4, 0.6, 0.5, 1.0
 # Glossary under the model cards: (symbol, meaning) pairs
 GLOSSARY = [
     ("t", "current 15-minute bar"),
-    ("r, x", "bar return (x: adjusted for time of day)"),
+    ("x", "return adjusted for time of day"),
     ("h", "forecast variance"),
     ("σ = √h", "forecast volatility"),
     ("λ", "EWMA decay"),
     ("ω, a, b", "GARCH weights"),
     ("z(1%)", "1% quantile of the Normal or Student-t"),
     ("ν", "Student-t degrees of freedom (tail thickness)"),
-    ("q", "1% return quantile, the VaR threshold"),
+    ("q", "adjusted 1% return quantile"),
     ("R, RV", "net return and realized variance of the last four bars"),
     ("β₀–β₃", "fitted CAViaR coefficients"),
 ]
@@ -114,7 +114,7 @@ def scoring_table(slide, x, y, w):
 STATS_B3 = [
     ("1.38%", "GARCH-t exception rate on B3 (target 1%)"),
     ("−25%", "B3 exceptions, EWMA-t vs. EWMA-Normal"),   # 2.02% -> 1.51%
-    ("14 / 15", "B3 stocks where GARCH-t had the lowest loss"),
+    ("11 / 15", "B3 stocks where GARCH-t had the lowest loss"),
 ]
 ACCURACY_TEXT = [
     ("GARCH-t", {"bold": True, "color": BLUE}),
@@ -132,16 +132,16 @@ ROBUST_TEXT = [
     ("Faults affected 14% of paired forecasts for ", {}),
     ("GARCH-t", {"bold": True, "color": BLUE}), (", significantly fewer than for either EWMA model or ", {}),
     ("Realized-CAViaR", {"bold": True, "color": RUST}),
-    (" (27%).", {}),
+    (" (32%).", {}),
 ]
 # Who wins what: B3 loss, model-stage update, median daily fit, B3 combined-fault share
 SCORECARD_HEADER = ["Model", "B3 loss (bp)", "Update (ns)", "Fit (ms)", "Faulty feed"]
 SCORECARD_ROWS = [
     # a trailing "^" marks the best value in the column (printed in bold, the "^" is dropped)
-    ("EWMA-Normal", BLUE, ["1.324", "13.77", "0.079^", "17.6%"]),
-    ("EWMA-t", BLUE, ["1.298", "13.73", "0.187", "18.0%"]),
-    ("GARCH-t", BLUE, ["1.242^", "15.87", "1.113", "14.3%^"]),
-    ("Realized-CAViaR", RUST, ["1.508", "10.65^", "21.866", "26.8%"]),
+    ("EWMA-Normal", BLUE, ["1.324", "13.68", "0.079^", "17.6%"]),
+    ("EWMA-t", BLUE, ["1.298", "13.67", "0.188", "18.0%"]),
+    ("GARCH-t", BLUE, ["1.242^", "15.72", "1.108", "14.3%^"]),
+    ("Realized-CAViaR", RUST, ["1.311", "10.62^", "24.817", "32.4%"]),
 ]
 SCORECARD_COLS = [9.85, 5.75, 5.75, 5.75, 5.75]
 SCORECARD_PT, SCORECARD_ROW_H, SCORECARD_HEAD_H = 22, 1.2, 1.3
@@ -471,7 +471,7 @@ def left_column(s):
     h_garch = "h\u209c\u208a\u2081 = \u03c9 + a x\u209c\u00b2 + b h\u209c"
     q_normal = "q\u209c\u208a\u2081 = \u03c3\u209c\u208a\u2081 \u00b7 z(1%)"
     q_student = "q\u209c\u208a\u2081 = \u03c3\u209c\u208a\u2081 \u00b7 z(1%; \u03bd)"
-    features = "R\u209c = \u03a3 r,  RV\u209c = \u03a3 r\u00b2  (last four bars)"
+    features = "R\u209c = \u03a3 x,  RV\u209c = \u03a3 x\u00b2  (last four bars)"
     q_caviar = "q\u209c\u208a\u2081 = \u03b2\u2080 + \u03b2\u2081q\u209c + \u03b2\u2082|R\u209c| + \u03b2\u2083\u221aRV\u209c"
     cards = [
         ("EWMA-Normal", "RiskMetrics-style volatility, Normal tail", (h_ewma, q_normal), BLUE, BLUE_TINT),
@@ -559,7 +559,7 @@ def right_column(s):
     y += 0.4
     y = rich_block(s, x, y, w, [
         [("Realized-CAViaR", {"bold": True, "color": RUST}),
-         (" updated fastest but took longest to refit. Only the EWMA update gap fell short of significance (adjusted p = 0.052).", {})],
+         (" updated fastest but took longest to refit. Only the EWMA update gap fell short of significance (adjusted p = 0.580).", {})],
     ])
     y += RIGHT_SECTION_GAP
 
