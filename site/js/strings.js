@@ -204,7 +204,7 @@ export const STRINGS = {
   'q.dataset.synthetic': 'Simulated',
   'q.dataset.b3_real': 'B3',
   'q.scenario': 'Scenario',
-  'q.scenario.faulty_feed': 'Faulty simulated feed',
+  'q.scenario.faulty_feed': 'Fixed faults',
   'q.scenario.combined': 'Combined faults',
   'q.scenario.missing_1pct': 'Missing prices',
   'q.scenario.halt': 'Trading halt',

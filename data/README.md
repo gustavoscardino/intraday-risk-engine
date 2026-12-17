@@ -72,6 +72,7 @@ the truth.
 
 | Scenario | What goes wrong |
 |---|---|
+| `faulty_feed` | Fixed B3 counterpart to the simulator’s degraded feed (see below) |
 | `missing_1pct`, `missing_5pct`, `missing_20pct` | 1%, 5% or 20% of the rows never arrive |
 | `halt` | a stock has no row for a whole session (3 times) |
 | `duplicates` | 2% of the rows arrive twice |
@@ -89,6 +90,26 @@ the truth.
 Each dataset and scenario has its own fixed seed. Git ignores the generated copies in
 `data/faults/`. Rows represent arrival order. The replay sorts them by timestamp, so
 delay and out-of-order scenarios test how it handles reordered archives.
+
+### Fixed faults on B3
+
+Run `python data/tools/inject_faults.py --data b3_real --only faulty_feed` to
+rebuild the B3 feed and its fault log. The comparison generates this copy in a
+temporary directory and reads the simulator's existing degraded CSV directly.
+
+The B3 injector follows `degrade()` in `generate_synthetic.cpp`. It removes a row
+with probability 0.004 and duplicates a retained row with probability 0.003.
+It then swaps rows 15 positions apart with probability
+0.002 per eligible position. The B3 random stream uses the injector's usual
+dataset and scenario seed, so the two archives have different random draws.
+
+For the scripted faults, we map zero-based simulation session `d` to
+`round(d * (N - 1) / 149)` for an archive of `N` B3 sessions. Times are local.
+The three bad closes are PETR4 (+7%, session 88 in the simulation, 13:45),
+ITUB4 (−7%, 102, 11:30) and WEGE3 (+10%, 140, 15:15), rounded to cents.
+In the session corresponding to day 130, ABEV3 repeats its noon close with
+zero volume for ten bars from 12:15 through 14:30. These edits precede random
+row removal and duplication. They are artificial events in a copy of the data.
 
 ## File formats
 

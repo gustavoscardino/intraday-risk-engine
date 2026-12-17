@@ -94,7 +94,7 @@ def main():
                 sys.executable,
                 str(ROOT / "data/tools/inject_faults.py"),
                 "--only",
-                ",".join(("everything", *INDIVIDUAL)),
+                ",".join(("everything", "faulty_feed", *INDIVIDUAL)),
                 "--out",
                 str(work / "feeds"),
             ],
@@ -109,6 +109,7 @@ def main():
             for dataset in DATASETS
         }
         scenarios["synthetic"]["faulty_feed"] = DATA / "synthetic/prices_15m_degraded.csv"
+        scenarios["b3_real"]["faulty_feed"] = work / "feeds/b3_real/faulty_feed/prices_15m.csv"
         series = {
             (dataset, scenario): {model: {} for model in MODELS}
             for dataset, feeds in scenarios.items()

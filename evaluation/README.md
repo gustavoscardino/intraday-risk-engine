@@ -42,8 +42,8 @@ python3 evaluation/tools/check_replay.py --binary build/engine/realized_caviar \
 
 [compare_feed_faults.py](tools/compare_feed_faults.py) builds temporary faulty feeds and
 compares them against clean replays with screening enabled on both sides. It scores
-paired forecasts against the original returns. The archived degraded feed is a separate
-synthetic scenario. See the [data guide](../data/) for details.
+paired forecasts against the original returns. The fixed fault scenario uses the archived degraded
+synthetic feed and a reproducible copy of the B3 archive with the same fault settings. See the [data guide](../data/) for details.
 
 [check_replay.py](tools/check_replay.py) tests repeatability, changes future prices at
 three cutoffs, measures XPET3 costs and compares screened and unscreened forecasts at

@@ -231,12 +231,13 @@ def computational_cost():
 
 
 def feed_robustness():
-    fig, axes = plt.subplots(1, 3, figsize=(6.35, 2.20), layout="constrained")
+    fig, axes = plt.subplots(1, 4, figsize=(7.25, 2.35), layout="constrained")
     data = {(r["dataset"], r["scenario"], r["model"]): r for r in rows("feed_faults.csv")}
     scenarios = (
-        ("synthetic", "faulty_feed", "Faulty simulated", 1),
-        ("synthetic", "combined", "Combined / simulated", 10),
-        ("b3_real", "combined", "Combined / B3", 10),
+        ("synthetic", "faulty_feed", "Fixed faults\nSimulated", 1),
+        ("b3_real", "faulty_feed", "Fixed faults\nB3", 1),
+        ("synthetic", "combined", "Combined faults\nSimulated", 10),
+        ("b3_real", "combined", "Combined faults\nB3", 10),
     )
     for idx, (ax, (dataset, scenario, title, tolerance)) in enumerate(zip(axes, scenarios)):
         for y, model in enumerate(MODELS):

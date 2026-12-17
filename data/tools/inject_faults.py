@@ -14,6 +14,7 @@ import sys
 from collections import defaultdict
 from dataclasses import dataclass
 from datetime import datetime, timedelta
+from decimal import ROUND_HALF_UP, Decimal
 from pathlib import Path
 
 DATA = Path(__file__).resolve().parents[1]
@@ -235,7 +236,61 @@ def late_listing(f, share=0.25):
     f.rows[:] = [r for r in f.rows if not (r[TK] == tk and r[T][:10] < start)]
 
 
+def fixed_b3_feed(f):
+    """Adapt generate_synthetic.cpp::degrade to the historical archive."""
+    days = f.sessions()
+
+    # Map zero-based session indices between the endpoints of the two archives.
+    def date(day):
+        return days[round(day * (len(days) - 1) / 149)]
+
+    ticks = {
+        (date(88), "13:45", "PETR4"): "1.07",
+        (date(102), "11:30", "ITUB4"): "0.93",
+        (date(140), "15:15", "WEGE3"): "1.10",
+    }
+    freeze_day = date(130)
+    frozen = None
+    frozen_bars = 0
+    out = []
+    for row in f.rows:
+        day, time = row[T][:10], row[T][11:16]
+        if day == freeze_day and row[TK] == "ABEV3":
+            if time == "12:00":
+                frozen = row[C]
+            elif "12:15" <= time <= "14:30":
+                if not frozen:
+                    raise ValueError("Missing ABEV3 reference close for the freeze")
+                row[O] = row[H] = row[L] = row[C] = frozen
+                row[V] = "0"
+                frozen_bars += 1
+                f.mark("STALE", row, f"price frozen at {frozen}")
+        factor = ticks.pop((day, time, row[TK]), None)
+        if factor:
+            price = (Decimal(row[C]) * Decimal(factor)).quantize(Decimal("0.01"), ROUND_HALF_UP)
+            row[C] = str(price)
+            row[H] = str(max(Decimal(row[H]), price))
+            row[L] = str(min(Decimal(row[L]), price))
+            f.mark("BAD_TICK", row, f"close x {factor}")
+        if f.rng.random() < 0.004:
+            f.mark("MISSING", row)
+            continue
+        out.append(row)
+        if f.rng.random() < 0.003:
+            out.append(list(row))
+            f.mark("DUPLICATE", row)
+    if ticks or frozen_bars != 10:
+        raise ValueError("Incomplete fixed B3 fault schedule")
+    width = len(f.tickers())
+    for i in range(1, len(out) - width):
+        if f.rng.random() < 0.002:
+            f.mark("OUT_OF_ORDER", out[i], f"swapped with {out[i + width][T]} {out[i + width][TK]}")
+            out[i], out[i + width] = out[i + width], out[i]
+    f.rows = out
+
+
 SCENARIOS = {
+    "faulty_feed": ([fixed_b3_feed], "fixed degraded feed (B3 only, simulation already archived)"),
     "missing_1pct": ([missing(0.01)], "1% of the rows missing at random"),
     "missing_5pct": ([missing(0.05)], "5% of the rows missing at random"),
     "missing_20pct": ([missing(0.20)], "20% of the rows missing at random"),
@@ -321,11 +376,16 @@ def main():
             print(f"{name:17} {description}")
         return
     names = args.only.split(",") if args.only else list(SCENARIOS)
+    datasets = args.data.split(",")
+    if args.only and "faulty_feed" in names and "b3_real" not in datasets:
+        sys.exit("Use data/synthetic/prices_15m_degraded.csv for the fixed simulated feed")
     unknown = [n for n in names if n not in SCENARIOS]
     if unknown:
         sys.exit(f"unknown scenario(s): {', '.join(unknown)}; see --list")
-    for dataset in args.data.split(","):
+    for dataset in datasets:
         for name in names:
+            if name == "faulty_feed" and dataset != "b3_real":
+                continue
             build(dataset, name, args.out)
     print(f"written to {args.out.resolve()}")
 
