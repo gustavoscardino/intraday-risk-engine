@@ -1,39 +1,29 @@
-"""Builds faulty copies of a dataset, one kind of data problem per copy, with the list of every fault
-injected (the truth), to test how the risk engines cope with a bad market-data feed.
+"""Generate one reproducible feed per dataset and fault scenario.
 
-Usage:
-    python data/tools/inject_faults.py [--data synthetic] [--out data/faults] [--only NAME[,NAME...]]
-    python data/tools/inject_faults.py --list
-
-Each scenario is a complete dataset folder, data/faults/<dataset>/<scenario>/, that any engine
-reads with --data: a faulty prices_15m.csv, the other files of the dataset unchanged (assets,
-portfolio, trades, options) and faults.csv, one row per injected fault:
-
-    fault,timestamp,ticker,detail       timestamp = close time of the affected bar
-
-The faults are drawn with a fixed seed per scenario, so the same command always writes the same
-files. The faulty feeds are not versioned (data/faults/ is ignored by git): this script recreates
-them. Row order matters: engines that read the file as a feed see the rows in this order (the
-arrival order), so out-of-order and late rows are moved in the file. Standard library only.
+Each output folder contains assets.csv, prices_15m.csv in arrival order and
+faults.csv with the affected timestamps, tickers and fault descriptions.
+Use --list for the available scenarios.
 """
+
 import argparse
 import csv
-import os
+import math
 import random
 import shutil
 import sys
 from collections import defaultdict
 from dataclasses import dataclass
 from datetime import datetime, timedelta
+from pathlib import Path
 
-HERE = os.path.dirname(os.path.abspath(__file__))
-DATA = os.path.dirname(HERE)
+DATA = Path(__file__).resolve().parents[1]
 T, TK, O, H, L, C, V = range(7)  # columns of prices_15m.csv
 
 
 @dataclass
 class Feed:
     """The rows of prices_15m.csv in arrival order (lists of strings) and the truth being written."""
+
     rows: list
     rng: random.Random
     truth: list
@@ -50,7 +40,7 @@ class Feed:
 
 def num(x):
     """A price or volume written back with the precision of the source file."""
-    if x != x:
+    if math.isnan(x):
         return ""
     return f"{x:.4f}".rstrip("0").rstrip(".") or "0"
 
@@ -72,6 +62,7 @@ def missing(rate):
             else:
                 kept.append(r)
         f.rows[:] = kept
+
     return apply
 
 
@@ -96,11 +87,13 @@ def duplicates(rate):
                 out.append(list(r))
                 f.mark("DUPLICATE", r)
         f.rows[:] = out
+
     return apply
 
 
 def out_of_order(rate, reach=20):
     """A row arrives up to `reach` rows (about a bar) after rows of later bars."""
+
     def apply(f):
         rows, moved = f.rows, set()
         for i in range(len(rows) - reach):
@@ -112,11 +105,13 @@ def out_of_order(rate, reach=20):
                     rows.insert(j, rows.pop(i))
                     # the rows it now arrives after stay where they are, so the truth holds
                     moved.update(id(r) for r in rows[i:j])
+
     return apply
 
 
 def delay(rate, bars=(2, 4)):
     """A row arrives 2-4 bars late (after the feed has moved past its bar)."""
+
     def apply(f):
         times = sorted({r[T] for r in f.rows})
         index = {t: k for k, t in enumerate(times)}
@@ -133,6 +128,7 @@ def delay(rate, bars=(2, 4)):
             at = max(i for i, x in enumerate(kept) if x[T] == when) + 1
             kept.insert(at, r)
         f.rows[:] = kept
+
     return apply
 
 
@@ -149,7 +145,7 @@ def stale(f, episodes=3, length=10):
             continue
         start = idx[1]
         frozen = rows[start - 1][C]
-        for r in rows[start:start + length]:
+        for r in rows[start : start + length]:
             r[O] = r[H] = r[L] = r[C] = frozen
             r[V] = "0"
             f.mark("STALE", r, f"price frozen at {frozen}")
@@ -171,7 +167,9 @@ def truncated(f, episodes=3, hours=2):
     """The feed stops `hours` before the close (every stock) on some sessions."""
     for day in pick(f.rng, f.sessions()[5:], episodes):
         last = max(r[T] for r in f.rows if r[T][:10] == day)
-        cut = (datetime.strptime(last, "%Y-%m-%d %H:%M:%S") - timedelta(hours=hours)).strftime("%Y-%m-%d %H:%M:%S")
+        cut = (datetime.strptime(last, "%Y-%m-%d %H:%M:%S") - timedelta(hours=hours)).strftime(
+            "%Y-%m-%d %H:%M:%S"
+        )
         for r in f.rows:
             if r[T][:10] == day and r[T] > cut:
                 f.mark("TRUNCATED", r)
@@ -184,11 +182,14 @@ def clock_shift(f, minutes=60):
     for r in f.rows:
         if r[T][:10] == day:
             f.mark("CLOCK_SHIFT", r, f"stamped {minutes:+d} min")
-            r[T] = (datetime.strptime(r[T], "%Y-%m-%d %H:%M:%S") + timedelta(minutes=minutes)).strftime("%Y-%m-%d %H:%M:%S")
+            r[T] = (datetime.strptime(r[T], "%Y-%m-%d %H:%M:%S") + timedelta(minutes=minutes)).strftime(
+                "%Y-%m-%d %H:%M:%S"
+            )
 
 
 def bad_values(rate):
     """Corrupt rows: zero, negative or empty close, or a non-numeric volume."""
+
     def apply(f):
         for r in f.rows:
             if f.rng.random() < rate:
@@ -202,6 +203,7 @@ def bad_values(rate):
                 else:
                     r[V] = "n/a"
                 f.mark("BAD_VALUE", r, kind)
+
     return apply
 
 
@@ -239,55 +241,78 @@ SCENARIOS = {
     "missing_20pct": ([missing(0.20)], "20% of the rows missing at random"),
     "halt": ([halt], "a stock without any row for a whole session (3 times)"),
     "duplicates": ([duplicates(0.02)], "2% of the rows delivered twice"),
-    "out_of_order": ([out_of_order(0.01)], "about 0.6% of the rows delivered after rows of the next bar"),
+    "out_of_order": (
+        [out_of_order(0.01)],
+        "about 0.6% of the rows delivered after rows of the next bar",
+    ),
     "delay": ([delay(0.005)], "0.5% of the rows delivered 2-4 bars late"),
     "stale": ([stale], "a frozen quote (volume 0) for 10 bars, 3 times"),
     "bad_ticks": ([bad_ticks], "10 single wrong closes, 5-10% off"),
     "truncated": ([truncated], "the feed stops 2 hours before the close on 3 sessions"),
     "clock_shift": ([clock_shift], "one session stamped 1 hour late"),
-    "bad_values": ([bad_values(0.005)], "0.5% of the rows with a zero, negative, empty or non-numeric field"),
-    "unadjusted_split": ([unadjusted_split], "a 2-for-1 split not adjusted: one stock's prices halve from a session's open on"),
+    "bad_values": (
+        [bad_values(0.005)],
+        "0.5% of the rows with a zero, negative, empty or non-numeric field",
+    ),
+    "unadjusted_split": (
+        [unadjusted_split],
+        "a 2-for-1 split not adjusted: one stock's prices halve from a session's open on",
+    ),
     "late_listing": ([late_listing], "a stock absent from the first quarter of the sessions"),
-    "everything": ([missing(0.01), halt, truncated, stale, bad_ticks, bad_values(0.002), duplicates(0.005),
-                    out_of_order(0.003), delay(0.002)], "moderate doses of every recoverable fault together"),
+    "everything": (
+        [
+            missing(0.01),
+            halt,
+            truncated,
+            stale,
+            bad_ticks,
+            bad_values(0.002),
+            duplicates(0.005),
+            out_of_order(0.003),
+            delay(0.002),
+        ],
+        "moderate doses of every recoverable fault together",
+    ),
 }
 
 
 def build(dataset, name, out_root):
     steps, description = SCENARIOS[name]
-    src = os.path.join(DATA, dataset)
-    with open(os.path.join(src, "prices_15m.csv"), newline="", encoding="utf-8") as fh:
+    src = DATA / dataset
+    with open(src / "prices_15m.csv", newline="", encoding="utf-8") as fh:
         reader = csv.reader(fh)
         header = next(reader)
-        rows = [r for r in reader]
-    seed = sum(ord(c) * 31 ** i for i, c in enumerate(f"{dataset}/{name}")) % 2**32
+        rows = list(reader)
+    seed = sum(ord(c) * 31**i for i, c in enumerate(f"{dataset}/{name}")) % 2**32
     feed = Feed(rows, random.Random(seed), [])
     for step in steps:
         step(feed)
-    out = os.path.join(out_root, dataset, name)
-    os.makedirs(out, exist_ok=True)
-    for file in os.listdir(src):  # the rest of the dataset, unchanged (not the other price files)
-        if file.endswith(".csv") and not file.startswith("prices_15m") and file not in ("scenario.csv", "simulation_truth.csv"):
-            shutil.copyfile(os.path.join(src, file), os.path.join(out, file))
-    with open(os.path.join(out, "prices_15m.csv"), "w", newline="", encoding="utf-8") as fh:
+    out = out_root / dataset / name
+    out.mkdir(parents=True, exist_ok=True)
+    shutil.copyfile(src / "assets.csv", out / "assets.csv")
+    with open(out / "prices_15m.csv", "w", newline="", encoding="utf-8") as fh:
         w = csv.writer(fh, lineterminator="\n")
         w.writerow(header)
         w.writerows(feed.rows)
-    with open(os.path.join(out, "faults.csv"), "w", newline="", encoding="utf-8") as fh:
+    with open(out / "faults.csv", "w", newline="", encoding="utf-8") as fh:
         w = csv.writer(fh, lineterminator="\n")
         w.writerow(["fault", "timestamp", "ticker", "detail"])
         w.writerows(sorted(feed.truth, key=lambda x: (x[1], x[2], x[0])))
     counts = defaultdict(int)
     for fault, *_ in feed.truth:
         counts[fault] += 1
-    print(f"  {dataset}/{name:17} {', '.join(f'{k} {v}' for k, v in sorted(counts.items()))}  ({description})")
+    print(
+        f"  {dataset}/{name:17} {', '.join(f'{k} {v}' for k, v in sorted(counts.items()))}  ({description})"
+    )
     return out
 
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
-    ap.add_argument("--data", default="synthetic,b3_real", help="datasets of data/ to degrade (comma-separated)")
-    ap.add_argument("--out", default=os.path.join(DATA, "faults"))
+    ap.add_argument(
+        "--data", default="synthetic,b3_real", help="datasets of data/ to degrade (comma-separated)"
+    )
+    ap.add_argument("--out", type=Path, default=DATA / "faults")
     ap.add_argument("--only", help="scenarios to build (comma-separated; default: all)")
     ap.add_argument("--list", action="store_true", help="list the scenarios and exit")
     args = ap.parse_args()
@@ -302,7 +327,7 @@ def main():
     for dataset in args.data.split(","):
         for name in names:
             build(dataset, name, args.out)
-    print(f"written to {os.path.abspath(args.out)}")
+    print(f"written to {args.out.resolve()}")
 
 
 if __name__ == "__main__":

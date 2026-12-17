@@ -17,12 +17,12 @@ The experiment refits each model daily using the preceding 40 trading sessions. 
 From the repository root, with CMake 3.16 or newer, a C++20 compiler, and Python 3.10 or newer:
 
 ```sh
-replay/build.sh
-./build/replay/realized_caviar --data data/b3_real --ticker PETR4 \
+engine/build.sh
+./build/engine/realized_caviar --data data/b3_real --ticker PETR4 \
   --window-days 40 --no-jump-filter --out build/petr4
 ```
 
-This builds and tests the engine, then runs the four-model comparison for PETR4 using the thesis accuracy settings. Start with `build/petr4/forecasts.csv` for forecast-level output and `build/petr4/backtest_summary.csv` for the backtest. On Windows, use `replay\build.bat` to build and test. [CLI options and Windows notes](replay/README.md)
+This builds and tests the engine, then runs the four-model comparison for PETR4 using the thesis accuracy settings. Start with `build/petr4/forecasts.csv` for forecast-level output and `build/petr4/backtest_summary.csv` for the backtest. On Windows, use `engine\build.bat` to build and test. [CLI options and Windows notes](engine/README.md)
 
 To rerun the accuracy comparison across all 30 stocks and write fresh tables to `build/comparison/`:
 
@@ -30,7 +30,7 @@ To rerun the accuracy comparison across all 30 stocks and write fresh tables to 
 evaluation/run_comparison.sh --out build/comparison
 ```
 
-On Windows, run `evaluation\run_comparison.bat --out build\comparison`. The evaluation guide also covers feed-fault experiments, timing runs, and architecture checks. [Evaluation guide](evaluation/atam/README.md)
+On Windows, run `evaluation\run_comparison.bat --out build\comparison`. The evaluation guide also covers feed-fault experiments, timing runs, and architecture checks. [Evaluation guide](evaluation/README.md)
 
 ## Run the website locally
 
@@ -44,13 +44,12 @@ Open <http://localhost:8080> to explore the models, view the published native re
 
 | Directory | Contents |
 |---|---|
-| [`replay/`](replay/) | Native replay, CLI, tests, and WebAssembly bindings |
-| [`common/`](common/) | Shared model, numerical, and price-screening code |
-| [`evaluation/`](evaluation/) | Reproduction scripts, published tables, and architecture evaluation |
-| [`data/`](data/) | Recorded and simulated price bars, plus fault-injection tools |
+| [`engine/`](engine/) | C++ risk models, price screening, replay, tests, and native and WebAssembly entry points |
+| [`evaluation/`](evaluation/) | Reproduction scripts, published tables, and [architecture evaluation](evaluation/ATAM.md) |
+| [`data/`](data/) | Price snapshots, synthetic market generator, B3 downloader, and fault injector |
 | [`site/`](site/) | Static project website and interactive replay |
 | [`docs/`](docs/) | Thesis, [architecture diagrams](docs/architecture/), presentation, press release, and banner |
 
-The root `CMakeLists.txt` is the native build entry point. Open the repository root in VS Code. Git ignores local settings in `.vscode/`.
+The native and WebAssembly builds use the same engine library and [CMake entry point](CMakeLists.txt). Open the repository root in VS Code. Git ignores local settings in `.vscode/`.
 
 The `archive-before-restructure` tag preserves the earlier portfolio engines, historical evaluation, and live-feed experiments. [Earlier experiments](https://github.com/gustavoscardino/intraday-risk-engine/tree/archive-before-restructure/archive)

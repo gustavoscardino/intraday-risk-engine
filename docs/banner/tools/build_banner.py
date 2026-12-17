@@ -2,7 +2,7 @@
 
     python docs/banner/tools/build_banner.py
 
-Reads  docs/banner/Banner_PCS3860_QUADRIMESTRAL_2026_Grupo_CXX.pptx (official template)
+Reads  docs/banner/template/Banner_PCS3860_QUADRIMESTRAL_2026_Grupo_CXX.pptx (official template)
        docs/thesis/media/*.pdf                                    (thesis figures)
 Writes docs/banner/Banner_PCS3860_QUADRIMESTRAL_2026_Grupo_C17.pptx
 
@@ -24,7 +24,7 @@ from pptx.oxml.ns import qn
 from pptx.util import Cm, Pt
 
 BANNER = Path(__file__).resolve().parents[1]
-TEMPLATE = BANNER / "Banner_PCS3860_QUADRIMESTRAL_2026_Grupo_CXX.pptx"
+TEMPLATE = BANNER / "template" / "Banner_PCS3860_QUADRIMESTRAL_2026_Grupo_CXX.pptx"
 OUT = BANNER / "Banner_PCS3860_QUADRIMESTRAL_2026_Grupo_C17.pptx"
 MEDIA = BANNER.parent / "thesis" / "media"
 BUILD = BANNER / "build"

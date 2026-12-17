@@ -63,7 +63,7 @@ site/
 Os arquivos em `data/` são gerados a partir das saídas do replay nativo. Depois de mudar código ou dados:
 
 ```bat
-evaluation\run_comparison.bat      :: comparação nas 30 ações (evaluation/comparison/)
+evaluation\run_comparison.bat --out evaluation\comparison  :: atualiza as tabelas publicadas das 30 ações
 python site\tools\export_data.py   :: gera site/data/*.json e copia os diagramas
 ```
 
@@ -77,7 +77,7 @@ Os botões na aba Overview usam as cópias de `site/assets/` nos dois serviços 
 
 ## Recompilar o motor WebAssembly
 
-Só é preciso quando mudar o código C++ (`replay`, `common`) ou os CSVs de preços. É necessário o [Emscripten](https://emscripten.org/docs/getting_started/downloads.html); o motor foi compilado com a versão 4.0.10.
+Recompile quando mudar o código C++ ou os CSVs de ativos e preços. Instale o CMake e o [Emscripten](https://emscripten.org/docs/getting_started/downloads.html) (versão usada aqui, 4.0.10). As versões nativa e WebAssembly usam a mesma lista de fontes em [engine/CMakeLists.txt](../engine/CMakeLists.txt).
 
 ```powershell
 # Windows (PowerShell). O padrão é o emsdk em %USERPROFILE%\emsdk
@@ -89,7 +89,7 @@ powershell -ExecutionPolicy Bypass -File site\tools\build_engine.ps1 -Emsdk C:\c
 bash site/tools/build_engine.sh
 ```
 
-A API exposta ao JavaScript fica em `replay/wasm/engine_api.cpp`:
+A API exposta ao JavaScript fica em `engine/wasm/engine_api.cpp`:
 
 - `tickers(dataset)`
 - `run(dataset, ticker, windowDays, confidence, lambda, diurnal, exposure, benchmarkUpdates)`

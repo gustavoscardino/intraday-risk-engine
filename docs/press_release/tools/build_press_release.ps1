@@ -5,7 +5,7 @@
 #
 #   powershell -ExecutionPolicy Bypass -File docs\press_release\tools\build_press_release.ps1
 #
-# Reads  docs\press_release\Press_Release_PCS3860_QUADRIMESTRAL_2026_Grupo_CXX.docx (official template)
+# Reads  docs\press_release\template\Press_Release_PCS3860_QUADRIMESTRAL_2026_Grupo_CXX.docx (official template)
 #        docs\press_release\tools\press_release_content.json                     (the text, UTF-8)
 #        press_release\build\press_engine_diagram.png  (drawn by build_press_figure.py)
 # Writes docs\press_release\Press_Release_PCS3860_QUADRIMESTRAL_2026_Grupo_C17.docx
@@ -16,7 +16,7 @@
 
 $ErrorActionPreference = "Stop"
 $pr = Split-Path $PSScriptRoot -Parent
-$template = Join-Path $pr "Press_Release_PCS3860_QUADRIMESTRAL_2026_Grupo_CXX.docx"
+$template = Join-Path $pr "template\Press_Release_PCS3860_QUADRIMESTRAL_2026_Grupo_CXX.docx"
 $out = Join-Path $pr "Press_Release_PCS3860_QUADRIMESTRAL_2026_Grupo_C17.docx"
 $build = Join-Path $pr "build"
 New-Item -ItemType Directory -Force $build | Out-Null

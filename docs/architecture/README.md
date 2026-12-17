@@ -4,7 +4,7 @@ The thesis evaluates four models in one C++ replay. Each run selects a single st
 
 ![Forecast and calibration loops in the single-stock replay](replay.svg)
 
-[Figure source](../thesis/generate_figures.py) · [Replay implementation](../../replay/src/replay.cpp) · [Input preparation](../../replay/src/shared_data.cpp)
+[Figure source](../thesis/generate_figures.py) · [Replay implementation](../../engine/src/replay.cpp) · [Input preparation](../../engine/src/data/input.cpp)
 
 The three evaluation criteria use different measurements. Forecast accuracy uses the observed outcomes. The timing benchmark isolates model calculations on prepared inputs and records daily fitting separately. The fault experiment pairs forecasts from the original and degraded records and counts forecasts lost under degradation.
 

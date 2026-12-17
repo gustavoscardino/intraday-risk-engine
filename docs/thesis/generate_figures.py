@@ -394,7 +394,7 @@ def replay_records():
                 color=color, weight="bold" if bold else "normal")
 
     for x, title, scope, fields in [
-        (1, "BarPanel", "All stocks by closing time", "open, high, low, close, volume"),
+        (1, "BarPanel", "All stocks by closing time", "open, close"),
         (263, "ReplayInput", "One stock on the session grid", "returns, windows, session_starts"),
     ]:
         box(x, 1, 186, 53, "#edf4f6", BLUE)
@@ -411,7 +411,7 @@ def replay_records():
     label(225, 91, "ReplayResult", 11, True, "white")
     for x, member, record, scope, fields in [
         (8, "calibrations", "Calibration", "One per session",
-         ("training_start, training_end", "effective_time, status", "caviar, baselines")),
+         ("training_start, training_end", "effective_time, status", "caviar, ewma_lambda, garch_params")),
         (228, "forecasts", "Forecast", "One per 15-minute interval",
          ("forecast_time, target_time", "target_return", "quantile, var  (4 values each)")),
     ]:

@@ -9,4 +9,4 @@ if(NOT CMAKE_BUILD_TYPE)
 endif()
 
 enable_testing()
-add_subdirectory(replay)
+add_subdirectory(engine)

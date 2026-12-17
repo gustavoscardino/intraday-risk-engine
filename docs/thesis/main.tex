@@ -615,7 +615,7 @@ We chose C++20 to build the engine because it compiles to efficient machine code
 
 We used Python to orchestrate the replays, launching one C++ process per stock from a thread pool so that several stocks could run in parallel. Within each process, the four models ran sequentially on the same prepared prices. For each model, the benchmark measured the time spent updating its state and calculating VaR, along with the memory its state occupied between bars. We also used Python to compute the evaluation statistics from the resulting CSV files (Section~\ref{sec:scoring}).
 
-We used CMake, a cross-platform build system generator, to specify how to compile the C++ sources and link the static libraries into the replay executable. To check the engine independently of the evaluation runs, we also used CTest, the test runner bundled with CMake. It ran unit tests and replayed samples of simulated, historical B3, and degraded prices.
+We used CMake, a cross-platform build system generator, to specify how to compile the C++ sources and link a single static library into the replay executable. To check the engine independently of the evaluation runs, we also used CTest, the test runner bundled with CMake. It ran unit tests and replayed samples of simulated, historical B3, and degraded prices.
 
 The project's public repository\footnote{\url{https://github.com/gustavoscardino/intraday-risk-engine}} contains the source code, datasets, evaluation scripts, and published results \cite{project-repository}.
 
@@ -680,7 +680,7 @@ In \texttt{forecasts.csv}, this record occupies four rows, one per model. The ou
 
 \subsection{Preparing prices and observed returns}
 
-The loader groups CSV rows by closing time and assigns one column to each stock in the order listed in \texttt{assets.csv}, the archive's list of tickers. The five \texttt{BarPanel} matrices for open, high, low, close, and volume are stored row by row as flat vectors. This layout improves cache locality by letting the filter read all closing prices for a given time from consecutive memory locations.
+The loader groups CSV rows by closing time and assigns one column to each stock in the order listed in \texttt{assets.csv}, the archive's list of tickers. The loader checks high, low, and volume for parsing errors. Only open and close are stored in \texttt{BarPanel}, each as a flat vector in row-major order. This layout improves cache locality by letting the filter read all closing prices for a given time from consecutive memory locations.
 
 After optional screening, the engine maps the recorded prices and model inputs for the selected stock onto a common grid of 28 scheduled closes per reference session. It looks up each scheduled time in the matrices and represents absent prices as \texttt{NaN}, whether a single cell or the entire row is missing.
 
