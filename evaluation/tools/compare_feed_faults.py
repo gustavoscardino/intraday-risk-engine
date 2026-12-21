@@ -4,7 +4,8 @@ import argparse
 import math
 import subprocess
 import sys
-from collections import Counter, defaultdict
+from collections import defaultdict
+from statistics import median, quantiles
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from tempfile import TemporaryDirectory
@@ -18,7 +19,6 @@ INDIVIDUAL = (
     "stale",
     "bad_ticks",
     "bad_values",
-    "duplicates",
     "out_of_order",
     "delay",
 )
@@ -44,31 +44,36 @@ def replay(binary, work, dataset, scenario, prices, ticker):
     return dataset, scenario, forecasts, opportunities
 
 
+def change_pct(reference, degraded):
+    return 100 * abs(degraded - reference) / abs(reference)
+
+
 def session_counts(dataset, scenario, model, clean, faulty, availability):
     """Preserve the NF4 denominators and all stocks together on each trading day."""
-    days = defaultdict(Counter)
+    days = defaultdict(lambda: dict(reference=0, withheld=0, eligible=0, changes=[]))
     for key in availability:
         day = days[int(key[1]) // 86400]
         if key in clean:
             day["reference"] += 1
             if key not in faulty:
                 day["withheld"] += 1
-            elif clean[key][0] > 0:
-                day["comparable"] += 1
-                day["shifted"] += abs(faulty[key][0] / clean[key][0] - 1) > 0.05
-        elif key in faulty:
-            day["extra"] += 1
+            elif clean[key][0] != 0:
+                day["eligible"] += 1
+                if clean[key][0] != faulty[key][0]:
+                    day["changes"].append(change_pct(clean[key][0], faulty[key][0]))
     for date, counts in sorted(days.items()):
-        unpaired = counts["withheld"] + counts["extra"] if scenario == "faulty_feed" else 0
+        changes = sorted(counts["changes"])
         yield dict(dataset=dataset, scenario=scenario, model=model, day=date,
-                   affected=counts["shifted"] + unpaired, eligible=counts["comparable"] + unpaired,
+                   eligible=counts["eligible"], changed=len(changes),
+                   changes_pct=" ".join(map(str, changes)),
                    withheld=counts["withheld"], reference=counts["reference"])
 
 
 def summarize(dataset, scenario, model, clean, faulty, availability):
     paired = clean.keys() & faulty.keys()
-    comparable = {key for key in paired if clean[key][0] > 0}
-    shifted = sum(abs(faulty[key][0] / clean[key][0] - 1) > 0.05 for key in comparable)
+    comparable = {key for key in paired if clean[key][0] != 0}
+    changes = [change_pct(clean[key][0], faulty[key][0])
+               for key in comparable if clean[key][0] != faulty[key][0]]
     scored = {key for key in paired if math.isfinite(clean[key][2])}
     clean_errors = [clean[key][2] - clean[key][1] for key in sorted(scored)]
     faulty_errors = [clean[key][2] - faulty[key][1] for key in sorted(scored)]
@@ -83,13 +88,18 @@ def summarize(dataset, scenario, model, clean, faulty, availability):
         "dataset": dataset,
         "scenario": scenario,
         "model": model,
-        "kind": "archival_order" if scenario in ("out_of_order", "delay") else "price_feed",
+        "kind": "arrival_time" if scenario in ("out_of_order", "delay") else "price_feed",
         "scheduled": len(availability),
         "clean": len(clean),
         "faulty": len(faulty),
         "paired": len(paired),
         "comparable": len(comparable),
-        "shifted": shifted,
+        "changed": len(changes),
+        "frequency_pct": 100 * len(changes) / len(comparable) if comparable else math.nan,
+        "withheld_pct": 100 * len(clean.keys() - faulty.keys()) / len(clean) if clean else math.nan,
+        "conditional_median_pct": median(changes) if changes else math.nan,
+        "conditional_p95_pct": quantiles(changes, n=20, method="inclusive")[-1] if len(changes) > 1
+                          else (changes[0] if changes else math.nan),
         "clean_only": len(clean.keys() - faulty.keys()),
         "faulty_only": len(faulty.keys() - clean.keys()),
         "withheld_held": sum(s == "held_price" for s in availability.values()),
@@ -109,7 +119,7 @@ def main():
     parser.add_argument("--jobs", type=int, default=4)
     parser.add_argument("--out", type=Path, required=True, help="destination CSV")
     parser.add_argument("--benchmarks-only", action="store_true",
-                        help="run just the fixed and combined scenarios for paired inference")
+                        help="run only the combined scenario for paired inference")
     args = parser.parse_args()
     individual = () if args.benchmarks_only else INDIVIDUAL
     with TemporaryDirectory(prefix="matched-feed-faults-") as temporary:
@@ -119,7 +129,7 @@ def main():
                 sys.executable,
                 str(ROOT / "data/tools/inject_faults.py"),
                 "--only",
-                ",".join(("everything", "faulty_feed", *individual)),
+                ",".join(("everything", *individual)),
                 "--out",
                 str(work / "feeds"),
             ],
@@ -133,8 +143,6 @@ def main():
             }
             for dataset in DATASETS
         }
-        scenarios["synthetic"]["faulty_feed"] = DATA / "synthetic/prices_15m_degraded.csv"
-        scenarios["b3_real"]["faulty_feed"] = work / "feeds/b3_real/faulty_feed/prices_15m.csv"
         series = {
             (dataset, scenario): {model: {} for model in MODELS}
             for dataset, feeds in scenarios.items()
@@ -173,13 +181,12 @@ def main():
     daily = []
     for row in rows:
         dataset, scenario, model = row["dataset"], row["scenario"], row["model"]
-        if scenario not in ("combined", "faulty_feed"):
+        if scenario != "combined":
             continue
         counts = list(session_counts(dataset, scenario, model, series[dataset, "clean"][model],
                                      series[dataset, scenario][model], availability[dataset, scenario][model]))
-        unpaired = row["clean_only"] + row["faulty_only"] if scenario == "faulty_feed" else 0
-        totals = [sum(d[k] for d in counts) for k in ("affected", "eligible", "withheld", "reference")]
-        if totals != [row["shifted"] + unpaired, row["comparable"] + unpaired, row["clean_only"], row["clean"]]:
+        totals = [sum(d[k] for d in counts) for k in ("eligible", "changed", "withheld", "reference")]
+        if totals != [row["comparable"], row["changed"], row["clean_only"], row["clean"]]:
             raise ValueError(f"Daily counts disagree with totals for {dataset}/{scenario}/{model}")
         daily.extend(counts)
     write_csv(args.out, rows)

@@ -1,6 +1,6 @@
 """Generate one reproducible feed per dataset and fault scenario.
 
-Each output folder contains assets.csv, prices_15m.csv in arrival order and
+Each output folder contains assets.csv, prices_15m.csv with explicit arrival times for reordered feeds and
 faults.csv with the affected timestamps, tickers and fault descriptions.
 Use --list for the available scenarios.
 """
@@ -12,9 +12,8 @@ import random
 import shutil
 import sys
 from collections import defaultdict
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import datetime, timedelta
-from decimal import ROUND_HALF_UP, Decimal
 from pathlib import Path
 
 DATA = Path(__file__).resolve().parents[1]
@@ -23,11 +22,16 @@ T, TK, O, H, L, C, V = range(7)  # columns of prices_15m.csv
 
 @dataclass
 class Feed:
-    """The rows of prices_15m.csv in arrival order (lists of strings) and the truth being written."""
+    """Market rows, per-copy receipt times and the injected faults."""
 
     rows: list
     rng: random.Random
     truth: list
+    arrivals: dict = field(default_factory=dict)
+
+    def arrive(self, row, when):
+        # A later disruption cannot make an already late copy available sooner.
+        self.arrivals[id(row)] = max(when, self.arrivals.get(id(row), row[T]))
 
     def mark(self, fault, row, detail=""):
         self.truth.append((fault, row[T], row[TK], detail))
@@ -79,19 +83,6 @@ def halt(f, episodes=3):
     f.rows[:] = kept
 
 
-def duplicates(rate):
-    def apply(f):
-        out = []
-        for r in f.rows:
-            out.append(r)
-            if f.rng.random() < rate:
-                out.append(list(r))
-                f.mark("DUPLICATE", r)
-        f.rows[:] = out
-
-    return apply
-
-
 def out_of_order(rate, reach=20):
     """A row arrives up to `reach` rows (about a bar) after rows of later bars."""
 
@@ -100,7 +91,8 @@ def out_of_order(rate, reach=20):
         for i in range(len(rows) - reach):
             if f.rng.random() < rate and id(rows[i]) not in moved:
                 j = i + f.rng.randint(1, reach)
-                if rows[j][T] > rows[i][T]:
+                if rows[j][T] > rows[i][T] and rows[j][T][:10] == rows[i][T][:10]:
+                    f.arrive(rows[i], rows[j][T])
                     f.mark("OUT_OF_ORDER", rows[i], f"after {rows[j][T]}")
                     moved.add(id(rows[i]))
                     rows.insert(j, rows.pop(i))
@@ -121,6 +113,7 @@ def delay(rate, bars=(2, 4)):
         for r in f.rows:
             k = index[r[T]] + f.rng.randint(*bars)
             if f.rng.random() < rate and k < len(times) and times[k][:10] == r[T][:10]:
+                f.arrive(r, times[k])
                 late.append((times[k], r))
                 f.mark("DELAY", r, f"arrives with {times[k]}")
             else:
@@ -236,69 +229,14 @@ def late_listing(f, share=0.25):
     f.rows[:] = [r for r in f.rows if not (r[TK] == tk and r[T][:10] < start)]
 
 
-def fixed_b3_feed(f):
-    """Adapt generate_synthetic.cpp::degrade to the historical archive."""
-    days = f.sessions()
-
-    # Map zero-based session indices between the endpoints of the two archives.
-    def date(day):
-        return days[round(day * (len(days) - 1) / 149)]
-
-    ticks = {
-        (date(88), "13:45", "PETR4"): "1.07",
-        (date(102), "11:30", "ITUB4"): "0.93",
-        (date(140), "15:15", "WEGE3"): "1.10",
-    }
-    freeze_day = date(130)
-    frozen = None
-    frozen_bars = 0
-    out = []
-    for row in f.rows:
-        day, time = row[T][:10], row[T][11:16]
-        if day == freeze_day and row[TK] == "ABEV3":
-            if time == "12:00":
-                frozen = row[C]
-            elif "12:15" <= time <= "14:30":
-                if not frozen:
-                    raise ValueError("Missing ABEV3 reference close for the freeze")
-                row[O] = row[H] = row[L] = row[C] = frozen
-                row[V] = "0"
-                frozen_bars += 1
-                f.mark("STALE", row, f"price frozen at {frozen}")
-        factor = ticks.pop((day, time, row[TK]), None)
-        if factor:
-            price = (Decimal(row[C]) * Decimal(factor)).quantize(Decimal("0.01"), ROUND_HALF_UP)
-            row[C] = str(price)
-            row[H] = str(max(Decimal(row[H]), price))
-            row[L] = str(min(Decimal(row[L]), price))
-            f.mark("BAD_TICK", row, f"close x {factor}")
-        if f.rng.random() < 0.004:
-            f.mark("MISSING", row)
-            continue
-        out.append(row)
-        if f.rng.random() < 0.003:
-            out.append(list(row))
-            f.mark("DUPLICATE", row)
-    if ticks or frozen_bars != 10:
-        raise ValueError("Incomplete fixed B3 fault schedule")
-    width = len(f.tickers())
-    for i in range(1, len(out) - width):
-        if f.rng.random() < 0.002:
-            f.mark("OUT_OF_ORDER", out[i], f"swapped with {out[i + width][T]} {out[i + width][TK]}")
-            out[i], out[i + width] = out[i + width], out[i]
-    f.rows = out
-
-
 SCENARIOS = {
-    "faulty_feed": ([fixed_b3_feed], "fixed degraded feed (B3 only, simulation already archived)"),
     "missing_1pct": ([missing(0.01)], "1% of the rows missing at random"),
     "missing_5pct": ([missing(0.05)], "5% of the rows missing at random"),
     "missing_20pct": ([missing(0.20)], "20% of the rows missing at random"),
     "halt": ([halt], "a stock without any row for a whole session (3 times)"),
-    "duplicates": ([duplicates(0.02)], "2% of the rows delivered twice"),
     "out_of_order": (
         [out_of_order(0.01)],
-        "about 0.6% of the rows delivered after rows of the next bar",
+        "about 0.6% of the rows delivered with a later bar in the same session",
     ),
     "delay": ([delay(0.005)], "0.5% of the rows delivered 2-4 bars late"),
     "stale": ([stale], "a frozen quote (volume 0) for 10 bars, 3 times"),
@@ -322,11 +260,10 @@ SCENARIOS = {
             stale,
             bad_ticks,
             bad_values(0.002),
-            duplicates(0.005),
             out_of_order(0.003),
             delay(0.002),
         ],
-        "moderate doses of every recoverable fault together",
+        "all eight feed faults together",
     ),
 }
 
@@ -347,8 +284,12 @@ def build(dataset, name, out_root):
     shutil.copyfile(src / "assets.csv", out / "assets.csv")
     with open(out / "prices_15m.csv", "w", newline="", encoding="utf-8") as fh:
         w = csv.writer(fh, lineterminator="\n")
-        w.writerow(header)
-        w.writerows(feed.rows)
+        if feed.arrivals:
+            w.writerow([*header, "arrival_timestamp"])
+            w.writerows([*r, feed.arrivals.get(id(r), r[T])] for r in feed.rows)
+        else:
+            w.writerow(header)
+            w.writerows(feed.rows)
     with open(out / "faults.csv", "w", newline="", encoding="utf-8") as fh:
         w = csv.writer(fh, lineterminator="\n")
         w.writerow(["fault", "timestamp", "ticker", "detail"])
@@ -377,15 +318,11 @@ def main():
         return
     names = args.only.split(",") if args.only else list(SCENARIOS)
     datasets = args.data.split(",")
-    if args.only and "faulty_feed" in names and "b3_real" not in datasets:
-        sys.exit("Use data/synthetic/prices_15m_degraded.csv for the fixed simulated feed")
     unknown = [n for n in names if n not in SCENARIOS]
     if unknown:
         sys.exit(f"unknown scenario(s): {', '.join(unknown)}; see --list")
     for dataset in datasets:
         for name in names:
-            if name == "faulty_feed" and dataset != "b3_real":
-                continue
             build(dataset, name, args.out)
     print(f"written to {args.out.resolve()}")
 

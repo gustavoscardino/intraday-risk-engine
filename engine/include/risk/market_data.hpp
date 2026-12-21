@@ -66,6 +66,7 @@ struct BarPanel {
     std::vector<int> date;                // YYYYMMDD
     std::vector<int> minute;              // minutes since midnight
     std::vector<double> open, close;
+    std::vector<long long> arrival;  // optional per-cell receipt time in ms, zero for absent cells
 
     size_t num_bars() const { return timestamps.size(); }
 
@@ -99,10 +100,11 @@ struct BarRow {
     TimePoint time;  // bar close
     std::string ticker;
     double open = 0.0, close = 0.0;
+    long long arrival = 0;
 };
 
 // Aligns rows on a common time grid (sorted by time; duplicated (time, ticker) pairs keep
-// the first occurrence; unknown tickers are counted and skipped).
+// the earliest receipt, breaking ties by file order; unknown tickers are counted and skipped).
 BarPanel build_panel(const std::vector<BarRow>& rows, const std::vector<std::string>& tickers,
                      bool fill_missing_open = true);
 
@@ -110,7 +112,7 @@ BarPanel build_panel(const std::vector<BarRow>& rows, const std::vector<std::str
 // datetime/time for timestamp, separate date + time columns, symbol/asset for ticker; open,
 // high, low and volume are optional). Tickers match case-insensitively. Rows are ordered by
 // their parsed time, so the file order does not matter. Duplicated (time, ticker) rows keep
-// the first occurrence; unparseable rows are counted and skipped.
+// the earliest receipt, breaking ties by file order; unparseable rows are counted and skipped.
 BarPanel load_bars_csv(const std::string& path, const std::vector<std::string>& tickers,
                        int exchange_utc_offset_min = -180, bool fill_missing_open = true);
 

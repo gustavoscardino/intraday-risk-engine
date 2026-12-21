@@ -201,21 +201,48 @@ public:
                 catch_up.push_back(&w);
 
         std::size_t previous_session = std::numeric_limits<std::size_t>::max();
+        std::optional<caviar::Filter> opening_caviar;
+        BaselineState opening_baselines;
+        auto settled = first;
+        // Advance the corrected history only after all overdue rows have arrived.
+        // Never replace a forecast already issued on a partial session.
+        auto recover = [&](auto until) {
+            while (settled != until) {
+                apply_confirmations(settled->forecast_time);
+                process_window(*settled++, false);
+            }
+        };
         for (auto it = first; it != in.windows.end(); ++it) {
             const auto& w = *it;
             const auto session = session_at(in, w.forecast_time);
+            const auto view = in.arrival_views.find(w.forecast_time);
+            if (view == in.arrival_views.end())
+                recover(it);
             if (!caviar || (cfg.refit == RefitSchedule::Daily && session != previous_session)) {
                 const auto end = caviar ? in.session_starts[session] - 1 : in.cutoff;
                 if (caviar && cfg.compare)
                     advance_baselines(end);
                 calibrate(session, w.forecast_time, end);
             }
+            if (!in.arrival_views.empty() && session != previous_session) {
+                apply_confirmations(w.forecast_time);
+                if (cfg.compare)
+                    advance_baselines(w.forecast_time);
+                opening_caviar = caviar;
+                opening_baselines = baselines;
+            }
             previous_session = session;
 
-            apply_confirmations(w.forecast_time);
-            process_window(w);
+            if (view != in.arrival_views.end()) {
+                result.forecasts.push_back(as_of(view->second, *opening_caviar, opening_baselines));
+            } else {
+                apply_confirmations(w.forecast_time);
+                process_window(w);
+                settled = it + 1;
+            }
         }
 
+        recover(in.windows.end());
         const auto timings = benchmark();
         evaluate(timings);
         return std::move(result);
@@ -480,7 +507,33 @@ private:
         }
     }
 
-    void process_window(const Window& w) {
+    // Same-day delivery means the opening calibration and the prior session
+    // are final. Replaying at most one session handles overlapping delays and
+    // revisions to previously merged four-bar returns without refitting.
+    Forecast as_of(const ArrivalView& view, const caviar::Filter& initial,
+                   const BaselineState& baseline) const {
+        ReplayInput prefix;
+        prefix.returns = view.returns;
+        prefix.return_confirmations = view.confirmations;
+        for (std::size_t j = 0; j < view.returns.size(); ++j) {
+            prefix.return_times.push_back(view.windows[j].target_time);
+            prefix.return_slots.push_back(view.windows[j].target_slot);
+        }
+        Replay branch(prefix, cfg);
+        branch.profile = profile;
+        branch.caviar = initial;
+        branch.baselines = baseline;
+        branch.result.calibrations.emplace_back().training_end = result.calibrations.back().training_end;
+        for (const auto& w : view.windows) {
+            if (w.confirmed_at > 0 && std::isfinite(w.observation.aggregate_return))
+                branch.catch_up.push_back(&w);
+            branch.apply_confirmations(w.forecast_time);
+            branch.process_window(w, &w == &view.windows.back());
+        }
+        return branch.result.forecasts.back();
+    }
+
+    void process_window(const Window& w, bool publish = true) {
         if (!w.emit && w.target_slot < 0) {  // session-only reference replay
             const auto row = features(w);
             caviar->update(row.aggregate_return, row.realized_variance);
@@ -515,7 +568,8 @@ private:
                 f.var[m] = position_var(cfg.exposure, f.quantile[m]);
         }
         f.evaluated = f.caviar_issued && std::isfinite(f.target_return);
-        result.forecasts.push_back(f);
+        if (publish)
+            result.forecasts.push_back(f);
     }
 
     // Time model updates on copies of the final states. Preparing the inputs

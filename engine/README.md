@@ -103,6 +103,13 @@ The clean accuracy comparison uses the reference archives with `--no-jump-filter
 scenarios apply screening on both sides and score paired forecasts on the same reference
 outcomes.
 
+The scheduled replay accepts an optional `arrival_timestamp` on each price row.
+A receipt exactly at the issue time is available for that forecast. While a price
+is overdue, the engine replays the current session from its opening state, screening
+all stocks with the information available at each deadline. Once deliveries catch
+up, the engine restores the corrected history without revising published forecasts.
+This mode assumes same-day receipts. Model-stage timings exclude this extra work.
+
 **Diurnal profile (default on).** Intraday volatility is U-shaped:
 the first bars of a session are several times more volatile than midday. At each
 calibration the engine estimates the U factor `s_k` of each slot on the

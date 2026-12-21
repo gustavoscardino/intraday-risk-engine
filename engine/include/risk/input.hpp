@@ -4,6 +4,7 @@
 #include <array>
 #include <cstdint>
 #include <optional>
+#include <map>
 
 #include <string>
 #include <vector>
@@ -44,7 +45,15 @@ std::vector<Window> make_bar_windows(const BarPanel& panel, std::size_t asset,
                                      const BarPanel* printed = nullptr,
                                      const std::vector<double>* returns = nullptr);
 
+// A session prefix screened with only the rows received by one forecast deadline.
+struct ArrivalView {
+    std::vector<Window> windows;
+    std::vector<double> returns;
+    std::vector<std::int64_t> confirmations;
+};
+
 struct ReplayInput {
+    std::map<std::int64_t, ArrivalView> arrival_views;
     std::vector<Window> windows;
     std::int64_t cutoff = 0;
     std::string description;

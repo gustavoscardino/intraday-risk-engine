@@ -28,18 +28,20 @@ function costRows() {
 
 function faultRows() {
   return evaluation.feed_faults.filter((row) => row.scenario === scenario).map((row) => {
-    const affectedShare = row.scenario === 'faulty_feed'
-      ? (row.shifted + row.clean_only + row.faulty_only) / (row.comparable + row.clean_only + row.faulty_only)
-      : row.shifted / row.comparable;
+    const loss = row.pinball_change_bp;
+    const digits = loss === 0 ? 3 : Math.max(3, 1 - Math.floor(Math.log10(Math.abs(loss))));
     return `<tr><td>${t(`q.dataset.${row.dataset}`)}</td>
-      <td>${escapeHtml(row.model)}</td><td class="num">${fmt.pct(affectedShare, 2)}</td>
-      <td class="num">${fmt.int(row.clean_only)}</td>
-      <td class="num">${fmt.num(row.pinball_change_bp, 3)}</td></tr>`;
+      <td>${escapeHtml(row.model)}</td><td class="num">${fmt.num(row.frequency_pct, 2)}% (${fmt.int(row.changed)})</td>
+      <td class="num">${fmt.num(row.conditional_median_pct, 2)}%</td>
+      <td class="num">${fmt.num(row.conditional_p95_pct, 2)}%</td>
+      <td class="num">${fmt.num(row.withheld_pct, 2)}% (${fmt.int(row.clean_only)})</td>
+      <td class="num">${fmt.num(loss, digits)}</td></tr>`;
   }).join('');
 }
 
 function faultBenchmark() {
-  return t(`q.robust.${scenario === 'combined' || scenario === 'faulty_feed' ? scenario : 'single'}`);
+  if (scenario === 'delay' || scenario === 'out_of_order') return t('q.robust.arrival');
+  return t(`q.robust.${scenario === 'combined' ? 'combined' : 'single'}`);
 }
 
 export function render() {
@@ -69,7 +71,7 @@ export function render() {
       </select>
       <p class="small" id="quality-fault-benchmark" role="status">${faultBenchmark()}</p>
       <div class="card"><div class="table-wrap" tabindex="0" role="region" aria-labelledby="quality-faults-title"><table class="compact-table"><thead><tr><th>${t('q.dataset')}</th><th>${t('tbl.model')}</th>
-        <th class="num">${t('q.affected')}</th><th class="num">${t('q.missing')}</th><th class="num">Loss change (bp)</th></tr></thead>
+        <th class="num">${t('q.changed')}</th><th class="num">${t('q.medianChange')}</th><th class="num">${t('q.p95Change')}</th><th class="num">${t('q.missing')}</th><th class="num">Loss change (bp)</th></tr></thead>
         <tbody>${faultRows()}</tbody></table></div></div>
     </section>
     <section class="page-section">

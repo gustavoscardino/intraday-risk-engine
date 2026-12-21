@@ -231,23 +231,19 @@ def computational_cost():
 
 
 def feed_robustness():
-    fig, axes = plt.subplots(1, 4, figsize=(7.25, 2.35), layout="constrained")
-    data = {(r["dataset"], r["scenario"], r["model"]): r for r in rows("feed_faults.csv")}
-    scenarios = (
-        ("synthetic", "faulty_feed", "Fixed faults\nSimulated", 1),
-        ("b3_real", "faulty_feed", "Fixed faults\nB3", 1),
-        ("synthetic", "combined", "Combined faults\nSimulated", 10),
-        ("b3_real", "combined", "Combined faults\nB3", 10),
-    )
-    for idx, (ax, (dataset, scenario, title, tolerance)) in enumerate(zip(axes, scenarios)):
+    fig, axes = plt.subplots(1, 2, figsize=(7.25, 2.35), layout="constrained")
+    data = {(r["dataset"], r["model"]): r for r in rows("feed_faults.csv") if r["scenario"] == "combined"}
+    for ax, dataset, title in zip(axes, ("synthetic", "b3_real"), ("Simulated", "B3")):
         for y, model in enumerate(MODELS):
-            row = data[dataset, scenario, model]
-            unmatched = int(row["clean_only"]) + int(row["faulty_only"]) if scenario == "faulty_feed" else 0
-            affected = (int(row["shifted"]) + unmatched) / (int(row["comparable"]) + unmatched)
-            ax.barh(y, 100 * affected, height=.5, color=BLUE)
-        model_axis(ax, labels=idx == 0)
-        ax.axvline(tolerance, color=RUST, ls="--", lw=1.35)
-        ax.set(title=title, xlabel="Affected (%)", xlim=(0, 35), xticks=[0, 10, 20, 30])
+            row = data[dataset, model]
+            for offset, field, color, label in (
+                (-.18, "conditional_median_pct", BLUE, "Median"),
+                (.18, "conditional_p95_pct", RUST, "95th percentile"),
+            ):
+                ax.barh(y + offset, float(row[field]), height=.32, color=color, label=label if y == 0 else None)
+        model_axis(ax, labels=(ax is axes[0]))
+        ax.set(title=title, xlabel="Absolute change in VaR (%)", xlim=(0, 16), xticks=[0, 4, 8, 12, 16])
+    fig.legend(*axes[0].get_legend_handles_labels(), loc="outside lower center", ncol=2, frameon=False)
     save(fig, "feed-robustness")
 
 

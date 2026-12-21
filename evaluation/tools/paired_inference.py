@@ -1,8 +1,10 @@
-"""Paired bootstrap comparisons for XPET3 timings and the four NF4 benchmarks."""
+"""Paired bootstrap comparisons for XPET3 timings and combined feed faults."""
 
 import argparse
 import random
-from collections import defaultdict
+from bisect import bisect_right
+from collections import Counter, defaultdict
+from functools import lru_cache
 from itertools import combinations
 from pathlib import Path
 from statistics import median
@@ -103,16 +105,66 @@ def timing_results(folder):
     return results + compare("synthetic", "XPET3", "fit_ms", fits, fit_statistic, 5)
 
 
+class SessionChanges:
+    """Find pooled percentiles without sorting thousands of resampled forecasts per draw."""
+
+    def __init__(self, days):
+        self.days = [sorted(day) for day in days]
+        self.values = sorted({x for day in days for x in day})
+        self.counts = lru_cache(maxsize=4096)(self._counts)
+
+    def __len__(self):
+        return len(self.days)
+
+    def _counts(self, i):
+        return [bisect_right(day, self.values[i]) for day in self.days]
+
+    def percentile(self, indices, percent):
+        weights = list(Counter(indices).items())
+        size = sum(len(self.days[i]) * w for i, w in weights)
+        if not size:
+            raise ValueError("No eligible forecast pairs in sample")
+
+        def select(rank):
+            lo, hi = 0, len(self.values) - 1
+            while lo < hi:
+                mid = (lo + hi) // 2
+                counts = self.counts(mid)
+                if sum(counts[i] * w for i, w in weights) > rank:
+                    hi = mid
+                else:
+                    lo = mid + 1
+            return self.values[lo]
+
+        # Linear interpolation at (size - 1) * p, as in quantiles(method="inclusive").
+        rank, fraction = divmod((size - 1) * percent, 100)
+        left = select(rank)
+        if not fraction:
+            return left
+        return (left * (100 - fraction) + select(rank + 1) * fraction) / 100
+
+
+def day_changes(row):
+    values = list(map(float, row["changes_pct"].split()))
+    if len(values) != int(row["changed"]) or any(x <= 0 for x in values):
+        raise ValueError("Wrong number of changes for day " + row["day"])
+    return values
+
+
 def feed_results(folder):
     daily = read_csv(folder / "daily_faults.csv")
     results = []
     for dataset in DATASETS:
-        for scenario in ("faulty_feed", "combined"):
-            group = [r for r in daily if (r["dataset"], r["scenario"]) == (dataset, scenario)]
-            for metric, num, den in (("affected_pp", "affected", "eligible"),
-                                     ("withheld_pp", "withheld", "reference")):
-                values = panel(group, "day", lambda r: (int(r[num]), int(r[den])))
-                results.extend(compare(dataset, scenario, metric, values, pooled_share, 5))
+        scenario = "combined"
+        group = [r for r in daily if (r["dataset"], r["scenario"]) == (dataset, scenario)]
+        frequencies = panel(group, "day", lambda r: (int(r["changed"]), int(r["eligible"])))
+        results.extend(compare(dataset, scenario, "frequency_pp", frequencies, pooled_share, 5))
+        changes = [SessionChanges(days) for days in panel(group, "day", day_changes)]
+        for metric, pct in (("conditional_median_pp", 50), ("conditional_p95_pp", 95)):
+            results.extend(compare(dataset, scenario, metric, changes,
+                                   lambda v, idx: v.percentile(idx, pct), 5))
+        counts = panel(group, "day", lambda r: (int(r["withheld"]), int(r["reference"])))
+        results.extend(compare(dataset, scenario, "withheld_pp", counts, pooled_share, 5))
     return results
 
 

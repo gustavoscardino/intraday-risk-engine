@@ -1,10 +1,10 @@
 """Run with python evaluation/tools/test_paired_inference.py."""
 
 import unittest
-from statistics import mean
+from statistics import mean, median, quantiles
 
-from compare_feed_faults import session_counts
-from paired_inference import bootstrap_indices, compare, fit_statistic, panel, pooled_share
+from compare_feed_faults import session_counts, summarize
+from paired_inference import SessionChanges, bootstrap_indices, compare, fit_statistic, panel, pooled_share
 
 
 class PairedTests(unittest.TestCase):
@@ -35,15 +35,35 @@ class PairedTests(unittest.TestCase):
         self.assertEqual(pooled_share([(1, 1), (1, 9)], [0, 1]), 20)
         self.assertEqual(fit_statistic([[1, 3, 5], [5, 2, 6], [8, 1, 4]], [0, 1, 2]), 5)
 
+    def test_pooled_changes(self):
+        days = [[0, 0, 2], [3], [2, 4, 5, 30], []]
+        changes = SessionChanges(days)
+        for idx in ([0, 1, 2, 3], [1, 1, 0], [2, 0, 2], [3, 2]):
+            values = [x for i in idx for x in days[i]]
+            self.assertEqual(changes.percentile(idx, 50), median(values))
+            self.assertAlmostEqual(changes.percentile(idx, 95),
+                                   quantiles(values, n=20, method="inclusive")[-1])
+
+    def test_changed_pairs_only(self):
+        clean = {i: (x, 0, 0) for i, x in enumerate([0, 100, 100, -100, 100])}
+        faulty = {i: (x, 0, 0) for i, x in enumerate([10, 100, 106, -98])}
+        row = summarize("test", "delay", "model", clean, faulty, {})
+        self.assertEqual((row["comparable"], row["changed"]), (3, 2))
+        self.assertAlmostEqual(row["frequency_pct"], 200 / 3)
+        self.assertEqual(row["conditional_median_pct"], 4)
+        self.assertAlmostEqual(row["conditional_p95_pct"], 5.8)
+        self.assertEqual(row["withheld_pct"], 20)
+
     def test_both_directions_of_unpaired_issuance(self):
         keys = [(str(i), "86400", "87300") for i in range(5)]
         clean = dict(zip(keys, [(100,), (100,), (0,), (10,)]))
         faulty = dict(zip(keys, [(106,), (100,), (3,)]))
         faulty[keys[4]] = (20,)
-        for scenario, expected in (("faulty_feed", (3, 4)), ("combined", (1, 2))):
-            row, = session_counts("test", scenario, "model", clean, faulty, keys)
-            self.assertEqual((row["affected"], row["eligible"]), expected)
-            self.assertEqual((row["withheld"], row["reference"]), (1, 4))
+        row, = session_counts("test", "combined", "model", clean, faulty, keys)
+        self.assertEqual(row["eligible"], 2)
+        self.assertEqual(row["changed"], 1)
+        self.assertEqual(row["changes_pct"], "6.0")
+        self.assertEqual((row["withheld"], row["reference"]), (1, 4))
 
 
 if __name__ == "__main__":

@@ -45,8 +45,7 @@ python3 evaluation/tools/paired_inference.py evaluation/results/comparison
 
 [compare_feed_faults.py](tools/compare_feed_faults.py) builds temporary faulty feeds and
 compares them against clean replays with screening enabled on both sides. It scores
-paired forecasts against the original returns. The fixed fault scenario uses the archived degraded
-synthetic feed and a reproducible copy of the B3 archive with the same fault settings. See the [data guide](../data/) for details.
+paired forecasts against the original returns. We test eight faults individually and together in a ninth feed per dataset. We report unpaired forecasts separately. See the [data guide](../data/) for details.
 
 [check_replay.py](tools/check_replay.py) tests repeatability, changes future prices at
 three cutoffs, measures XPET3 costs and compares screened and unscreened forecasts at
@@ -60,15 +59,19 @@ outputs match. The order column uses 0 for Realized-CAViaR, 1 for EWMA-Normal,
 
 [paired_inference.py](tools/paired_inference.py) also works directly on
 `evaluation/comparison` to reproduce the statistics from the saved measurements.
-To collect only the fixed and combined fault scenarios, pass `--benchmarks-only`
+To collect only the combined scenario, pass `--benchmarks-only`
 to the feed comparison with a separate output path. It writes daily counts next
 to that file. Running the full comparison produces the same daily counts.
 
 The paired bootstrap uses 10,000 draws (seed 2026). It resamples whole runs for
-update times and circular five-session blocks for fits and fault rates. All
+update times and circular five-session blocks for fits and feed comparisons. All
 models use the same sampled indices. For fits each draw uses the same dates in
-every run, then takes the median of the run medians. Feed draws pool counts
-before division and keep stocks together. Inference is conditional on the
+every run, then takes the median of the run medians. Feed draws keep stocks together. Among matched forecasts with non-zero
+reference VaR, frequency is the share with different VaR before rounding.
+For these changed pairs we calculate 100 × |degraded VaR − reference VaR| / |reference VaR|.
+Each draw pools the non-zero changes from all selected sessions, repeating
+them when a session is drawn again. The median and 95th percentile use linear
+interpolation at zero-based rank (n − 1)p. Both frequency and withholding use the pooled counts. Inference is conditional on the
 recorded faults. Withholding uses reference forecasts as the denominator.
 Each gap is model A minus B. The interval uses the 2.5th and 97.5th percentiles
 before adjustment. The two-sided p-value counts absolute centered draws at
@@ -89,11 +92,11 @@ Identical zero withholding rates give a constant zero gap and p = 1.
 | `shock_response.csv` | issuance and timing of the first screened forecast and recovery on scripted shocks |
 | `by_hour.csv` | exceptions per hour of the target start, pooled over the stocks |
 | `diebold_mariano.csv` | every pair of models, per stock and pooled: mean pinball-loss difference, DM statistic, p-value and Holm-adjusted p-value |
-| `feed_faults.csv` | matched counts and forecast availability on clean and degraded records |
+| `feed_faults.csv` | frequency, median and 95th percentile among changes, availability and paired scores |
 | `xpet3_cost.csv` | 41 XPET3 benchmark runs for model-stage and daily fit timings |
 | `daily_cost.csv` | fitting times by XPET3 session, model and run |
-| `daily_faults.csv` | session totals for both NF4 scenarios, indexed by exchange-local day since 1970-01-01 |
-| `paired_inference.csv` | paired timing gaps (ns or ms) and affected and withheld gaps (percentage points), with intervals and raw and adjusted p-values |
+| `daily_faults.csv` | combined faults by trading day, with eligible, changed and availability counts and a space-separated list of non-zero absolute percentage changes |
+| `paired_inference.csv` | paired timing gaps (ns or ms) and differences in frequency, conditional median, conditional 95th percentile and withheld share (percentage points), with intervals and raw and adjusted p-values |
 
 Diebold-Mariano tests whether two models have the same expected pinball loss,
 with a Newey-West variance (Bartlett weights, lag `4 (n/100)^(2/9)`); p-values

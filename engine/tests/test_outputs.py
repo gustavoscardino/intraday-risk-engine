@@ -166,6 +166,109 @@ def verify_fit(out, history, confidence):
                 assert math.isclose(float(forecast["quantile"]), expected, abs_tol=1e-13)
 
 
+def verify_arrivals(exe, data, root, daily):
+    original = rows(data / "prices_15m.csv")
+    start = 5 * 28 + 6
+    # The later close arrives first. Also exercise a delay through the last
+    # forecast of the day, before the next daily fit.
+    arrivals = {start: start + 4, start + 1: start + 2, start + 20: start + 21}
+
+    def replay(name, records, refit="daily"):
+        path = root / (name + ".csv")
+        with path.open("w", newline="") as file:
+            writer = csv.DictWriter(file, fieldnames=records[0].keys())
+            writer.writeheader()
+            writer.writerows(records)
+        return run(exe, data, root / name, "--prices", str(path), "--refit", refit)
+
+    def predictions(records):
+        result = defaultdict(dict)
+        for r in records:
+            result[int(r["forecast_time"])][r["model"]] = r["quantile"]
+        return result
+
+    def issue(i):
+        stamp = datetime.fromisoformat(original[i]["timestamp"])
+        return int(stamp.replace(tzinfo=timezone.utc).timestamp())
+
+    late = [dict(r, arrival_timestamp=original[arrivals.get(i, i)]["timestamp"])
+            for i, r in enumerate(original)]
+    actual = predictions(replay("late", late[::-1]))
+    clean = predictions(daily)
+    assert actual.keys() == clean.keys()
+    expected = dict(clean)
+    for name, absent, slots in [
+        ("first", {start}, [0, 2, 3]),
+        ("both", {start, start + 1}, [1]),
+        ("last", {start + 20}, [20]),
+    ]:
+        masked = [r for i, r in enumerate(original) if i not in absent]
+        oracle = predictions(replay(name, masked))
+        for slot in slots:
+            t = issue(start + slot)
+            expected[t] = oracle[t]
+    assert actual == expected  # including recovery at receipt and next day's refit
+    assert set(actual[issue(start)]) == MODELS - {"Realized-CAViaR"}
+    assert actual[issue(start + 2)] != clean[issue(start + 2)]
+    assert actual[issue(start + 4)] == clean[issue(start + 4)]
+
+    # A future extreme print must not enter the cross-stock filter early.
+    shock = [dict(r) for r in late]
+    shock[start]["close"] = "170"
+    changed = predictions(replay("late_shock", shock))
+    for t in actual:
+        if t < issue(start + 4):
+            assert changed[t] == actual[t]
+    # A duplicate with an earlier receipt wins even if placed last in the file.
+    duplicate = [*late, dict(late[start], arrival_timestamp=original[start]["timestamp"])]
+    assert predictions(replay("early_copy", duplicate))[issue(start)] == clean[issue(start)]
+    for receipt in (start - 1, start + 28):
+        invalid = list(late)
+        invalid[start] = dict(late[start], arrival_timestamp=original[receipt]["timestamp"])
+        try:
+            replay("invalid_receipt", invalid)
+        except subprocess.CalledProcessError as error:
+            assert "arrival must" in error.stderr
+        else:
+            raise AssertionError("accepted an invalid receipt time")
+
+
+def verify_market_arrival(exe, root):
+    # Three simultaneous jumps clear the market-wide threshold. Until the
+    # third arrives, the first two must be treated as isolated moves.
+    data = root / "market"
+    fixture(data)
+    stocks = ["TEST", "SECOND", "THIRD"]
+    (data / "assets.csv").write_text("ticker\n" + "\n".join(stocks) + "\n")
+    prices = rows(data / "prices_15m.csv")
+    jump = 5 * 28 + 7
+    issue = int(datetime.fromisoformat(prices[jump]["timestamp"]).replace(tzinfo=timezone.utc).timestamp())
+    records = []
+    for i, r in enumerate(prices):
+        for stock in stocks:
+            record = dict(r, ticker=stock, arrival_timestamp=r["timestamp"])
+            if i == jump:
+                record["close"] = str(float(record["close"]) * 0.85)
+            records.append(record)
+
+    def replay(name):
+        with (data / "prices_15m.csv").open("w", newline="") as file:
+            writer = csv.DictWriter(file, fieldnames=records[0].keys())
+            writer.writeheader()
+            writer.writerows(records)
+        return {(int(r["forecast_time"]), r["model"]): r["var"]
+                for r in run(exe, data, root / name, "--refit", "daily")}
+
+    clean = replay("market_complete")
+    records[jump * 3 + 2]["arrival_timestamp"] = prices[jump + 1]["timestamp"]
+    late = replay("market_late")
+    assert (issue, "Realized-CAViaR") in clean and (issue, "Realized-CAViaR") not in late
+    assert float(late[issue, "EWMA-N"]) < float(clean[issue, "EWMA-N"])
+    assert {k: v for k, v in late.items() if k[0] != issue} == {
+        k: v for k, v in clean.items() if k[0] != issue
+    }
+
+
 def main():
     exe = Path(sys.argv[1]).resolve()
     with tempfile.TemporaryDirectory(prefix="rcaviar-contract-") as directory:
@@ -175,6 +278,8 @@ def main():
         run(exe, data, root / "daily", "--refit", "daily")
         daily = verify_output(root / "daily", 100000, 0.99)
         verify_fit(root / "daily", history, 0.99)
+        verify_arrivals(exe, data, root, daily)
+        verify_market_arrival(exe, root)
         reordered = run(exe, data, root / "reordered", "--refit", "daily", "--benchmark-order", "3210")
         assert reordered == daily
         assert {r["model"] for r in rows(root / "reordered" / "benchmark.csv")} == MODELS

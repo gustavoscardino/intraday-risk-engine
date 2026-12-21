@@ -123,34 +123,34 @@ ACCURACY_TEXT = [
     (" had higher forecast loss than GARCH-t in the full-session B3 comparison.", {}),
 ]
 ROBUST_MEASURE = [
-    ("Affected forecasts. ", {"bold": True}),
-    ("We count pairs whose VaR changed by more than 5% from a positive reference value. For fixed faults we also count forecasts issued on only one feed.", {}),
+    ("Changes in VaR. ", {"bold": True}),
+    ("All eight faults together changed every matched forecast. The chart shows the size of those changes relative to the reference VaR.", {}),
 ]
-ROBUST_CAPTION = ("Dashed lines mark the limits for fixed faults (1%) and combined faults (10%) in both datasets.")
+ROBUST_CAPTION = ("Realized-CAViaR withheld 3.08% of reference forecasts in the simulation and 4.65% on B3.")
 ROBUST_TEXT = [
     ("Combined B3 faults. ", {"bold": True}),
-    ("Faults affected 14% of paired forecasts for ", {}),
-    ("GARCH-t", {"bold": True, "color": BLUE}), (", significantly fewer than for either EWMA model or ", {}),
+    ("The median change was 1.81% for ", {}),
+    ("GARCH-t", {"bold": True, "color": BLUE}), (" and 3.12% for ", {}),
     ("Realized-CAViaR", {"bold": True, "color": RUST}),
-    (" (32%).", {}),
+    (".", {}),
 ]
-# Who wins what: B3 loss, model-stage update, median daily fit, B3 combined-fault share
-SCORECARD_HEADER = ["Model", "B3 loss (bp)", "Update (ns)", "Fit (ms)", "Faulty feed"]
+# Who wins what: B3 loss, model-stage update, median daily fit, B3 median change
+SCORECARD_HEADER = ["Model", "B3 loss (bp)", "Update (ns)", "Fit (ms)", "B3 median"]
 SCORECARD_ROWS = [
     # a trailing "^" marks the best value in the column (printed in bold, the "^" is dropped)
-    ("EWMA-Normal", BLUE, ["1.324", "13.68", "0.079^", "17.6%"]),
-    ("EWMA-t", BLUE, ["1.298", "13.67", "0.188", "18.0%"]),
-    ("GARCH-t", BLUE, ["1.242^", "15.72", "1.108", "14.3%^"]),
-    ("Realized-CAViaR", RUST, ["1.311", "10.62^", "24.817", "32.4%"]),
+    ("EWMA-Normal", BLUE, ["1.324", "13.68", "0.079^", "1.96%"]),
+    ("EWMA-t", BLUE, ["1.298", "13.67", "0.188", "1.97%"]),
+    ("GARCH-t", BLUE, ["1.242^", "15.72", "1.108", "1.81%^"]),
+    ("Realized-CAViaR", RUST, ["1.311", "10.62^", "24.817", "3.12%"]),
 ]
 SCORECARD_COLS = [9.85, 5.75, 5.75, 5.75, 5.75]
 SCORECARD_PT, SCORECARD_ROW_H, SCORECARD_HEAD_H = 22, 1.2, 1.3
-SCORECARD_NOTE = ("Bold marks the lowest value in each column. The last column shows the share of affected B3 forecast pairs under combined faults.")
+SCORECARD_NOTE = ("Bold marks the lowest value in each column. The last column gives the median absolute percentage change in VaR under combined B3 faults.")
 CONCLUSION_TEXT = [
     ("Realized-CAViaR", {"bold": True, "color": RUST}),
-    (" had the highest affected share in all four tests. ", {}),
+    (" had the largest median change in both datasets. ", {}),
     ("GARCH-t", {"bold": True, "color": BLUE}),
-    (" had the lowest mean loss and was least affected by combined B3 faults.", {}),
+    (" had the lowest mean loss and the smallest median change on B3.", {}),
 ]
 RIGHT_SECTION_GAP = 0.8
 STAT_H, STAT_NUM_PT, STAT_LABEL_PT, STAT_PAD = 3.6, 38, 18, 0.2   # highlight cards (cm / pt)
@@ -567,7 +567,7 @@ def right_column(s):
     y = rich_block(s, x, y, w, [ROBUST_MEASURE], name="Robustness measure")
     y += 0.4
     y = figure(s, fx, y, fw, "feed-robustness", ROBUST_CAPTION,
-               "Bar chart of the share of forecasts affected by feed faults for each model and scenario.")
+               "Median and 95th percentile of absolute percentage changes by model and dataset.")
     y += 0.4
     y = rich_block(s, x, y, w, [ROBUST_TEXT])
     y += RIGHT_SECTION_GAP

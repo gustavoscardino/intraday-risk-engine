@@ -126,7 +126,8 @@ void build_full_session(ReplayInput& data, const BarPanel& raw, const BarPanel& 
                         const std::vector<std::int64_t>& confirmations, const std::vector<char>& held) {
     // Keep a slot for each scheduled bar so a missing row cannot shift later targets.
     std::vector<TradingBar> grid;
-    std::size_t row = 0;
+    std::size_t row = static_cast<std::size_t>(
+        std::lower_bound(raw.date.begin(), raw.date.end(), dates.front()) - raw.date.begin());
     const double missing = std::nan("");
     for (const int date : dates) {
         const auto open = TimePoint{date, session.open_minute, 0}.key() / 1000;
@@ -206,6 +207,87 @@ void build_full_session(ReplayInput& data, const BarPanel& raw, const BarPanel& 
         data.windows.push_back(w);
     }
 }
+
+// A checkpoint contains only earlier sessions. Each view replays this session
+// in market order, so late rows can change a cross-stock jump decision too.
+void screen_session(BarPanel& panel, const BarPanel& raw, JumpFilter& filter,
+                    const SessionSpec& session, std::size_t start, std::size_t end,
+                    std::size_t asset, std::vector<std::int64_t>& confirmations,
+                    std::vector<char>& held_prices) {
+    const auto first = filter.events().size();
+    for (auto t = start; t < end; ++t)
+        filter.apply(t, panel.timestamps[t], panel.date[t], bar_slot(panel.minute[t], session),
+                     panel.row_data(panel.open, t), panel.row_data(panel.close, t));
+    std::vector<std::size_t> held(panel.num_assets(), panel.num_bars());
+    for (auto i = first; i < filter.events().size(); ++i) {
+        const auto& e = filter.events()[i];
+        if (e.action == "HELD") {
+            held[e.asset] = e.bar;
+            if (e.asset == asset)
+                held_prices[e.bar] = 1;
+        } else if (e.action == "SHOCK_ACCEPTED" && held[e.asset] < panel.num_bars()) {
+            const auto bar = held[e.asset];
+            panel.at(panel.close, bar, e.asset) = raw.at(raw.close, bar, e.asset);
+            if (e.asset == asset)
+                confirmations[bar] = panel.time_key[e.bar] / 1000;
+            held[e.asset] = panel.num_bars();
+        }
+    }
+}
+
+void arrival_views(std::map<std::int64_t, ArrivalView>& views, const BarPanel& raw,
+                   const BarPanel& panel, std::size_t start, std::size_t end, std::size_t asset,
+                   const SessionSpec& session, const JumpFilter& opening, bool screen,
+                   const std::vector<std::int64_t>& confirmations, const std::vector<char>& held,
+                   const std::vector<int>& reference_dates) {
+    const int date = raw.date[start];
+    const auto open = TimePoint{date, session.open_minute, 0}.key() / 1000;
+    std::map<std::int64_t, std::vector<std::size_t>> outstanding;
+    for (auto t = start; t < end; ++t) {
+        const int slot = bar_slot(raw.minute[t], session);
+        if (slot < 0)
+            continue;
+        for (auto cell = raw.cell_index(t, 0); cell < raw.cell_index(t + 1, 0); ++cell)
+            for (auto issue = open + (slot + 1) * bar_seconds;
+                 issue * 1000 < raw.arrival[cell] && issue < open + session.bars_per_day * bar_seconds;
+                 issue += bar_seconds)
+                outstanding[issue].push_back(cell);
+    }
+    if (outstanding.empty())
+        return;
+    // The first four windows may also need the preceding session's prices.
+    std::vector<int> dates;
+    const auto day = std::lower_bound(reference_dates.begin(), reference_dates.end(), date);
+    if (day != reference_dates.begin())
+        dates.push_back(*(day - 1));
+    dates.push_back(date);
+    BarPanel visible = panel;
+    for (const auto& [issue, missing] : outstanding) {
+        const auto first = raw.cell_index(start, 0), last = raw.cell_index(end, 0);
+        std::copy(raw.open.begin() + first, raw.open.begin() + last, visible.open.begin() + first);
+        std::copy(raw.close.begin() + first, raw.close.begin() + last, visible.close.begin() + first);
+        for (auto cell : missing)
+            visible.open[cell] = visible.close[cell] = std::nan("");
+        auto confirmed = confirmations;
+        auto hidden = held;
+        if (screen) {
+            auto filter = opening;
+            const auto stop = std::upper_bound(raw.time_key.begin() + start,
+                                               raw.time_key.begin() + end, issue * 1000);
+            screen_session(visible, raw, filter, session, start, stop - raw.time_key.begin(),
+                           asset, confirmed, hidden);
+        }
+        ReplayInput prefix;
+        build_full_session(prefix, raw, visible, asset, session, dates, confirmed, hidden);
+        const auto offset = (dates.size() - 1) * session.bars_per_day;
+        const auto n = (issue - open) / bar_seconds;
+        auto& view = views[issue];
+        view.windows.assign(prefix.windows.begin() + offset, prefix.windows.begin() + offset + n + 1);
+        view.returns.assign(prefix.returns.begin() + offset, prefix.returns.begin() + offset + n);
+        view.confirmations.assign(prefix.return_confirmations.begin() + offset,
+                                  prefix.return_confirmations.begin() + offset + n);
+    }
+}
 }  // namespace
 
 ReplayInput load_replay_input(const std::string& folder, const std::string& ticker, int window_days,
@@ -245,28 +327,21 @@ ReplayInput load_replay_input(const std::string& folder, const std::string& tick
     JumpFilter filter(panel.tickers, session.bars_per_day);
     std::vector<std::int64_t> confirmations(panel.num_bars(), 0);
     std::vector<char> held_prices(panel.num_bars(), 0);
-    if (jump_filter) {
-        for (std::size_t t = 0; t < panel.num_bars(); ++t) {
-            const int slot = bar_slot(panel.minute[t], session);
-            filter.apply(t, panel.timestamps[t], panel.date[t], slot, panel.row_data(panel.open, t),
-                         panel.row_data(panel.close, t));
-            if (t + 1 == panel.num_bars() || panel.date[t + 1] != panel.date[t])
-                filter.end_session();
+    if (session_only && !raw.arrival.empty())
+        throw std::invalid_argument("arrival timestamps require the scheduled replay");
+    std::map<std::int64_t, ArrivalView> views;
+    for (std::size_t start = 0; start < raw.num_bars();) {
+        std::size_t end = start + 1;
+        while (end < raw.num_bars() && raw.date[end] == raw.date[start])
+            ++end;
+        if (!raw.arrival.empty())
+            arrival_views(views, raw, panel, start, end, asset, session, filter, jump_filter,
+                          confirmations, held_prices, reference_dates);
+        if (jump_filter) {
+            screen_session(panel, raw, filter, session, start, end, asset, confirmations, held_prices);
+            filter.end_session();
         }
-        std::vector<std::size_t> held(panel.num_assets(), panel.num_bars());  // last held bar per stock
-        for (const auto& e : filter.events()) {
-            if (e.action == "HELD") {
-                held[e.asset] = e.bar;
-                if (e.asset == asset)
-                    held_prices[e.bar] = 1;
-            } else if (e.action == "SHOCK_ACCEPTED" && held[e.asset] < panel.num_bars()) {
-                const std::size_t held_bar = held[e.asset];
-                panel.at(panel.close, held_bar, e.asset) = raw.at(raw.close, held_bar, e.asset);
-                if (e.asset == asset)
-                    confirmations[held_bar] = panel.time_key[e.bar] / 1000;
-                held[e.asset] = panel.num_bars();
-            }
-        }
+        start = end;
     }
     std::vector<int> dates;
     for (int date : reference_dates)
@@ -290,6 +365,7 @@ ReplayInput load_replay_input(const std::string& folder, const std::string& tick
                 cutoff = panel.time_key[i] / 1000;
     }
     ReplayInput result{};
+    result.arrival_views = std::move(views);
     result.cutoff = cutoff;
     result.sessions = dates.size();
     result.training_sessions = days;

@@ -48,7 +48,7 @@ function b3Results() {
       update: middleRun('mean_ns'),
       fit: middleRun('median_fit_ms'),
       state: middleRun('state_bytes'),
-      affected: fault.shifted / fault.comparable,
+      medianChange: fault.conditional_median_pct / 100,
       missing: fault.clean_only / fault.clean,
     };
   });
@@ -59,7 +59,7 @@ function findings(results) {
   const normal = results.find(({ model }) => model === 'EWMA-N');
   const student = results.find(({ model }) => model === 'EWMA-t');
   const caviar = results.find(({ model }) => model === 'Realized-CAViaR');
-  const affected = results.map((row) => row.affected);
+  const medianChange = results.map((row) => row.medianChange);
   return [
     {
       key: 'accuracy',
@@ -77,7 +77,7 @@ function findings(results) {
     },
     {
       key: 'faults',
-      number: `${fmt.num(100 * Math.min(...affected), 0)}–${fmt.pct(Math.max(...affected), 0)}`,
+      number: `${fmt.num(100 * Math.min(...medianChange), 2)}–${fmt.pct(Math.max(...medianChange), 2)}`,
       body: t('ov.faults.body', { missing: fmt.pct(caviar.missing, 1) }),
       detail: t('ov.faults.detail'),
       href: '#quality/faults',
@@ -90,7 +90,7 @@ function scorecard(results) {
     { key: 'loss', value: (row) => row.mean_pinball, format: (value) => fmt.num(value * 1e4, 3) },
     { key: 'update', value: (row) => row.update, format: (value) => fmt.num(value, 2) },
     { key: 'fit', value: (row) => row.fit, format: (value) => fmt.num(value, 3) },
-    { key: 'faults', value: (row) => row.affected, format: (value) => fmt.pct(value, 2) },
+    { key: 'faults', value: (row) => row.medianChange, format: (value) => fmt.pct(value, 2) },
   ].map((metric) => ({ ...metric, minimum: Math.min(...results.map(metric.value)) }));
   return `<div class="card overview-scorecard">
     <div class="table-wrap" tabindex="0" role="region" aria-labelledby="overview-scorecard">

@@ -415,6 +415,8 @@ BarPanel build_panel(const std::vector<BarRow>& rows, const std::vector<std::str
     const size_t T = p.timestamps.size(), n = tickers.size();
     for (auto* m : {&p.open, &p.close})
         m->assign(T * n, kNaN);
+    if (std::any_of(rows.begin(), rows.end(), [](const BarRow& r) { return r.arrival != 0; }))
+        p.arrival.resize(T * n);
     std::vector<char> seen(T * n, 0);
     for (size_t r = 0; r < rows.size(); ++r) {
         const BarRow& row = rows[r];
@@ -426,9 +428,13 @@ BarPanel build_panel(const std::vector<BarRow>& rows, const std::vector<std::str
         const size_t cell = p.cell_index(key_index[keys[r]], static_cast<size_t>(asset[r]));
         if (seen[cell]) {
             ++p.duplicates;
-            continue;
+            // Delivery order in an archived file need not match receipt time.
+            if (p.arrival.empty() || p.arrival[cell] <= row.arrival)
+                continue;
         }
         seen[cell] = 1;
+        if (!p.arrival.empty())
+            p.arrival[cell] = row.arrival;
         p.open[cell] = fill_missing_open && !std::isfinite(row.open) ? row.close : row.open;
         p.close[cell] = row.close;
     }
@@ -438,6 +444,7 @@ BarPanel build_panel(const std::vector<BarRow>& rows, const std::vector<std::str
 BarPanel load_bars_csv(const std::string& path, const std::vector<std::string>& tickers,
                        int exchange_utc_offset_min, bool fill_missing_open) {
     const CsvTable csv = read_csv(path);
+    const int c_arrival = csv.column("arrival_timestamp");
     int c_ts = csv.column("timestamp");
     if (c_ts < 0)
         c_ts = csv.column("datetime");
@@ -476,6 +483,13 @@ BarPanel load_bars_csv(const std::string& path, const std::vector<std::string>& 
             !parse_number(field(row, c_v), unused)) {
             ++bad;
             continue;
+        }
+        if (c_arrival >= 0) {
+            TimePoint receipt;
+            if (!parse_time(field(row, c_arrival), receipt, exchange_utc_offset_min) ||
+                receipt.ymd != b.time.ymd || receipt.key() < b.time.key())
+                throw std::invalid_argument("arrival must be on the same day at or after the bar close");
+            b.arrival = receipt.key();
         }
         b.ticker = field(row, c_tk);
         rows.push_back(std::move(b));
