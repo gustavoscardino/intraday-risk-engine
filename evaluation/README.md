@@ -1,7 +1,7 @@
 # Replay evaluation
 
 Start with the [published report](comparison/report.txt) for the 30-stock comparison or the
-[ATAM assessment](ATAM.md) for the seven engineering requirements. The thesis and website use
+[ATAM assessment](ATAM.md) for the six engineering requirements. The thesis and website use
 the files in [comparison/](comparison/).
 
 ## Reproduce the results
@@ -27,7 +27,7 @@ where to write the consolidated tables. Passing `--out evaluation/comparison` ex
 overwrites the published accuracy results. Use a separate directory for a subset such
 as `--datasets synthetic` or a different confidence level.
 
-### Feed faults, shocks and timing
+### Feed faults and timing
 
 After building, run the following commands. On Windows, substitute the path to
 `realized_caviar.exe` and use one line per command.
@@ -36,8 +36,7 @@ After building, run the following commands. On Windows, substitute the path to
 python3 evaluation/tools/compare_feed_faults.py --binary build/engine/realized_caviar \
   --out evaluation/results/comparison/feed_faults.csv
 python3 evaluation/tools/check_replay.py --binary build/engine/realized_caviar \
-  --timing-out evaluation/results/comparison/repeatability_cost.csv \
-  --shocks-out evaluation/results/comparison/shock_response.csv
+  --timing-out evaluation/results/comparison/repeatability_cost.csv
 python3 evaluation/tools/collect_cost.py --binary build/engine/realized_caviar \
   --out evaluation/results/comparison
 python3 evaluation/tools/paired_inference.py evaluation/results/comparison
@@ -45,11 +44,10 @@ python3 evaluation/tools/paired_inference.py evaluation/results/comparison
 
 [compare_feed_faults.py](tools/compare_feed_faults.py) builds temporary faulty feeds and
 compares them against clean replays with screening enabled on both sides. It scores
-paired forecasts against the original returns. We test eight faults individually and together in a ninth feed per dataset. We report unpaired forecasts separately. See the [data guide](../data/) for details.
+paired forecasts against the original returns. We test seven faults individually and together in an eighth feed per dataset. We report unpaired forecasts separately. See the [data guide](../data/) for details.
 
 [check_replay.py](tools/check_replay.py) tests repeatability, changes future prices at
-three cutoffs, measures XPET3 costs and compares screened and unscreened forecasts at
-two scripted shocks. Timing varies across machines and runs.
+three cutoffs and measures XPET3 costs. Timing varies across machines and runs.
 
 [collect_cost.py](tools/collect_cost.py) runs XPET3 sequentially in 41 fresh
 processes. The published Linux run used `taskset -c 4` before the Python command.
@@ -73,10 +71,9 @@ Each draw pools the non-zero changes from all selected sessions, repeating
 them when a session is drawn again. The median and 95th percentile use linear
 interpolation at zero-based rank (n − 1)p. Both frequency and withholding use the pooled counts. Inference is conditional on the
 recorded faults. Withholding uses reference forecasts as the denominator.
-Each gap is model A minus B. The interval uses the 2.5th and 97.5th percentiles
-before adjustment. The two-sided p-value counts absolute centered draws at
-least as large as the absolute observed gap, adding one to numerator and
-denominator. Holm adjusts the six pairs within each metric, dataset and scenario.
+Each gap is model A minus B. For the two-sided test, we count how many bootstrap
+gaps differ from the observed gap by at least its absolute value. If the
+count is k, the raw p-value is (k + 1) / 10,001. Holm adjusts the six pairs within each metric, dataset and scenario.
 Identical zero withholding rates give a constant zero gap and p = 1.
 
 [replay.py](tools/replay.py) holds the common replay settings, command invocation and CSV helpers.
@@ -89,14 +86,13 @@ Identical zero withholding rates give a constant zero gap and p = 1.
 | `summary.csv` | per dataset and model: exceptions pooled over the stocks, Kupiec / CC rejections, mean pinball, stocks with the lowest loss, latency, state size |
 | `by_stock.csv` | the backtest of every stock and model |
 | `by_period.csv` | issued and scored counts, exceptions, and pooled pinball loss by session period and replay rule |
-| `shock_response.csv` | issuance and timing of the first screened forecast and recovery on scripted shocks |
 | `by_hour.csv` | exceptions per hour of the target start, pooled over the stocks |
 | `diebold_mariano.csv` | every pair of models, per stock and pooled: mean pinball-loss difference, DM statistic, p-value and Holm-adjusted p-value |
 | `feed_faults.csv` | frequency, median and 95th percentile among changes, availability and paired scores |
 | `xpet3_cost.csv` | 41 XPET3 benchmark runs for model-stage and daily fit timings |
 | `daily_cost.csv` | fitting times by XPET3 session, model and run |
 | `daily_faults.csv` | combined faults by trading day, with eligible, changed and availability counts and a space-separated list of non-zero absolute percentage changes |
-| `paired_inference.csv` | paired timing gaps (ns or ms) and differences in frequency, conditional median, conditional 95th percentile and withheld share (percentage points), with intervals and raw and adjusted p-values |
+| `paired_inference.csv` | paired timing gaps (ns or ms) and differences in frequency, conditional median, conditional 95th percentile and withheld share (percentage points), with raw and Holm-adjusted p-values |
 
 Diebold-Mariano tests whether two models have the same expected pinball loss,
 with a Newey-West variance (Bartlett weights, lag `4 (n/100)^(2/9)`); p-values

@@ -73,8 +73,7 @@ the truth.
 |---|---|
 | `missing_1pct`, `missing_5pct`, `missing_20pct` | 1%, 5% or 20% of the rows never arrive |
 | `halt` | a stock has no row for a whole session (3 times) |
-| `out_of_order` | about 0.6% of the rows arrive with a later bar in the same session |
-| `delay` | each eligible row has a 0.5% chance of arriving 2–4 bars late |
+| `delay` | each eligible row has a 0.5% chance of arriving 1–4 bars late |
 | `stale` | a quote freezes (same price, volume 0) for 10 bars (3 times) |
 | `bad_ticks` | 10 single wrong closes, 5–10% off; the next bar is right again |
 | `truncated` | the feed stops 2 hours before the close (3 sessions) |
@@ -86,9 +85,10 @@ the truth.
 
 Each dataset and scenario has its own fixed seed. Git ignores the generated copies in
 `data/faults/`. The scheduled replay uses the optional `arrival_timestamp` column
-to distinguish the time of receipt from the bar close. The injector sets receipt to the
-later bar's timestamp for reordered rows and to the designated delivery bar for delays.
-Both experiments keep deliveries within the session. Without this column, each row is
+to distinguish the time of receipt from the bar close. The injector draws a lag of one to four
+15-minute bars per row. It delays the row only if the delivery bar exists in the
+same session. The selection rate is 0.5% for delays alone and 0.2% in the combined
+experiment. Without this column, each row is
 available at its close regardless of file order.
 
 At each deadline the replay screens only rows received by that time across all stocks.

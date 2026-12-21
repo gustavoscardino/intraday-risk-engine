@@ -162,7 +162,7 @@ distribution. Comparing EWMA-t with GARCH-t isolates the volatility dynamics.
 ## Evaluation
 
 The [evaluation guide](../evaluation/) covers the 30-stock comparison, feed faults,
-shock response, timing and the published CSV files. Fresh runs go to
+timing and the published CSV files. Fresh runs go to
 `evaluation/results/` by default.
 
 ## Model and monetary risk

@@ -19,7 +19,6 @@ INDIVIDUAL = (
     "stale",
     "bad_ticks",
     "bad_values",
-    "out_of_order",
     "delay",
 )
 
@@ -88,7 +87,7 @@ def summarize(dataset, scenario, model, clean, faulty, availability):
         "dataset": dataset,
         "scenario": scenario,
         "model": model,
-        "kind": "arrival_time" if scenario in ("out_of_order", "delay") else "price_feed",
+        "kind": "arrival_time" if scenario == "delay" else "price_feed",
         "scheduled": len(availability),
         "clean": len(clean),
         "faulty": len(faulty),

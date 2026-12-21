@@ -10,7 +10,7 @@ The experiment refits each model daily using the preceding 40 trading sessions. 
 
 - **Forecast accuracy.** GARCH-t had the lowest mean quantile loss on both datasets and came closest to the 1% exception target on B3, with a 1.38% exception rate. [Comparison report](evaluation/comparison/report.txt)
 - **Computational cost.** On the XPET3 benchmark, Realized-CAViaR had the fastest updates with prepared inputs and the slowest daily refits. The benchmark covers one simulated stock on one machine. [Timing results](evaluation/comparison/xpet3_cost.csv)
-- **Feed resilience.** Under combined faults, GARCH-t had the smallest median absolute percentage change in VaR (1.47% in the simulation and 1.81% on B3). Realized-CAViaR had the largest (2.89% and 3.12%, respectively) and withheld 4.65% of its reference forecasts on B3. [Fault results](evaluation/comparison/feed_faults.csv)
+- **Feed resilience.** Under combined faults, GARCH-t had the smallest median absolute percentage change in VaR (1.47% in the simulation and 1.80% on B3). Realized-CAViaR had the largest (2.89% and 3.11%, respectively) and withheld 4.39% of its reference forecasts on B3. [Fault results](evaluation/comparison/feed_faults.csv)
 
 ## Run the native replay
 

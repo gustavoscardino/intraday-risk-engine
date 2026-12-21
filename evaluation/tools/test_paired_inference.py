@@ -22,9 +22,10 @@ class PairedTests(unittest.TestCase):
                        lambda v, idx: mean(v[i] for i in idx), 1, draws=99)
         self.assertEqual(len(rows), 6)
         self.assertEqual(rows[0]["p_holm"], 1)
+        self.assertEqual(rows[0]["p_value"], 1)
+        self.assertEqual([r["difference"] for r in rows], [0, -1, -2, -1, -2, -1])
         for r in rows[1:]:
-            self.assertAlmostEqual(r["lower"], r["difference"])
-            self.assertAlmostEqual(r["upper"], r["difference"])
+            self.assertEqual(r["p_value"], .01)
             self.assertEqual(r["p_holm"], .06)
 
     def test_missing_pair_fails(self):

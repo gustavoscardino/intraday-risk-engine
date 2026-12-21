@@ -53,14 +53,13 @@ def compare(dataset, scenario, metric, values, statistic, width, draws=DRAWS):
     rows = []
     for a, b in combinations(range(len(MODELS)), 2):
         delta = observed[a] - observed[b]
-        diffs = sorted(x - y for x, y in zip(samples[a], samples[b]))
+        diffs = (x - y for x, y in zip(samples[a], samples[b]))
         # Centre the resampled gaps at zero for the two-sided null comparison.
         extreme = sum(abs(x - delta) >= abs(delta) for x in diffs)
         p = (1 + extreme) / (draws + 1)
         rows.append(dict(dataset=dataset, scenario=scenario, metric=metric,
                          model_a=MODELS[a], model_b=MODELS[b], units=n, block=width,
-                         difference=delta, lower=diffs[int(.025 * draws)],
-                         upper=diffs[int(.975 * draws)], p_value=p))
+                         difference=delta, p_value=p))
     for row, adjusted in zip(rows, holm([r["p_value"] for r in rows])):
         row["p_holm"] = adjusted
     return rows

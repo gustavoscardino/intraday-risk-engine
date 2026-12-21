@@ -314,41 +314,6 @@ def time_of_day_adjustment():
     save(fig, "time-of-day-adjustment")
 
 
-def shock_response():
-    events = rows("shock_response.csv")
-    market = [row for row in events if row["ticker"] == "XPET3"]
-    isolated = [row for row in events if row["ticker"] == "XVAR3"]
-    caviar = next(row for row in isolated if row["model"] == "Realized-CAViaR")
-    volatility = [row for row in isolated if row["model"] != caviar["model"]]
-    ratios = [100 * float(row["shock_ratio"]) for row in volatility]
-    fig, ax = diagram(444, 156)
-    at_shock, at_confirmation = 253, 384
-    ax.text(5, 11, "XPET3  ·  Market-wide crash", va="center", fontweight="bold")
-    ax.text(194, 11, "XVAR3  ·  Isolated earnings shock", va="center", fontweight="bold")
-    market_time = market[0]["shock_time"][11:16]
-    shock_time = caviar["shock_time"][11:16]
-    confirmation_time = caviar["first_screened"][11:16]
-    ax.text(5, 33, market_time, va="center", color=BLUE, fontweight="bold")
-    diagram_box(ax, 87, 61, 164, 32, "All four models issue",
-                f"{float(market[0]['first_issued_ratio']):.0%} of unscreened VaR")
-    ax.plot([181, 181], [7, 137], color=GRID, lw=.9)
-    for x, time, stage in ((at_shock, shock_time, "Shock bar closes"),
-                           (at_confirmation, confirmation_time, "Next bar closes")):
-        ax.text(x, 33, f"{time}  ·  {stage}", va="center", ha="center",
-                color=BLUE, fontweight="bold", fontsize=8.5)
-    diagram_box(ax, at_shock, 64, 110, 32, "Volatility models",
-                f"Issue at {min(ratios):.0f}–{max(ratios):.0f}%")
-    diagram_box(ax, at_confirmation, 64, 110, 32, "VaR recovers", "At least 95%")
-    diagram_box(ax, at_shock, 110, 110, 32, "Realized-CAViaR", "No forecast", fill=PALE)
-    diagram_box(ax, at_confirmation, 110, 110, 32, "First forecast issued",
-                f"{float(caviar['first_issued_ratio']):.0%} of unscreened VaR")
-    for y in (64, 110):
-        diagram_arrow(ax, (at_shock + 55, y), (at_confirmation - 57, y))
-    ax.text(5, 148, "Percentages compare screened and unscreened VaR at the same issue time.",
-            fontsize=9, color=BLUE, va="center")
-    save(fig, "shock-response")
-
-
 def replay_architecture():
     fig, ax = diagram(442, 278)
     center, width, height = 221, 186, 32
@@ -590,7 +555,6 @@ if __name__ == "__main__":
     feed_robustness()
     rolling_calibration()
     time_of_day_adjustment()
-    shock_response()
     replay_architecture()
     replay_components()
     replay_records()

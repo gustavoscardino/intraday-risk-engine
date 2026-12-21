@@ -1,6 +1,6 @@
 """Generate one reproducible feed per dataset and fault scenario.
 
-Each output folder contains assets.csv, prices_15m.csv with explicit arrival times for reordered feeds and
+Each output folder contains assets.csv, prices_15m.csv with explicit arrival times for delayed prices and
 faults.csv with the affected timestamps, tickers and fault descriptions.
 Use --list for the available scenarios.
 """
@@ -28,10 +28,6 @@ class Feed:
     rng: random.Random
     truth: list
     arrivals: dict = field(default_factory=dict)
-
-    def arrive(self, row, when):
-        # A later disruption cannot make an already late copy available sooner.
-        self.arrivals[id(row)] = max(when, self.arrivals.get(id(row), row[T]))
 
     def mark(self, fault, row, detail=""):
         self.truth.append((fault, row[T], row[TK], detail))
@@ -83,45 +79,21 @@ def halt(f, episodes=3):
     f.rows[:] = kept
 
 
-def out_of_order(rate, reach=20):
-    """A row arrives up to `reach` rows (about a bar) after rows of later bars."""
+def delay(rate, bars=(1, 4)):
+    """A row arrives 1-4 bars late (after the feed has moved past its bar)."""
 
     def apply(f):
-        rows, moved = f.rows, set()
-        for i in range(len(rows) - reach):
-            if f.rng.random() < rate and id(rows[i]) not in moved:
-                j = i + f.rng.randint(1, reach)
-                if rows[j][T] > rows[i][T] and rows[j][T][:10] == rows[i][T][:10]:
-                    f.arrive(rows[i], rows[j][T])
-                    f.mark("OUT_OF_ORDER", rows[i], f"after {rows[j][T]}")
-                    moved.add(id(rows[i]))
-                    rows.insert(j, rows.pop(i))
-                    # the rows it now arrives after stay where they are, so the truth holds
-                    moved.update(id(r) for r in rows[i:j])
-
-    return apply
-
-
-def delay(rate, bars=(2, 4)):
-    """A row arrives 2-4 bars late (after the feed has moved past its bar)."""
-
-    def apply(f):
-        times = sorted({r[T] for r in f.rows})
-        index = {t: k for k, t in enumerate(times)}
-        late = []
-        kept = []
-        for r in f.rows:
-            k = index[r[T]] + f.rng.randint(*bars)
-            if f.rng.random() < rate and k < len(times) and times[k][:10] == r[T][:10]:
-                f.arrive(r, times[k])
-                late.append((times[k], r))
-                f.mark("DELAY", r, f"arrives with {times[k]}")
-            else:
-                kept.append(r)
-        for when, r in late:  # after the last row of the bar it arrives with
-            at = max(i for i, x in enumerate(kept) if x[T] == when) + 1
-            kept.insert(at, r)
-        f.rows[:] = kept
+        times = {r[T] for r in f.rows}
+        for row in f.rows:
+            lag = f.rng.randint(*bars)
+            if f.rng.random() >= rate:
+                continue
+            close = datetime.fromisoformat(row[T])
+            arrival = close + timedelta(minutes=15 * lag)
+            when = arrival.isoformat(sep=" ")
+            if arrival.date() == close.date() and when in times:
+                f.arrivals[id(row)] = when
+                f.mark("DELAY", row, f"arrives with {when}")
 
     return apply
 
@@ -234,11 +206,7 @@ SCENARIOS = {
     "missing_5pct": ([missing(0.05)], "5% of the rows missing at random"),
     "missing_20pct": ([missing(0.20)], "20% of the rows missing at random"),
     "halt": ([halt], "a stock without any row for a whole session (3 times)"),
-    "out_of_order": (
-        [out_of_order(0.01)],
-        "about 0.6% of the rows delivered with a later bar in the same session",
-    ),
-    "delay": ([delay(0.005)], "0.5% of the rows delivered 2-4 bars late"),
+    "delay": ([delay(0.005)], "0.5% of the rows delivered 1-4 bars late"),
     "stale": ([stale], "a frozen quote (volume 0) for 10 bars, 3 times"),
     "bad_ticks": ([bad_ticks], "10 single wrong closes, 5-10% off"),
     "truncated": ([truncated], "the feed stops 2 hours before the close on 3 sessions"),
@@ -260,10 +228,9 @@ SCENARIOS = {
             stale,
             bad_ticks,
             bad_values(0.002),
-            out_of_order(0.003),
             delay(0.002),
         ],
-        "all eight feed faults together",
+        "all seven feed faults together",
     ),
 }
 

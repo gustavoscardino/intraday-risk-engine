@@ -124,13 +124,13 @@ ACCURACY_TEXT = [
 ]
 ROBUST_MEASURE = [
     ("Changes in VaR. ", {"bold": True}),
-    ("All eight faults together changed every matched forecast. The chart shows the size of those changes relative to the reference VaR.", {}),
+    ("All seven faults together changed every matched forecast. The chart shows the size of those changes relative to the reference VaR.", {}),
 ]
-ROBUST_CAPTION = ("Realized-CAViaR withheld 3.08% of reference forecasts in the simulation and 4.65% on B3.")
+ROBUST_CAPTION = ("Realized-CAViaR withheld 2.89% of reference forecasts in the simulation and 4.39% on B3.")
 ROBUST_TEXT = [
     ("Combined B3 faults. ", {"bold": True}),
-    ("The median change was 1.81% for ", {}),
-    ("GARCH-t", {"bold": True, "color": BLUE}), (" and 3.12% for ", {}),
+    ("The median change was 1.80% for ", {}),
+    ("GARCH-t", {"bold": True, "color": BLUE}), (" and 3.11% for ", {}),
     ("Realized-CAViaR", {"bold": True, "color": RUST}),
     (".", {}),
 ]
@@ -138,10 +138,10 @@ ROBUST_TEXT = [
 SCORECARD_HEADER = ["Model", "B3 loss (bp)", "Update (ns)", "Fit (ms)", "B3 median"]
 SCORECARD_ROWS = [
     # a trailing "^" marks the best value in the column (printed in bold, the "^" is dropped)
-    ("EWMA-Normal", BLUE, ["1.324", "13.68", "0.079^", "1.96%"]),
-    ("EWMA-t", BLUE, ["1.298", "13.67", "0.188", "1.97%"]),
-    ("GARCH-t", BLUE, ["1.242^", "15.72", "1.108", "1.81%^"]),
-    ("Realized-CAViaR", RUST, ["1.311", "10.62^", "24.817", "3.12%"]),
+    ("EWMA-Normal", BLUE, ["1.324", "13.68", "0.079^", "1.95%"]),
+    ("EWMA-t", BLUE, ["1.298", "13.67", "0.188", "1.96%"]),
+    ("GARCH-t", BLUE, ["1.242^", "15.72", "1.108", "1.80%^"]),
+    ("Realized-CAViaR", RUST, ["1.311", "10.62^", "24.817", "3.11%"]),
 ]
 SCORECARD_COLS = [9.85, 5.75, 5.75, 5.75, 5.75]
 SCORECARD_PT, SCORECARD_ROW_H, SCORECARD_HEAD_H = 22, 1.2, 1.3

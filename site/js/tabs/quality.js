@@ -40,18 +40,12 @@ function faultRows() {
 }
 
 function faultBenchmark() {
-  if (scenario === 'delay' || scenario === 'out_of_order') return t('q.robust.arrival');
+  if (scenario === 'delay') return t('q.robust.arrival');
   return t(`q.robust.${scenario === 'combined' ? 'combined' : 'single'}`);
 }
 
 export function render() {
   const scenarios = [...new Set(evaluation.feed_faults.map((row) => row.scenario))];
-  const shocks = evaluation.shock_response.map((row) => `<tr><td>${escapeHtml(row.ticker)}</td>
-    <td>${escapeHtml(row.model)}</td><td>${escapeHtml(row.shock_time.slice(0, 16))}</td>
-    <td class="num">${fmt.int(row.delay_minutes)}</td>
-    <td class="num">${row.shock_ratio === '' ? '—' : fmt.num(row.shock_ratio, 3)}</td>
-    <td class="num">${fmt.num(row.first_issued_ratio, 3)}</td>
-    <td class="num">${row.restored_after_minutes === '' ? '—' : fmt.int(row.restored_after_minutes)}</td></tr>`).join('');
   el.innerHTML = `
     ${masthead({ title: t('q.title'), lead: t('q.lead') })}
     <section class="page-section" id="quality-cost">
@@ -73,13 +67,6 @@ export function render() {
       <div class="card"><div class="table-wrap" tabindex="0" role="region" aria-labelledby="quality-faults-title"><table class="compact-table"><thead><tr><th>${t('q.dataset')}</th><th>${t('tbl.model')}</th>
         <th class="num">${t('q.changed')}</th><th class="num">${t('q.medianChange')}</th><th class="num">${t('q.p95Change')}</th><th class="num">${t('q.missing')}</th><th class="num">Loss change (bp)</th></tr></thead>
         <tbody>${faultRows()}</tbody></table></div></div>
-    </section>
-    <section class="page-section">
-      <h2 id="quality-shocks-title">Response to genuine shocks</h2>
-      <p class="overview-intro">XPET3 experienced a simulated market-wide crash, while XVAR3 had an isolated earnings shock. The ratios compare screened VaR with unscreened VaR for the same interval. Time to 95% is measured from the shock. A dash in the ratio column means the model did not issue a forecast at the shock.</p>
-      <div class="card"><div class="table-wrap" tabindex="0" role="region" aria-labelledby="quality-shocks-title"><table><thead><tr><th>Stock</th><th>Model</th><th>Shock time (exchange-local)</th>
-        <th class="num">Issuance delay (min)</th><th class="num">Ratio at shock</th><th class="num">Ratio at first forecast</th><th class="num">Time to 95% (min)</th></tr></thead>
-        <tbody>${shocks}</tbody></table></div></div>
     </section>
     <section class="page-section" id="quality-diagrams">
       <h2>${t('q.diagrams')}</h2>

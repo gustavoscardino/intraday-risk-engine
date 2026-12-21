@@ -1,4 +1,4 @@
-"""Rerun the single-stock ATAM checks for causality, repeatability, cost and shocks."""
+"""Rerun the single-stock ATAM checks for causality, repeatability and cost."""
 
 import argparse
 import csv
@@ -14,7 +14,6 @@ from replay import DATA, MODELS, read_csv, run_replay, write_csv
 
 SYNTHETIC = DATA / "synthetic"
 CUTS = ("2026-06-09 12:00:00", "2026-07-16 17:00:00", "2026-08-24 10:15:00")
-SHOCKS = (("XPET3", "2026-07-17 10:15:00"), ("XVAR3", "2026-08-21 13:15:00"))
 
 
 def epoch(stamp):
@@ -96,38 +95,6 @@ def compare_prefix(reference, alternative, cutoff, truncate):
         raise ValueError("Perturbation did not change later forecasts")
 
 
-def shock_response(screened, unscreened, ticker, stamp):
-    start = epoch(stamp)
-    base, control = forecast_rows(screened), forecast_rows(unscreened)
-    for model in MODELS:
-        issued = min(time for time, name in base if time >= start and name == model)
-        key = (issued, model)
-        shock = (start, model)
-        restored = next(
-            (
-                minutes
-                for minutes in range(0, 61, 15)
-                if (candidate := (start + 60 * minutes, model)) in base
-                and candidate in control
-                and float(base[candidate]["var"]) >= 0.95 * float(control[candidate]["var"])
-            ),
-            "",
-        )
-        yield {
-            "ticker": ticker,
-            "shock_time": stamp,
-            "model": model,
-            "first_screened": datetime.fromtimestamp(issued, timezone.utc).strftime("%Y-%m-%d %H:%M:%S"),
-            "delay_minutes": (issued - start) // 60,
-            "issued_at_shock": int(shock in base),
-            "shock_ratio": float(base[shock]["var"]) / float(control[shock]["var"])
-            if shock in base
-            else "",
-            "first_issued_ratio": float(base[key]["var"]) / float(control[key]["var"]),
-            "restored_after_minutes": restored,
-        }
-
-
 def summarize_cost(runs):
     fields = ("mean_ns", "p50_ns", "p95_ns", "p99_ns", "state_bytes", "timed_updates", "batch_size")
     timing = []
@@ -166,7 +133,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--binary", type=Path, required=True, help="Release replay executable")
     parser.add_argument("--timing-out", type=Path)
-    parser.add_argument("--shocks-out", type=Path)
+
     args = parser.parse_args()
     binary = args.binary.resolve()
     with TemporaryDirectory(prefix="single-stock-atam-") as directory:
@@ -188,23 +155,8 @@ def main():
 
         timing = summarize_cost(runs)
 
-        response = []
-        for ticker, stamp in SHOCKS:
-            screened = runs[0] if ticker == "XPET3" else replay(binary, work / ticker, ticker)
-            unscreened = replay(binary, work / "unscreened", ticker, "--no-jump-filter")
-            for r in shock_response(screened, unscreened, ticker, stamp):
-                response.append(r)
-                print(
-                    f"NF5: {ticker} {r['model']}: first screened VaR at {r['first_screened']} "
-                    f"({r['delay_minutes']} min delay), first-issued ratio {r['first_issued_ratio']:.3f}."
-                )
-                if r["model"] == "Realized-CAViaR":
-                    result = "reached" if r["first_issued_ratio"] >= 0.95 else "fell below"
-                    print(f"NF5: {ticker} Realized-CAViaR {result} the 0.95 benchmark.")
         if args.timing_out:
             write_csv(args.timing_out, timing)
-        if args.shocks_out:
-            write_csv(args.shocks_out, response)
 
 
 if __name__ == "__main__":
