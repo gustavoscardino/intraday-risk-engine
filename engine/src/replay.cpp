@@ -133,6 +133,8 @@ BenchStats time_batches(std::size_t ops, std::size_t batch, std::size_t min_upda
 }
 
 void validate(const ReplayInput& in, const ReplayConfig& cfg) {
+    if (cfg.ewma_max_iterations <= 0)
+        throw std::invalid_argument("EWMA iteration limit must be positive");
     if (in.windows.empty() || in.session_starts.empty() || in.training_sessions == 0)
         throw std::invalid_argument("replay needs windows, sessions and a positive training window");
     if (!std::isfinite(cfg.exposure) || !std::isfinite(cfg.confidence) || cfg.confidence <= .5 ||
@@ -404,19 +406,24 @@ private:
         const auto seed = ewma_seed(history);
         const auto observed =
             std::count_if(history.begin(), history.end(), [](double r) { return std::isfinite(r); });
+        bool decay_converged = true;
         if (observed < 100) {
             if (result.calibrations.empty())
                 throw std::invalid_argument(
                     "baseline needs at least 100 observed training returns; use --caviar-only for short histories");
             b.status[model::EwmaNormal] = "previous_fit";
         } else {
-            state.lambda = cfg.estimate_lambda && seed
-                               ? ewma::estimate_lambda(history, seed->burn, seed->variance)
-                               : cfg.ewma_lambda;
+            state.lambda = cfg.ewma_lambda;
+            if (cfg.estimate_lambda && seed) {
+                const auto decay = ewma::estimate_lambda(history, seed->burn, seed->variance,
+                                                         cfg.ewma_max_iterations);
+                state.lambda = decay.value;
+                decay_converged = decay.converged;
+            }
             state.variance = ewma::initial_variance(history);
             for (double r : history)
                 state.variance = ewma::update_variance(state.variance, r, state.lambda);
-            b.status[model::EwmaNormal] = "fitted";
+            b.status[model::EwmaNormal] = decay_converged ? "fitted" : "not_converged";
         }
         b.ewma_variance = state.variance;
         b.ewma_lambda = state.lambda;
@@ -431,8 +438,9 @@ private:
                 throw std::invalid_argument("EWMA-t needs at least 100 standardized training residuals");
             b.status[model::EwmaT] = "previous_fit";
         } else {
-            state.ewma_nu = math::fit_unit_t_nu(residuals, 2.5, 60);
-            b.status[model::EwmaT] = "fitted";
+            const auto tail = math::fit_unit_t_nu(residuals, 2.5, 60, cfg.ewma_max_iterations);
+            state.ewma_nu = tail.value;
+            b.status[model::EwmaT] = decay_converged && tail.converged ? "fitted" : "not_converged";
         }
         state.ewma_t_tail = math::std_t_ppf(tau, state.ewma_nu);
         b.ewma_nu = state.ewma_nu;

@@ -3,9 +3,8 @@
 import unittest
 from statistics import mean
 
-from compare_all import bootstrap_indices
 from compare_feed_faults import session_counts
-from paired_inference import compare, fit_statistic, panel, pooled_share
+from paired_inference import bootstrap_indices, compare, fit_statistic, panel, pooled_share
 
 
 class PairedTests(unittest.TestCase):

@@ -58,7 +58,6 @@ def main():
         "summary": typed(rows(comp / "summary.csv")),
         "by_stock": typed(rows(comp / "by_stock.csv")),
         "by_period": typed(rows(comp / "by_period.csv")),
-        "primary_comparison": typed(rows(comp / "primary_comparison.csv")),
         "by_hour": typed(rows(comp / "by_hour.csv")),
         "diebold_mariano": typed(rows(comp / "diebold_mariano.csv")),
         "windows": {dataset: int(windows[dataset]) for dataset in datasets},

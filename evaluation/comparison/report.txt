@@ -68,7 +68,6 @@ Opening-hour and post-opening matched results (pinball in bp):
   b3_real   post_opening           full_session GARCH-t           16785  243  1.45% 1.1331
   b3_real   post_opening_matched   full_session GARCH-t           16785  243  1.45% 1.1331
   b3_real   post_opening_matched   session_only GARCH-t           16785  244  1.45% 1.1333
-B3 full-session paired CAViaR minus GARCH-t: 0.0689 bp (95% interval 0.0236 to 0.1330 bp; 47 sessions, five-session blocks).
 Notes: the pooled test uses, at each target time, the mean loss difference over the stocks (it accounts
 for the stocks moving together). p-values are asymptotic (normal), Newey-West variance with Bartlett weights.
 p Holm: Holm-adjusted for multiple comparisons (family-wise 5%); families are, per dataset, the pooled tests of

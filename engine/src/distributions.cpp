@@ -1,5 +1,4 @@
 #include "risk/distributions.hpp"
-#include "risk/optimize.hpp"
 
 #include <array>
 #include <cmath>
@@ -524,7 +523,8 @@ double chi2_sf(double x, double df) {
     return inc_gamma_upper(0.5 * df, 0.5 * x);
 }
 
-double fit_unit_t_nu(const std::vector<double>& u, double nu_min, double nu_max) {
+BrentResult fit_unit_t_nu(const std::vector<double>& u, double nu_min, double nu_max,
+                          int max_iterations) {
     std::vector<double> u2;
     u2.reserve(u.size());
     for (double v : u)
@@ -543,7 +543,8 @@ double fit_unit_t_nu(const std::vector<double>& u, double nu_min, double nu_max)
     };
     const double lo = std::log(std::max(nu_min - 2.0, 1e-3));
     const double hi = std::log(nu_max - 2.0);
-    return 2.0 + std::exp(brent_minimize(negll, lo, hi, 1e-8));
+    const auto fit = brent_minimize(negll, lo, hi, 1e-8, max_iterations);
+    return {2.0 + std::exp(fit.value), fit.converged};
 }
 
 TailFactors tail_factors(Dist dist, double nu, double confidence) {

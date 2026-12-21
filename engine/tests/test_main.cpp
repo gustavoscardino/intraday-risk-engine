@@ -292,6 +292,33 @@ int main() {
         require(matched.calibrations.size() == 3, "missing daily refits");
         require(matched.summaries.size() == 4, "missing baseline models");
         require(matched.summaries[3].model == "EWMA-t", "EWMA-t missing");
+        for (const auto& c : matched.calibrations)
+            require(c.status[risk::model::EwmaNormal] == "fitted" &&
+                        c.status[risk::model::EwmaT] == "fitted",
+                    "EWMA searches should meet tolerance with the default budget");
+
+        // Force the iteration limit without changing the production tolerances.
+        auto limited = config;
+        limited.refit = risk::RefitSchedule::Once;
+        limited.benchmark_min_updates = 1000;
+        limited.ewma_max_iterations = 1;
+        const auto stopped = risk::run_replay(input, limited);
+        const auto& fit = stopped.calibrations.front();
+        require(fit.status[risk::model::EwmaNormal] == "not_converged" &&
+                    fit.status[risk::model::EwmaT] == "not_converged",
+                "both EWMA fits must flag exhausted searches");
+        require(std::isfinite(stopped.forecasts.front().quantile[risk::model::EwmaNormal]) &&
+                    std::isfinite(stopped.forecasts.front().quantile[risk::model::EwmaT]),
+                "usable EWMA estimates must still produce forecasts");
+        limited.estimate_lambda = false;
+        const auto fixed = risk::run_replay(input, limited);
+        close(fixed.calibrations.front().ewma_lambda, limited.ewma_lambda);
+        require(fixed.calibrations.front().status[risk::model::EwmaNormal] == "fitted" &&
+                    fixed.calibrations.front().status[risk::model::EwmaT] == "not_converged",
+                "a fixed decay must leave only the tail search subject to the limit");
+        limited.ewma_max_iterations = 0;
+        rejects([&] { risk::run_replay(input, limited); });
+
         for (const auto& f : matched.forecasts) {  // EWMA-t: same sigma as EWMA-N, heavier 1% tail
             require(f.quantile[3] < f.quantile[1], "EWMA-t 99% quantile must be beyond the Normal one");
             close(f.quantile[3] / f.quantile[1],

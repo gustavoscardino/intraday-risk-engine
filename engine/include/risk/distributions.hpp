@@ -6,6 +6,8 @@
 // for n ~ 1e5: ~1e-10, ample for the traffic light).
 #pragma once
 
+#include "risk/optimize.hpp"
+
 #include <cstddef>
 #include <vector>
 
@@ -56,6 +58,7 @@ struct TailFactors {
 TailFactors tail_factors(Dist dist, double nu, double confidence);
 
 // Fit the degrees of freedom of a unit-variance Student-t to standardized returns.
-double fit_unit_t_nu(const std::vector<double>& u, double nu_min, double nu_max);
+BrentResult fit_unit_t_nu(const std::vector<double>& u, double nu_min, double nu_max,
+                          int max_iterations);
 
 }  // namespace risk::math

@@ -51,7 +51,6 @@ export function render() {
 
     <section class="page-section">
       <h2 id="c-period-title">Accuracy by session period</h2>
-      ${primaryComparison()}
       <div class="card">
         <label class="field period-filter">Period or input rule<select id="c-period">
           ${PERIODS.map(([, , label], i) => `<option value="${i}" ${i === selectedPeriod ? 'selected' : ''}>${label}</option>`).join('')}
@@ -96,15 +95,6 @@ export function render() {
   cost(sum, models);
   hour(models);
   heat(models);
-}
-
-function primaryComparison() {
-  const primary = comp.primary_comparison.find((row) => row.dataset === ds);
-  if (!primary) return '';
-  return `<p class="overview-intro">Over the full B3 session, Realized-CAViaR’s mean loss was
-    <strong>${fmt.num(primary.mean_loss_diff_bp, 3)} bp</strong> higher than GARCH-t’s
-    (95% confidence interval ${fmt.num(primary.ci95_low_bp, 3)} to ${fmt.num(primary.ci95_high_bp, 3)} bp).
-    The interval comes from resampling blocks of ${primary.block_sessions} trading sessions, keeping all stocks together.</p>`;
 }
 
 function periodTable(models) {

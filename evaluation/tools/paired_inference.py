@@ -1,15 +1,29 @@
 """Paired bootstrap comparisons for XPET3 timings and the four NF4 benchmarks."""
 
 import argparse
+import random
 from collections import defaultdict
 from itertools import combinations
 from pathlib import Path
 from statistics import median
 
-from compare_all import bootstrap_indices, holm
+from compare_all import holm
 from replay import DATASETS, MODELS, read_csv, write_csv
 
 DRAWS = 10000
+
+
+def bootstrap_indices(n, draws, width):
+    """Circular blocks in observation order, with the last block truncated to length n."""
+    if min(n, draws, width) < 1:
+        raise ValueError("bootstrap requires observations, draws and a positive block width")
+    rng = random.Random(2026)
+    for _ in range(draws):
+        indices = []
+        while len(indices) < n:
+            start = rng.randrange(n)
+            indices.extend((start + j) % n for j in range(min(width, n - len(indices))))
+        yield indices
 
 
 def panel(rows, key, value):

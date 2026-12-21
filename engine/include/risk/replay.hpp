@@ -19,6 +19,7 @@ struct ReplayConfig {
     double exposure = 100000, confidence = .99, ewma_lambda = .94;
     // Re-estimate lambda and the intraday volatility profile at each calibration.
     bool estimate_lambda = true, diurnal = true;
+    int ewma_max_iterations = 200;
 
     // Model-stage latency is timed over batches of this many updates (clock resolution).
     std::size_t benchmark_batch = 1000, benchmark_min_updates = 2000000;

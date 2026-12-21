@@ -133,8 +133,11 @@ whose targets ended before that session. The training window spans the preceding
 Once mode retains its fitted coefficients while updating filter state.
 CAViaR replays observed training features with unobserved labels masked as NaN.
 A later failed refit retains the previous filter and records `previous_fit`;
-initial fit failure is an error. A non-converged but usable optimizer candidate
-is identified in the parameter CSV. No optimization occurs during model updates.
+initial fit failure is an error. When a search stops before convergence, the engine
+uses the estimate if valid and records `not_converged` in `params_daily.csv`.
+Each EWMA search has a default limit of 200 iterations. EWMA-N reports the
+decay search, and EWMA-t reports both the shared decay and its own tail fit.
+A fixed decay skips the decay search. No optimization occurs during model updates.
 
 At least 100 observed training labels are required for CAViaR, and at least 100
 observed returns are required for calibrating the volatility models.

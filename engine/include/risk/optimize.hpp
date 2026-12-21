@@ -32,11 +32,17 @@ struct BfgsResult {
 
 BfgsResult minimize_bfgs(const ObjectiveFn& fn, std::vector<double> x0, const BfgsOptions& opt = {});
 
+struct BrentResult {
+    double value;
+    bool converged;
+};
+
 // Brent minimization. Preserve the EWMA estimator's positive step on ties
 // and its handling of non-finite loss values.
 
 template <class F>
-double brent_minimize(F&& f, double a, double b, double tol, bool positive_ties = false) {
+BrentResult brent_minimize(F&& f, double a, double b, double tol, int max_iterations,
+                           bool positive_ties = false) {
     const double golden = 0.3819660112501051;
     double x = a + golden * (b - a), w = x, v = x;
     double fx = f(x);
@@ -44,12 +50,12 @@ double brent_minimize(F&& f, double a, double b, double tol, bool positive_ties 
         fx = HUGE_VAL;  // a NaN start would block every comparison
     double fw = fx, fv = fx;
     double d = 0.0, e = 0.0;
-    for (int it = 0; it < 200; ++it) {
+    for (int it = 0; it < max_iterations; ++it) {
         const double m = 0.5 * (a + b);
         const double tol1 = tol * std::fabs(x) + 1e-12;
         const double tol2 = 2.0 * tol1;
         if (std::fabs(x - m) <= tol2 - 0.5 * (b - a))
-            break;
+            return {x, true};
         bool golden_step = true;
         if (std::fabs(e) > tol1) {  // try parabolic interpolation
             double r = (x - w) * (fx - fv);
@@ -99,7 +105,7 @@ double brent_minimize(F&& f, double a, double b, double tol, bool positive_ties 
             }
         }
     }
-    return x;
+    return {x, false};
 }
 
 }  // namespace risk::math

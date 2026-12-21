@@ -239,7 +239,7 @@ supporting its development.
 
 \setlength{\absparsep}{18pt} % paragraph spacing inside the abstract
 \begin{resumo}
-Value at Risk (VaR) estimates a loss threshold for a given horizon and confidence level. With well-calibrated 99\% VaR forecasts, losses should exceed the threshold about 1\% of the time. Each such event is an exception. We compared four models of 15-minute VaR for 15 simulated stocks and 15 equities traded on B3, the Brazilian stock exchange. EWMA-Normal, EWMA with a Student-$t$ tail, and GARCH-$t$ locate the 1\% quantile using a volatility forecast and a return distribution. Realized-CAViaR updates the quantile directly using its previous value and recent price movements. We replayed prices in chronological order, fitting each model before the open on the preceding 40 trading sessions and scoring all four on the same observed returns.
+Value at Risk (VaR) estimates a loss threshold for a given horizon and confidence level. With well-calibrated 99\% VaR forecasts, losses should exceed the threshold about 1\% of the time. Each such event is an exception. We compared four VaR models over a 15-minute forecast horizon for 15 simulated stocks and 15 equities traded on B3, the Brazilian stock exchange. EWMA-Normal, EWMA with a Student-$t$ tail, and GARCH-$t$ locate the 1\% quantile using a volatility forecast and a return distribution. Realized-CAViaR updates the quantile directly using its previous value and recent price movements. We replayed prices in chronological order, fitting each model before the open on the preceding 40 trading sessions and scoring all four on the same observed returns.
 
 GARCH-$t$ had the lowest mean quantile loss in both datasets and came closest to the 1\% exception target on B3, with an exception rate of 1.38\%.
 
@@ -343,9 +343,7 @@ Converting either volatility forecast into a loss threshold also requires a choi
 
 At the intraday horizon, \citeonline{giot-2005} compared these two distributions in GARCH models using 15- and 30-minute returns on three stocks traded on the New York Stock Exchange. After accounting for intraday patterns in volatility, Giot found that Student-$t$ GARCH outperformed Normal GARCH, RiskMetrics, and a model based on price durations (log-ACD).
 
-A second approach dispenses with the need to specify a return distribution. Conditional Autoregressive Value at Risk (CAViaR) estimates the quantile directly from its previous value and information available at forecast time \cite{engle-manganelli-2004}. The choice of information becomes particularly important when prices reverse direction. If a stock rises sharply and then falls back to its starting price, the two movements cancel in the net return but both contribute to the sum of squared returns \cite{barndorff-nielsen-shephard-2002}.
-
-Such realized measures of price variation have been incorporated into models of conditional return quantiles and into joint forecasts of VaR and expected shortfall \cite{zikes-barunik-2016,wang-gerlach-chen-2018}. Drawing on this work, the Realized-CAViaR model in this study uses both the magnitude of the net return and realized volatility to update the quantile.
+A second approach estimates the quantile directly, without assuming a distribution for returns. Realized-CAViaR builds on the Conditional Autoregressive Value at Risk (CAViaR) model of Engle and Manganelli (\citeyear{engle-manganelli-2004}). In the specification studied by Žikeš and Baruník (\citeyear{zikes-barunik-2016}), the model updates the previous quantile estimate using the magnitude of the net return and realized volatility. If a stock rises sharply and then falls back to its starting price, the net return is zero, but both moves contribute to volatility \cite{barndorff-nielsen-shephard-2002}. Our intraday adaptation uses both measures over the last four completed bars to forecast the quantile of the next 15-minute return.
 
 \section{Objective}
 
@@ -493,11 +491,13 @@ The coefficients also determine how a shock affects later forecasts. Under the m
 
 \subsection{Realized-CAViaR}
 
-The Realized-CAViaR model in this study adapts the direct quantile approach of CAViaR to a four-bar window \cite{engle-manganelli-2004}. It retains the previous quantile and replaces the absolute return on the latest bar with the magnitude of the net return over four completed trading bars. A second input, realized volatility over the same window, draws on work incorporating realized measures of price variation into quantile models \cite{barndorff-nielsen-shephard-2002,zikes-barunik-2016}. A related model estimates VaR and expected shortfall jointly and includes a separate measurement equation for the realized measure \cite{wang-gerlach-chen-2018}. Here both price inputs enter the return quantile update directly.
+One of the original CAViaR specifications updates the return quantile using its previous value and the absolute return \cite{engle-manganelli-2004}. Žikeš and Baruník (\citeyear{zikes-barunik-2016}) add realized volatility to this update in their Realized-CAViaR specification RSAV1.
+
+To forecast VaR for the next trading day, Žikeš and Baruník use the magnitude of the current day's net return and the realized volatility computed from that day's five-minute returns. We use the same equation to forecast VaR for the next 15 minutes, but our data provide just one return per 15-minute bar. If we used only the last bar, realized volatility would equal the absolute return ($\sqrt{r_t^2}=|r_t|$). To capture price movements that cancel out in the net return, we use a rolling window of one trading hour. At each close, we compute both measures from the last four completed bars.
 
 \subsubsection{Two measures of price movement}
 
-The model computes two \emph{features} from the log returns of the last four completed bars. Adding the returns gives the aggregate log return $R_t$, while adding their squares gives the realized variance $RV_t$.
+The following example uses the four log returns in their original units to illustrate how the model computes its two \emph{features}. Their sum gives the aggregate log return $R_t$, while the sum of their squares gives the realized variance $RV_t$.
 \begin{equation}
   R_t=\sum_{j=0}^{3}r_{t-j},\qquad
   RV_t=\sum_{j=0}^{3}r_{t-j}^2.
@@ -524,7 +524,7 @@ Realized-CAViaR combines the two measures of movement with the most recent quant
 \end{equation}
 The intercept $\beta_0$ contributes a fixed amount to the forecast. The coefficient $\beta_1$ determines how much of the previous quantile carries forward. Of the two remaining coefficients, $\beta_2$ weights the magnitude of the net return in either direction and $\beta_3$ weights realized volatility, including the effect of reversals.
 
-For the hour in the example, take a stored quantile of $-0.009$ and illustrative coefficients $\beta_0=-0.001$, $\beta_1=0.70$, $\beta_2=-0.15$, and $\beta_3=-0.25$. The four contributions of about $-0.001$, $-0.00630$, $-0.00075$, and $-0.00331$ give a forecast of $-0.01136$, or about $-1.136\%$ in log-return units. The model passes that quantile directly to Equation~\ref{eq:var} and stores it for the next update.
+For the hour in the example, take a stored quantile of $-0.009$ and illustrative coefficients $\beta_0=-0.001$, $\beta_1=0.70$, $\beta_2=-0.15$, and $\beta_3=-0.25$. The four contributions of about $-0.001$, $-0.00630$, $-0.00075$, and $-0.00331$ give a forecast of $-0.01136$, or about $-1.136\%$ in log-return units. In this unadjusted example, the model passes that quantile directly to Equation~\ref{eq:var} and stores it for the next update.
 
 With $\beta_1=0.70$, each update retains 70\% of the previous quantile, so the influence of the initial value fades. Since $\beta_2$ and $\beta_3$ are negative, an increase in either feature lowers the forecast, other inputs held fixed. Section~\ref{sec:fit-caviar} describes initialization and estimation.
 
@@ -617,11 +617,11 @@ The evaluation criteria in Section~\ref{sec:evaluation-criteria} determine what 
 \section{Technologies used}
 \label{sec:tecnologias}
 
-We chose C++20 to build the engine because it compiles to efficient machine code and we were already familiar with its syntax. We used vectors to store the replay data and the standard library's monotonic clock to time the numerical updates.
+We chose C++20 for the replay engine because it compiles to efficient machine code and we were already familiar with its syntax. The engine stores the replay data in vectors and times the numerical updates with the standard library's monotonic clock.
 
-We used Python to orchestrate the replays, launching one C++ process per stock from a thread pool so that several stocks could run in parallel. Within each process, the four models ran sequentially on the same prepared prices. For each model, the benchmark measured the time spent updating its state and calculating VaR, along with the memory its state occupied between bars. We also used Python to compute the evaluation statistics from the resulting CSV files (Section~\ref{sec:scoring}).
+To replay several stocks in parallel, a Python script launches one C++ process per stock from a thread pool. Within each process, the four models run sequentially on the same prepared prices. The benchmark measures how long each model takes to update its state and calculate VaR, along with the memory its state occupies between bars. Python scripts then compute the evaluation statistics from the resulting CSV files (Section~\ref{sec:scoring}).
 
-We used CMake, a cross-platform build system generator, to specify how to compile the C++ sources and link a single static library into the replay executable. To check the engine independently of the evaluation runs, we also used CTest, the test runner bundled with CMake. It ran unit tests and replayed samples of simulated, historical B3, and degraded prices.
+CMake generates the build instructions for compiling the C++ sources and linking the replay executable against a single static library. Its test runner, CTest, checks the engine independently of the evaluation runs through unit tests and sample replays of simulated, historical B3, and degraded prices.
 
 The project's public repository\footnote{\url{https://github.com/gustavoscardino/intraday-risk-engine}} contains the source code, datasets, evaluation scripts, and published results \cite{project-repository}.
 
@@ -750,7 +750,7 @@ We used the same replay for three experiments (Figure~\ref{fig:architecture-eval
 For each stock, all four models forecast the 1\% quantile of the next 15-minute return. The replay converts that quantile to 99\% VaR in reais for a BRL~100,000 long position. We retain the original quantile in return units to score each forecast directly against the observed return (Section~\ref{sec:scoring}).
 
 \needspace{7\baselineskip}
-To compare the models' responses to shocks of known size and timing, we simulated 15 stocks in five sectors from March to October 2026. Each 15-minute price change combined a market-wide move with movements specific to the sector and the stock. We used a fixed random seed and allowed larger swings near the open and close. We then introduced a market crash followed by a two-bar trading halt and, on a different day, a 9\% drop in a single stock (Section~\ref{sec:validation}).
+To compare the models' responses to shocks of known size and timing, we simulated 15 stocks in five sectors from March to October 2026. Each 15-minute price change combined a market-wide move with movements specific to the sector and the stock. We used a fixed random seed and allowed larger swings near the open and close. We then introduced a market crash followed by a two-bar trading halt and, on a different day, a 9\% drop in a single stock (Section~\ref{sec:fault-measurement}).
 
 For the historical comparison, we used 15-minute bars from Yahoo Finance for 15 B3 stocks from July to November 2026. Some sessions have gaps or end early in the archive, reducing the number of intervals we could score for all four models (Table~\ref{tab:data}).
 
@@ -781,7 +781,7 @@ For the fault tests, we enable screening on both feeds and match VaR by model, s
 
 The shorter B3 archive constrained our choice of training window. A longer window provides more observations for estimating the lower tail and intraday volatility patterns, while a shorter one gives more weight to recent market conditions and leaves more sessions for evaluation. With a 40-session window, we could evaluate forecasts on more than half of the B3 archive (47 of 87 sessions) and on 110 of the 150 simulated sessions.
 
-A complete session from 10:00 to 17:00 contains 28 bars, so each training window provides at most 1,120 returns. Even with no gaps, we would expect only about eleven returns below a well-calibrated 1\% threshold. To fit its parameters, each volatility model uses the likelihood of the returns in its estimation sample, while Realized-CAViaR assigns a quantile loss to every usable training target.
+A complete session from 10:00 to 17:00 contains 28 bars, so a 40-session window with no gaps provides 1,120 returns. At the 1\% target rate, about eleven of those returns would fall below the forecast threshold on average.
 
 Each completed session replaces the oldest one in the training window. For example, the forecast at the open of session 41 uses sessions 1 through 40. After session 41 closes, the training window covers sessions 2 through 41 (Figure~\ref{fig:rolling-calibration}).
 
@@ -795,7 +795,7 @@ Each completed session replaces the oldest one in the training window. For examp
 
 \subsubsection{Adjusting for time of day} \label{sec:seasonality}
 
-Price movements tend to be larger near the open and close than at midday \cite{andersen-bollerslev-1997}. Ignoring this pattern can lead a model to underestimate risk at the open and overestimate it at midday \cite{andersen-bollerslev-1997}. For each stock, the engine estimates the typical magnitude of returns in each of the 28 15-minute slots of the trading day. The resulting scale factors form the stock's \emph{time-of-day profile}.
+Price movements tend to be larger near the open and close than at midday \cite{andersen-bollerslev-1997}. Ignoring this pattern can lead a model to underestimate risk at the open and overestimate it at midday. For each stock, the engine estimates the typical magnitude of returns in each of the 28 15-minute slots of the trading day. The resulting scale factors form the stock's \emph{time-of-day profile}.
 
 To estimate the profile, the engine uses the returns in the current training window.
 \begin{enumerate}
@@ -826,16 +826,19 @@ Figure~\ref{fig:time-of-day-adjustment} illustrates the two adjustments using th
 
 A daily fit determines how the model responds to new returns. Its \emph{coefficients}, such as the EWMA decay or the GARCH weights, remain fixed throughout the session. What can change at each bar close is the model's \emph{state}, which summarizes recent history in the form of a variance $h$ or a return quantile $q$.
 
-Before the open, the engine estimates the coefficients from the preceding 40 sessions. The volatility models use \emph{maximum likelihood}, seeking the coefficients that give the highest likelihood to the observed data under the assumed return distribution. Realized-CAViaR minimizes mean quantile loss over the training sample.
+Before the open, the engine checks whether the preceding 40 sessions provide enough data for each fit. The minimum is 100 observations, but what counts as an observation depends on the quantity being fitted. EWMA-Normal and GARCH-$t$ each require 100 observed returns. To fit the Student-$t$ tail, EWMA-$t$ needs 100 returns that it can divide by their forecast standard deviations. Realized-CAViaR needs 100 four-bar windows for which both the inputs and the next bar's return are known.
 
-The engine then replays the training window with the fitted coefficients to obtain the opening state, which it updates as each new bar closes.
+The three volatility models use \emph{maximum likelihood} to choose their coefficients. Suppose the adjusted return on a bar in the training window is 1\%. For that bar, two candidate values of the EWMA decay coefficient give forecast standard deviations of 0.1\% and 0.5\%. Under a Normal distribution centered at zero, the observed return lies ten standard deviations from the mean in the first case and only two in the second. A return near 1\% is therefore much more likely under the second forecast. The engine combines the evidence from all scored bars to choose the decay coefficient.
 
-Each fit requires at least 100 observations. EWMA-Normal and GARCH-$t$ count observed returns. EWMA-$t$ fits its tail using returns divided by their forecast standard deviations. Realized-CAViaR counts training forecasts with known outcomes.
+Realized-CAViaR fits the 1\% quantile directly by minimizing the mean \emph{quantile loss} over the training sample. This loss measures the distance between the observed return and the forecast threshold, giving a return below the threshold 99 times the weight of an equally distant return above it (Section~\ref{sec:quantile-loss}).
 
-\needspace{6\baselineskip}
-If a refit yields no usable estimates, the engine retains the previous fit (Section~\ref{sec:before-open}). A search can still yield usable coefficients without converging. The GARCH-$t$ and Realized-CAViaR routines report whether they converged, so the engine can record this distinction. The one-parameter searches used for EWMA return only the estimate.
+For each daily fit, the engine records whether the numerical search has \emph{converged}. For EWMA, the search converges when the interval of possible values for the parameter is sufficiently narrow. The engine allows up to 200 iterations per search. Since both EWMA models use the same decay coefficient, the engine flags both if the decay search reaches its limit before convergence.
 
-Table~\ref{tab:model-fits} summarizes the daily fits and intraday updates. The following subsections explain how the engine estimates each coefficient and uses it to forecast the next bar.
+GARCH-$t$ and Realized-CAViaR each fit four coefficients jointly. For GARCH-$t$, the search converges when the likelihood is nearly flat at the current estimate or successive steps yield negligible improvements. For Realized-CAViaR, the search converges when the candidate sets of coefficients nearly coincide. The engine allows up to 400 iterations per search for GARCH-$t$ and 1,200 for Realized-CAViaR.
+
+For all four models, the engine flags a fit that stops short of convergence but uses the estimated coefficients if they are valid. When a refit yields no usable estimate, the engine keeps the previous fit (Section~\ref{sec:before-open}).
+
+After a successful fit, the engine replays the training window with the selected coefficients to obtain the opening state. Each new bar then updates that state until the next daily fit. Table~\ref{tab:model-fits} summarizes the daily fits and intraday updates.
 
 \begin{table}[htbp]
 \centering
@@ -859,9 +862,11 @@ Realized-CAViaR & $\beta_0,\ldots,\beta_3$ & Quantile loss (Equation~\ref{eq:cav
 
 The decay coefficient $\lambda$ in Equation~\ref{eq:ewma} determines how long past movements influence the variance forecast. To fit it, the engine uses the returns in the training window after adjustment for time of day. We write $x_i$ for the adjusted return in slot $i$ and $O$ for the set of slots with observed returns. Gaps retain their positions among the 1,120 scheduled slots.
 
-The engine uses the mean squared return over the observed slots in the first $m=280$ bars to initialize the variance. It then applies Equation~\ref{eq:ewma} for each candidate $\lambda$ to forecast the variance $h_i(\lambda)$ of each subsequent return. Excluding the first 280 slots from scoring ensures that no return helps determine the starting variance against which it is evaluated.
+The engine uses the mean squared return over the observed slots in the first $m=280$ bars to initialize the variance. For each candidate $\lambda$, the engine then applies Equation~\ref{eq:ewma} to forecast the variance $h_i(\lambda)$ of each subsequent return, excluding the first 280 slots from scoring to ensure that no return contributes to its own variance forecast.
 
-Each candidate $\lambda$ gives a different sequence of variance forecasts. For bar $i$, EWMA-Normal assumes a Normal distribution with mean zero and variance $h_i(\lambda)$. The higher the density curve at $x_i$, the more probability the model assigns to a narrow interval around that return. The product of the densities at all scored returns gives the \emph{likelihood} of $\lambda$. Taking the logarithm turns this product into a sum, the \emph{log-likelihood}. Since the logarithm increases with its argument, both measures favor the same $\lambda$.
+Each candidate $\lambda$ gives a different sequence of variance forecasts. For bar $i$, EWMA-Normal assumes that the adjusted return follows a Normal distribution with mean zero and variance $h_i(\lambda)$. The height of the curve at the observed return $x_i$ is its \emph{probability density}. In the earlier example, the density at the observed return of 1\% is higher under the distribution with a standard deviation of 0.5\% than under the one with a standard deviation of 0.1\%.
+
+The product of the densities at the observed returns across all scored bars gives the \emph{likelihood} of $\lambda$. Maximizing it selects the decay coefficient under which the observed sequence of returns has the highest joint density. Taking the logarithm turns the product into a sum, the \emph{log-likelihood}, without changing which $\lambda$ maximizes it.
 
 For computation, we express the same problem as minimizing a score $Q(\lambda)$. Multiplying the Normal log-likelihood by $-2$ turns the maximum into a minimum. Each bar then contributes $\ln(2\pi)+\ln h_i+x_i^2/h_i$. Since $\ln(2\pi)$ is the same for every candidate, dropping it leaves the choice of $\lambda$ unchanged. This gives
 \begin{equation}
@@ -890,9 +895,11 @@ During the session, each new squared return updates the variance at the fixed de
 
 EWMA-$t$ shares the decay $\hat\lambda$ and variance forecasts of EWMA-Normal, but assumes a Student-$t$ distribution for returns. It therefore fits one additional parameter, the degrees of freedom $\nu$, which determines how much probability lies in the tails.
 
-To compare price movements on quiet and volatile bars, the engine divides each observed return after the first $m$ slots by the standard deviation forecast for that bar. The result is the \emph{standardized residual} $z_i=x_i/\sqrt{h_i(\hat\lambda)}$. For example, a return of $-2\%$ gives $z_i=-2$ when the forecast standard deviation is $1\%$, but only $z_i=-1$ when it is $2\%$.
+After the first $m$ slots, the engine computes the \emph{standardized residual} $z_i=x_i/\sqrt{h_i(\hat\lambda)}$ for each observed return. It measures how many forecast standard deviations the return lies above or below the assumed mean of zero. For example, a return of $-2\%$ gives $z_i=-2$ when the forecast standard deviation is $1\%$, but only $z_i=-1$ when it is $2\%$.
 
-Under a standard Normal distribution, only about three residuals in 1,000 would exceed 3 in absolute value. A Student-$t$ distribution can accommodate more frequent extremes. To keep the EWMA variance forecast intact, we rescale the Student-$t$ distribution so that its variance is one for every $\nu>2$. Multiplying a draw from this distribution by $\sqrt{h_i}$ then gives a return with variance $h_i$. The density on the standardized scale is
+Under a standard Normal distribution, about 3 returns in 1,000 would lie more than three standard deviations from zero, but among the scored bars we observed about 13 per 1,000 in the simulation and 17 per 1,000 on B3. The heavier tails of the Student-$t$ distribution allow for these more frequent extremes.
+
+Under EWMA, $x_i$ has variance $h_i$, so $z_i$ has variance $h_i/h_i=1$. Using an ordinary Student-$t$ distribution with variance $\nu/(\nu-2)$ for $\nu>2$ would raise the implied return variance to $h_i\nu/(\nu-2)$. We therefore rescale the distribution to unit variance to preserve the EWMA forecast. The resulting density is
 \begin{equation}
   f_\nu(z)=\frac{\Gamma\bigl(\tfrac{\nu+1}{2}\bigr)}{\Gamma\bigl(\tfrac{\nu}{2}\bigr)\sqrt{\pi(\nu-2)}}
   \left(1+\frac{z^2}{\nu-2}\right)^{-\frac{\nu+1}{2}},\qquad \nu>2.
@@ -900,7 +907,7 @@ Under a standard Normal distribution, only about three residuals in 1,000 would 
 \end{equation}
 For each candidate $\nu$, the engine adds the log densities $\ln f_\nu(z_i)$ over the residuals. A heavier tail assigns more density to extreme observations at the expense of some less extreme ones. Maximizing the sum $\sum_i\ln f_\nu(z_i)$ therefore selects the shape that best explains the full sample of residuals. The engine uses Brent's method to search from 2.5 to 60.
 
-The fitted $\hat\nu$ remains fixed throughout the session, so the engine computes the standardized tail quantile only once. An ordinary Student-$t$ variable has variance $\nu/(\nu-2)$. As in Chapter~\ref{cap:conceitos}, multiplying its 1\% quantile $t^{-1}_{\hat\nu}(0.01)$ by $\sqrt{(\hat\nu-2)/\hat\nu}$ gives the corresponding quantile for the unit-variance density. At each bar close, the model multiplies this quantile by the shared EWMA standard deviation and the target slot factor $s_{k+1}$.
+Since $\hat\nu$ remains fixed throughout the session, the engine rescales the Student-$t$ 1\% quantile only once, using the factor from Chapter~\ref{cap:conceitos}. At each close, it multiplies the standardized quantile by the EWMA standard deviation and the target slot factor $s_{k+1}$.
 \begin{equation}
   z^{t}_{0.01}(\hat\nu)=\sqrt{\frac{\hat\nu-2}{\hat\nu}}\;t^{-1}_{\hat\nu}(0.01),\qquad
   q_{t+1}=s_{k+1}\,z^{t}_{0.01}(\hat\nu)\sqrt{h_{t+1}}.
@@ -922,11 +929,11 @@ Consider again a return of $-2\%$. Raising the forecast standard deviation from 
 
 Doubling the standard deviation also stretches the density curve to twice its width. To keep the area under the curve equal to one, its height at corresponding points must halve. The second term, $-\tfrac12\ln h_i$, accounts for this change by subtracting an extra $\ln 2$. A wider distribution can therefore explain large movements better while assigning less density to the small returns on quiet bars.
 
-Squared 15-minute returns are typically small. To keep the calculations on a convenient numerical scale, the engine divides all adjusted returns in the window by the same constant so that their mean square is one. This change of units leaves $a$, $b$, and $\nu$ unchanged. Only the variance constant $\omega$ depends on the scale, so the engine converts $\hat\omega$ back to the original units after estimation.
+Squared 15-minute returns are typically small, so the engine first computes the root mean square $c$ of the adjusted returns observed in the training window. Dividing each return by $c$ gives the rescaled returns a mean square of one. This change of units leaves $a$, $b$, and $\nu$ unchanged, but since $\omega$ is measured in squared returns, the engine has to multiply the fitted constant by $c^2$ to recover $\hat\omega$ in the original units.
 
 To search for a maximum, the engine uses the Broyden--Fletcher--Goldfarb--Shanno (BFGS) algorithm. The gradient of $\ell$ tells the algorithm how the log-likelihood changes when each coefficient changes slightly. BFGS uses this information from successive trials to choose the next set of coefficients. The model requires $\omega>0$ and $a,b\ge0$. The search also imposes $2.1<\nu<300$ and $a+b<0.99995$. The last bound keeps the sum of the weights just below the limit of one in Equation~\ref{eq:garch}. To enforce these restrictions, the engine transforms the unrestricted variables used by BFGS into admissible coefficients before evaluating each candidate.
 
-The search may converge to a local maximum, so its starting point can affect the result. The engine evaluates the likelihood at nine preset pairs of $a$ and $b$, runs BFGS from the two most promising pairs, and retains the solution with the higher likelihood.
+The search may converge to different local maxima depending on its starting point. For this reason, the engine evaluates the likelihood at nine preset pairs of $a$ and $b$, runs BFGS from the two most promising pairs, and retains the solution with the higher likelihood.
 
 A final pass through the training window with the fitted coefficients gives the forecast variance for the first bar of the session. The coefficients remain fixed as each subsequent bar updates the variance according to Equation~\ref{eq:garch-update}. When a return is missing, replacing its square by $h_t$ reduces the update to $\hat\omega+(\hat a+\hat b)h_t$. This moves the variance toward its long-run level $\bar h$ (Chapter~\ref{cap:conceitos}).
 
@@ -946,24 +953,25 @@ To obtain the threshold, GARCH-$t$ uses its own estimate $\hat\nu$ in the Studen
 
 The volatility models first estimate how widely returns vary and then use a distribution to locate the 1\% quantile. Realized-CAViaR fits that quantile directly. Before each session, the engine estimates the four coefficients $\beta_0,\ldots,\beta_3$ in Equation~\ref{eq:caviar} using the same time-of-day profile as the volatility models (Section~\ref{sec:seasonality}).
 
-For each forecast in the training window, the engine computes the net return $R_i$ and realized variance $RV_i$ from the adjusted returns on the preceding four bars. The model uses $|R_i|$ and $\sqrt{RV_i}$ to forecast the threshold for the next bar. The adjusted return on that bar, $y_i$, is the target against which we assess the forecast.
+Consider the 11:00 forecast on a day in the training window. The four adjusted returns from 10:00 to 11:00 give the net return $R_i$ and realized variance $RV_i$. The model combines $|R_i|$ and $\sqrt{RV_i}$ with the previous threshold to forecast the 1\% quantile for 11:00--11:15. The adjusted return for that bar is the target $y_i$ in row~$i$.
 
-Since each threshold depends on the previous one, all candidate fits start from the same threshold, the empirical 1\% quantile $\hat q_0$. To find it, the engine sorts the observed targets from lowest to highest. If $I$ is the set of rows with an observed target, the engine selects position $1+\lfloor 0.01(|I|-1)\rfloor$, counting from one. For 960 targets, the quantity inside the brackets is 9.59. Rounding down and adding one gives the tenth-lowest return.
+Since each forecast depends on the previous threshold, every candidate set of coefficients $\beta$ starts from the same empirical 1\% quantile $\hat q_0$. Let $I$ denote the set of training rows with an observed target and $|I|$ the number of such rows. The engine sorts the observed targets from lowest to highest and takes the return at position $1+\lfloor 0.01(|I|-1)\rfloor$, counting from one. With 960 targets, this gives $1+\lfloor 9.59\rfloor=10$, so the starting threshold is the tenth-lowest return.
 
-Starting from $\hat q_0$, each candidate set of coefficients $\beta$ generates a sequence of thresholds $\widetilde q_i(\beta)$. If the target return is missing, the threshold still enters the next forecast, but we cannot score it. We therefore average quantile loss only over the rows in $I$.
+Starting from $\hat q_0$, each candidate $\beta$ generates a sequence of thresholds $\widetilde q_i(\beta)$. The engine seeks the coefficients that minimize the mean quantile loss $L(\beta)$.
 \begin{equation}
   L(\beta)=\frac{1}{|I|}\sum_{i\in I}\rho_\tau\bigl(y_i-\widetilde q_i(\beta)\bigr).
   \label{eq:caviar-fit}
 \end{equation}
-The loss gives a return below the threshold 99 times the weight of an equally distant return above it. This asymmetry makes the 1\% quantile the target of the fit (Section~\ref{sec:scoring}).
+\needspace{3\baselineskip}
+Here $\rho_\tau$ measures the loss on one forecast. At $\tau=0.01$, it multiplies the distance between the return and the threshold by 0.99 if the return falls below the threshold and by 0.01 if it falls above (Section~\ref{sec:quantile-loss}).
 
-As a threshold crosses an observed return, the loss changes slope abruptly. The engine therefore uses Nelder--Mead, which compares losses directly without computing derivatives. For four coefficients the method keeps five candidate sets. At each step, it identifies the set with the highest loss and tries a new one on the opposite side of the average of the other four. The search meets its convergence criterion when the five sets of coefficients nearly coincide.
+Suppose the 11:00--11:15 return was $-1\%$. As the threshold rises toward $-1\%$, the loss decreases slowly. Beyond that point, it increases 99 times as fast. A method like BFGS uses derivatives to decide which direction to try next, but at $-1\%$ the loss has two different slopes and no derivative.
 
-The engine restricts the search to $\beta_0,\beta_2,\beta_3\le0$ and $0\le\beta_1\le0.995$. Since both price inputs are nonnegative, these bounds keep each threshold nonpositive whenever the starting quantile is nonpositive.
+The engine uses Nelder--Mead because it can compare losses directly, even at that point. Starting from one set of coefficients, it creates four more by varying one coefficient at a time. It ranks the five sets by mean training loss, then uses the four better sets to propose a replacement for the worst.
 
-Different starting points can lead to different local minima. The engine therefore runs six searches, varying the weight $\beta_1$ on the previous threshold from 0.15 to 0.95. When a previous fit is available, the engine starts another search from those coefficients. It also scores the previous fit unchanged and the constant threshold $\hat q_0$. Keeping the candidate with the lowest training loss ensures that the selected fit does at least as well on the training sample as either alternative.
+To reduce the risk of settling at a poor local minimum, the engine runs six searches from different starting points. The previous session's coefficients provide a seventh starting point when available. Each search adjusts all four coefficients within the bounds $\beta_0,\beta_2,\beta_3\le0$ and $0\le\beta_1\le0.995$ to keep the thresholds nonpositive.
 
-With the fitted $\hat\beta$, the engine processes the training rows once more and stores the final quantile as the initial state for the session. In the update below, $\widetilde q_t$ denotes the most recently stored quantile, even if the model skipped an earlier update.
+The engine replays the training window with the coefficients $\hat\beta$ that gave the lowest mean loss. The last quantile from this replay becomes the starting quantile for the new session.
 
 At each bar close, the model recomputes $R_t$ and $RV_t$ over the last four bars, bridging up to two missing interior closes under the conditions in Section~\ref{sec:feed-controls}. If either feature is unavailable, it skips both the update and the forecast. Otherwise, it stores the updated quantile on the adjusted scale and multiplies it by the target slot factor for the VaR calculation.
 \begin{equation}
@@ -973,42 +981,65 @@ At each bar close, the model recomputes $R_t$ and $RV_t$ over the last four bars
 
 \subsection{Forecast scoring} \label{sec:scoring}
 
-Once the models have fitted their coefficients, we assess their forecasts on the same set of bars outside the training window (Section~\ref{sec:matching-forecasts}). At the start of bar $t+1$, each model forecasts a threshold $q_{t+1}$. If the return at the close satisfies $r_{t+1}<q_{t+1}$, the loss exceeds VaR. We call this an \emph{exception}. The frequency and timing of exceptions tell us about coverage, while quantile loss also accounts for the distance between each return and its threshold.
-
-To see how exception rates vary through the session, we group the matched bars across stocks by the hour in which they start. The four bars starting from 10:00 through 10:45 form the \emph{opening hour}, when Realized-CAViaR's four-bar inputs still draw on the previous session. Section~\ref{sec:forecast-accuracy} compares those bars with the ones starting at 11:00 or later.
+Once the models have fitted their coefficients, we assess their forecasts on the same set of bars outside the training window (Section~\ref{sec:matching-forecasts}). At the start of bar $t+1$, each model forecasts a threshold $q_{t+1}$. If the return at the close satisfies $r_{t+1}<q_{t+1}$, the loss exceeds VaR, and we call this an \emph{exception}. The frequency and timing of exceptions tell us about coverage, while quantile loss accounts for the distance between each return and its threshold.
 
 \subsubsection{Exception frequency and the Kupiec test} \label{sec:kupiec}
 
-For 99\% VaR, the target exception probability is $\tau=0.01$, so the expected count is ten exceptions in 1,000 scored bars. For each model and stock, let $n$ be the number of scored bars and $x$ the number of exceptions. The Kupiec test compares how well the target rate $\tau$ and the observed rate $\hat p=x/n$ explain that count, with the target rate as the null hypothesis \cite{kupiec-1995}.
+For 99\% VaR, we expect 10 exceptions in 1,000 scored bars. Even if the model is correct, the count will vary from one sample to another. Suppose we observe 20 exceptions for one stock. Could chance alone reasonably explain the difference?
 
-If the exception probability is $p$, the model assigns probability $p$ to each exception and $1-p$ to each bar without one. Multiplying these probabilities gives the likelihood of the observed sequence under independence. Taking logarithms gives $\ell(p;n,x)$ below. The Kupiec statistic $\mathrm{LR}_{\mathrm{uc}}$ measures twice the increase in log-likelihood when we replace the target rate with the observed rate.
+The Kupiec test starts by assuming that the true probability of an exception is the target rate $\tau=0.01$ \cite{kupiec-1995}. This assumption is the \emph{null hypothesis}. To assess it, we compare how well the target of 1\% and the observed rate of $20/1{,}000=2\%$ explain the same 1,000 outcomes.
+
+At the target rate, each of the 20 exceptions has probability 0.01 and each of the 980 bars without an exception has probability 0.99. Assuming independence, the likelihood of the observed sequence is therefore $0.01^{20}\times0.99^{980}$. At the observed rate, it is $0.02^{20}\times0.98^{980}$. Taking natural logarithms turns these products of small probabilities into sums while preserving their order.
+
+For $x$ exceptions in $n$ bars, let $\ell(p;n,x)$ denote the log-likelihood at rate $p$. The observed rate $\hat p=x/n$ gives the highest log-likelihood. The Kupiec \emph{test statistic}, $\mathrm{LR}_{\mathrm{uc}}$, measures how much better this rate explains the data than the target does. We calculate it by doubling the difference between the two log-likelihoods.
 \[
   \ell(p;n,x)=x\log p+(n-x)\log(1-p),\qquad
   \mathrm{LR}_{\mathrm{uc}}=2\bigl[\ell(\hat p;n,x)-\ell(\tau;n,x)\bigr].
 \]
-The observed rate always fits the sample at least as well as the target. A large improvement casts doubt on the target, whether exceptions were too frequent or too rare. Under the null hypothesis, we use a chi-square approximation with one degree of freedom to estimate the probability of obtaining a statistic at least as large as the observed one. This probability gives the $p$-value. A term with a zero count, such as $x\log p$ when $x=0$, contributes zero.
+Had we observed exactly 10 exceptions, both rates would be 1\% and $\mathrm{LR}_{\mathrm{uc}}$ would be zero. With 20 exceptions, the log-likelihood is $-101.953$ at the target rate and $-98.039$ at the observed rate, so doubling the difference of about 3.914 gives $\mathrm{LR}_{\mathrm{uc}}\approx7.83$.
 
-Suppose one model records 20 exceptions in 1,000 scored bars for a stock. Fitting the rate at 2\% doubles the probability assigned to each exception and lowers the probability assigned to each of the other 980 bars from 0.99 to 0.98. The statistic is $2[20\log(2)+980\log(0.98/0.99)]\approx7.83$, giving a $p$-value of about 0.0051, so the test rejects the 1\% rate at the 5\% level.
+To interpret 7.83, imagine collecting many samples of 1,000 bars, each with a true exception probability of 1\%. For each sample, we would count the exceptions and calculate $\mathrm{LR}_{\mathrm{uc}}$ again. The \emph{$p$-value} is the probability of obtaining a value of $\mathrm{LR}_{\mathrm{uc}}$ at least as large as 7.83 under that assumption. Unusually low and unusually high counts can both produce such a result.
 
-\subsubsection{Exception clustering and the Christoffersen tests} \label{sec:christoffersen}
+The engine estimates this probability using a chi-square distribution with one degree of freedom. This distribution approximates how $\mathrm{LR}_{\mathrm{uc}}$ varies across samples when the null hypothesis holds. The probability of reaching 7.83 or more is about 0.0051, or about 5 samples in 1,000.
 
-The Kupiec statistic is unchanged if the same number of exceptions occur in clusters or at widely separated times. Christoffersen's independence test asks whether an exception in one bar changes the probability of an exception in the next \cite{christoffersen-1998}. In this study, a pair is eligible only if both bars were scored and are consecutive within the same session.
+To decide when to reject the 1\% target, we choose a \emph{significance level} of 5\% for each stock. This sets a tolerance of about 5 false rejections per 100 tests when the target is correct. We reject the null hypothesis when the $p$-value falls below this cutoff. Here $0.0051<0.05$, so the 20 exceptions provide evidence that the model underestimated risk for this stock.
 
-We group eligible pairs according to whether the first bar had an exception ($j=1$) or did not ($j=0$). Of the $n_j$ pairs in group $j$, let $x_j$ count those with an exception in the second bar. This gives a rate $\hat p_j=x_j/n_j$ for each nonempty group.
+\subsubsection{Exception clustering and Christoffersen's independence test} \label{sec:christoffersen}
 
-If successive exceptions are independent, knowing the outcome of the first bar should give no information about the second. We can then estimate one rate for both groups, $\hat p_{\mathrm{pair}}=(x_0+x_1)/(n_0+n_1)$. As in the Kupiec test, we ask how much the fit improves when we relax this restriction. The independence statistic $\mathrm{LR}_{\mathrm{ind}}$ is twice the gain in log-likelihood from estimating a separate rate for each group. An empty group contributes zero.
+Since the Kupiec test depends only on the number of exceptions in a given sample, we use Christoffersen's independence test to check whether they cluster \cite{christoffersen-1998}. Under the null hypothesis, the probability of an exception should stay the same whether or not the previous bar had one.
+
+Suppose the 1,000 scored bars in our example consist of 20 consecutive bars from each of 50 trading sessions. Within each session, the first bar pairs with the second, the second with the third, and so on. This gives 19 pairs per session and $50\times19=950$ pairs in all.
+
+Of the $n_0=930$ pairs that begin without an exception, $x_0=18$ end with one. The exception rate after a bar without an exception is therefore $\hat p_0=x_0/n_0\approx1.94\%$. Of the $n_1=20$ pairs that begin with an exception, $x_1=2$ end with another. The rate after an exception is thus $\hat p_1=x_1/n_1=10\%$.
+
+Under independence, both groups share a common rate, estimated as $\hat p_{\mathrm{pair}}=(x_0+x_1)/(n_0+n_1)=20/950\approx2.11\%$. As in the Kupiec test, we compare log-likelihoods to measure how much the fit improves when we use the two separate rates in place of the common rate.
 \[
+\begin{gathered}
+  \ell(p;n,x)=x\log p+(n-x)\log(1-p),\\[4pt]
   \mathrm{LR}_{\mathrm{ind}}=2\bigl[\ell(\hat p_0;n_0,x_0)+\ell(\hat p_1;n_1,x_1)
   -\ell(\hat p_{\mathrm{pair}};n_0+n_1,x_0+x_1)\bigr].
+\end{gathered}
 \]
-Suppose the 1,000 scored bars in the preceding example yield 950 eligible pairs. Of the 930 pairs that begin without an exception, 18 end with one (1.94\%). Of the 20 that begin with an exception, 2 end with another (10\%). Comparing the two rates with the common rate of $20/950$, or 2.11\%, gives $\mathrm{LR}_{\mathrm{ind}}\approx3.34$. The chi-square approximation with one degree of freedom yields a $p$-value of 0.068, so the test does not reject independence at 5\%. The higher rate rests on just two pairs of consecutive exceptions, so the sample provides little information about dependence.
+In our example, the separate rates give a combined log-likelihood of $-95.333$, compared with $-97.003$ for the common rate. Doubling the difference gives $\mathrm{LR}_{\mathrm{ind}}\approx3.34$. Although 10\% looks high beside 1.94\%, it comes from just two pairs of consecutive exceptions. The chi-square approximation with one degree of freedom gives a $p$-value of 0.068. Since $0.068>0.05$, we do not reject independence at the 5\% level.
 
-Christoffersen's conditional coverage test jointly assesses the 1\% exception rate and independence. It adds the Kupiec statistic for all scored bars to the independence statistic for eligible pairs. In this example, the sum is $7.83+3.34\approx11.17$. Under the chi-square approximation with two degrees of freedom, the corresponding $p$-value is about 0.0038. The joint test therefore rejects at 5\%, with the component tests pointing more clearly to the exception rate as the source of the rejection.
+\subsubsection{Christoffersen's conditional coverage test} \label{sec:conditional-coverage}
+
+In our example, the Kupiec test rejects the 1\% exception rate, while the independence test finds insufficient evidence of clustering. To assess both requirements in a single decision, we use Christoffersen's conditional coverage test \cite[p.~847]{christoffersen-1998}. Its null hypothesis is that the exception probability is 1\% and successive exception indicators are independent. The test statistic is the sum of the two preceding statistics.
+\[
+  \mathrm{LR}_{\mathrm{cc}}=\mathrm{LR}_{\mathrm{uc}}+\mathrm{LR}_{\mathrm{ind}}
+  \approx 7.83+3.34=11.17.
+\]
+With two conditions to test, we use a chi-square approximation with two degrees of freedom, which gives a $p$-value of 0.0038 and leads us to reject the joint hypothesis at the 5\% level ($0.0038<0.05$).
+
+The joint test can also detect a problem when the evidence against each condition is too weak on its own. Suppose, for example, that both statistics were 3.2. Each would give a $p$-value of about 0.074, so neither test would reject at 5\%. Together they give $\mathrm{LR}_{\mathrm{cc}}=6.4$ and a $p$-value of about 0.041. The combined evidence would therefore be enough to reject conditional coverage.
 
 \Needspace{12\baselineskip}
-\subsubsection{Quantile loss}
+\subsubsection{Quantile loss} \label{sec:quantile-loss}
 
-Two models can record the same exceptions even if one places its threshold much farther from the realized returns. Quantile loss starts with the signed error $u=r_{t+1}-q_{t+1}$, which records both the distance from the threshold and the side on which the return falls. The loss $\rho_\tau(u)$ weights that distance by $1-\tau$ for a negative error and by $\tau$ for a positive error, with $\tau=0.01$ for the forecasts in this study.
+Suppose a stock returns $-2\%$ and two models forecast thresholds of $-1\%$ and $-1.5\%$. Both record an exception, although the second threshold misses the return by only half as much. Quantile loss gives the second forecast a lower score, but it also penalizes a model that avoids exceptions by routinely setting its threshold too far below the return.
+
+\Needspace{7\baselineskip}
+The signed error $u=r_{t+1}-q_{t+1}$ tells us which side of the threshold the return falls on. For the 1\% quantile, we multiply the distance by $1-\tau=0.99$ when the return falls below the threshold and by $\tau=0.01$ when it lies above. This gives
 \begin{equation}
   \rho_\tau(u)=
     \begin{cases}
@@ -1018,9 +1049,9 @@ Two models can record the same exceptions even if one places its threshold much 
   \label{eq:pinball}
 \end{equation}
 
-With a forecast of $-1\%$ for the 1\% quantile, a return of $-2\%$ falls one percentage point (100 basis points, or bp) below the threshold, so its loss is $0.99\times100=99$~bp. A return of 0\% lies just as far above the threshold, where the smaller weight gives a loss of $0.01\times100=1$~bp. The two points in Figure~\ref{fig:quantile-loss} show how falling below the threshold costs 99 times as much at the same distance.
+In our example, the return falls one percentage point (100 basis points, or bp) below the first threshold and 50~bp below the second. The losses are therefore $0.99\times100=99$~bp and $0.99\times50=49.5$~bp. Now suppose the return is 0\%. The first threshold is again 100~bp away, but the return lies above it, so the loss is only $0.01\times100=1$~bp (Figure~\ref{fig:quantile-loss}). The second threshold is farther away and incurs a loss of 1.5~bp.
 
-For each model and stock, lower mean loss across the scored bars indicates better forecasts. Realized-CAViaR also uses this loss to fit its coefficients on the training data (Section~\ref{sec:fit-caviar}).
+We use quantile loss both to fit Realized-CAViaR on the training data (Section~\ref{sec:fit-caviar}) and to compare all four models outside the training window. For this comparison, we average each model's loss over the same scored bars. A lower mean loss indicates better forecasts.
 
 \begin{figure}[H]
 \centering
@@ -1030,71 +1061,82 @@ For each model and stock, lower mean loss across the scored bars indicates bette
 \legend{Source: Equation~\ref{eq:pinball} at $\tau=0.01$.}
 \end{figure}
 
+\Needspace{8\baselineskip}
 \subsubsection{Comparing paired forecasts with the Diebold--Mariano test} \label{sec:diebold-mariano}
 
-The Diebold--Mariano test asks whether two models have the same expected quantile loss. For each stock and target bar, we score both forecasts against the same observed return and subtract the second model's loss from the first model's. A positive difference favors the second model, and the null hypothesis puts the expected difference at zero \cite{diebold-mariano-1995}.
+When one model has a lower mean quantile loss than another, does the difference indicate a systematic advantage or could it reflect sampling variation? The Diebold--Mariano test addresses this question under the null hypothesis of equal expected quantile loss \cite{diebold-mariano-1995}.
 
-For an individual stock, the test uses the sequence of loss differences for that stock. In the pooled test we average the available differences across stocks at each target time, so each time contributes one observation even when the number of stocks varies. If two stocks contribute at 11:15 and the first model's loss is 2~bp higher on one and 1~bp lower on the other, the pooled difference at 11:15 is 0.5~bp.
+On each scored bar, we subtract the second model's loss from the first model's, with positive differences favoring the second model and negative differences favoring the first. Under the null hypothesis, the expected difference is zero.
 
-Let $d_i$ denote the $i$th of the $n$ loss differences in chronological order and $\bar d$ their mean. The test compares $\bar d$ with its standard error, a measure of how precisely we estimate the mean difference. If one model tends to outperform the other for several bars in a row, treating those bars as independent can make the estimate look more precise than it is.
+To compare the models across stocks, we average the available differences at each target time. Suppose two stocks have scored returns at 11:15. The first model's quantile loss is 2~bp higher on one stock and 1~bp lower on the other. The pooled difference is $(2-1)/2=0.5$~bp.
 
-To allow for this dependence, we compare loss differences $k$ observations apart, where $k$ is the \emph{lag}. The steps follow the scored series, so they may cross a session boundary or skip missing intervals. If both differences lie above their mean or both lie below it, the product $(d_i-\bar d)(d_{i-k}-\bar d)$ is positive. If they lie on opposite sides, it is negative. Summing these products and dividing by $n$ gives the sample autocovariance $\hat\gamma_k$.
+Let $d_i$ be the $i$th difference in chronological order and $\bar d$ the mean of the $n$ differences. Suppose the second model has a mean advantage of 0.20~bp. To judge how much evidence this provides against a zero difference, we need the \emph{standard error} of $\bar d$, which estimates how much the mean would vary across samples.
 
-At lag zero, the calculation gives the variance $\hat\gamma_0$ with divisor $n$. The Newey--West estimate combines that variance with autocovariances up to lag $L=\lfloor4(n/100)^{2/9}\rfloor$, where the floor brackets round down to an integer. The Bartlett weight $1-k/(L+1)$ decreases with the lag, so with 100 observations the maximum lag is four and the weight falls from 0.8 at lag one to 0.2 at lag four. We divide the result by $n$ and take the square root to obtain the standard error of $\bar d$ \cite{newey-west-1987}.
+We estimate this standard error with the Newey--West method, which accounts for correlation between loss differences over time \cite{newey-west-1987}. For example, if the second model performs particularly well during a volatile period, its advantage may stay above average for several bars in a row. Treating those bars as independent can understate the standard error. To account for this \emph{autocorrelation}, the method compares pairs of loss differences $k$ observations apart, where $k$ is the \emph{lag}.
+
+For each pair, the product $(d_i-\bar d)(d_{i-k}-\bar d)$ is positive when both differences lie on the same side of the mean and negative when they lie on opposite sides. Summing the products at lag $k$ and dividing by $n$ gives the \emph{autocovariance} $\hat\gamma_k$. At lag zero, each difference is paired with itself, giving the variance $\hat\gamma_0$.
+
+We give nearby observations greater weight using the Bartlett weights $1-k/(L+1)$. We obtain the maximum lag $L=\lfloor4(n/100)^{2/9}\rfloor$ by rounding down to an integer. With 100 observations, for example, we use four lags with weights 0.8, 0.6, 0.4 and 0.2. Combining these terms gives the standard error and the Diebold--Mariano statistic
 \[
   \widehat{\operatorname{SE}}(\bar d)
   =\sqrt{\frac{\hat\gamma_0+2\sum_{k=1}^{L}\bigl(1-k/(L+1)\bigr)\hat\gamma_k}{n}},
   \qquad \mathrm{DM}=\frac{\bar d}{\widehat{\operatorname{SE}}(\bar d)}.
 \]
-The statistic measures how far the mean lies from zero in units of its estimated standard error. Under the null hypothesis, the two-sided $p$-value uses the Normal approximation to estimate the probability of a statistic at least that far from zero in either direction. If the second model's mean loss is 0.20~bp lower and the standard error is 0.08~bp, then $\mathrm{DM}=0.20/0.08=2.5$ and the raw $p$-value is about 0.012.
+With a standard error of 0.08~bp, the mean difference lies $0.20/0.08=2.5$ standard errors above zero. Under the null hypothesis, we use the standard Normal distribution to estimate the probability of a statistic at least this far from zero in either direction. Since the two-sided $p$-value is $0.0124<0.05$, this comparison alone provides evidence that the second model has lower expected quantile loss.
 
-\subsubsection{Interpreting statistical evidence} \label{sec:statistical-evidence}
+\subsubsection{Holm adjustment for multiple comparisons} \label{sec:statistical-evidence}
 
-The example distinguishes the size of a gap from the evidence for it. The same 0.20~bp gap would give a smaller test statistic and a larger $p$-value on a stock with a larger standard error.
+The preceding example considers one pair of models, but four models give six pairwise comparisons in each dataset. Suppose all four models have equal expected quantile loss. If the six tests were independent, each with a 5\% chance of a false rejection, the probability of avoiding a false rejection in all six would be $0.95^6$. The chance of at least one false rejection would therefore be $1-0.95^6\approx26.5\%$. Our comparisons share models and returns, so we use Holm's procedure, which limits this risk to 5\% without assuming independence \cite{holm-1979}.
 
-Four models give six pooled tests per dataset, so we use Holm's procedure to keep the chance of any false rejection in the group at or below 5\%. Holm sorts the raw $p$-values from smallest to largest and compares each with 0.05 divided by the number of tests left. Suppose the smallest is 0.006 and the next is the 0.012 from the example above. The first is below $0.05/6\approx0.0083$ and the second exceeds $0.05/5=0.010$, so the procedure stops after rejecting only the first hypothesis. The adjusted $p$-values give the same decisions at a single cutoff of 0.05 \cite{holm-1979}.
+Holm's rule starts with the smallest raw $p$-value and divides 0.05 by the number of comparisons remaining. Suppose the two smallest values are 0.006 and 0.0124. Since $0.006<0.05/6\approx0.0083$, we reject the first hypothesis. Five comparisons remain, but $0.0124>0.05/5=0.010$. At this point the rule stops rejecting hypotheses. Only the first comparison reaches significance.
 
-For the stock-level Diebold--Mariano tests, we apply Holm's procedure across the stocks within each dataset and model pair. The stock-level Kupiec and Christoffersen tests use the 5\% cutoff on their raw $p$-values.
+To make the results easier to interpret, we report Holm-adjusted $p$-values for all six comparisons in Table~\ref{tab:diebold-mariano}. This lets us use the same 5\% cutoff for every comparison and gives the same decisions as the rule above.
 
-To show how precisely we can estimate the loss gap between Realized-CAViaR and GARCH-$t$ over the full B3 session, we construct a 95\% confidence interval for the loss gap with a \emph{block bootstrap}. We keep each day's stocks and bars together and draw blocks of five consecutive sessions to retain some dependence between trading days. A block wraps to the first session if it crosses the end of the data. In each of 10,000 resamples, we draw blocks with replacement, so the same block can appear again, and take only as many sessions from the final block as needed to match the original number of sessions. The draws use a fixed random seed.
+The calculation also explains why the rule stops. In ascending order of the raw $p$-values, we multiply each by the number of comparisons remaining. Each adjusted value is the largest product so far, capped at one. In our example, the first two adjusted values are $6\times0.006=0.036$ and $5\times0.0124=0.062$. All four remaining adjusted values must be at least 0.062, so none can fall below 0.05.
 
-Within each resample, we subtract the GARCH-$t$ loss from the Realized-CAViaR loss and average the differences across all scored stock and bar pairs. Each pair carries equal weight, so a target time with more scored stocks contributes more to this estimate than a time with fewer. The pooled Diebold--Mariano test gives those times equal weight. The 2.5th and 97.5th percentiles of the resampled means give the interval bounds.
+Among the forecast scoring tests, we apply Holm's adjustment only to the Diebold--Mariano comparisons. The Kupiec and Christoffersen tests assess coverage separately for each model and stock, so we can use the raw $p$-values and the 5\% cutoff to control the risk of a false rejection for each individual test.
 
-For cost and feed resilience, we also use 10,000 paired bootstrap draws. Each draw uses the same runs or sessions for both models, so the gap reflects a comparison under the same conditions. The percentiles above give an individual 95\% interval for each gap. To test whether the gap could arise under a null hypothesis of zero difference, we shift the resampled gaps by subtracting the observed gap from each one. We count how many shifted gaps are at least as large in absolute value as the observed gap. For a count of $k$, the two-sided $p$-value is $(k+1)/10{,}001$. We apply Holm's procedure to the six model pairs for each measure, separately for each dataset and fault scenario in the feed tests.
+\subsection{Computational cost and the effects of feed faults} \label{sec:cost-and-feed}
 
-\subsection{Validation and measurement} \label{sec:validation}
+The preceding tests address the first of our three objectives by comparing forecast accuracy on bars for which all four models issued forecasts. To assess computational cost, we measured the time and memory each model required to produce those forecasts, and to assess resilience to feed faults, we examined how errors and interruptions in the feed affected both VaR and forecast availability.
 
-Before comparing models, we checked the calculations that turn prices into forecasts and scores. Automated tests cover returns, model inputs, missing data, quantile loss, coverage at session boundaries, and replay output. The screening tests distinguish three cases. The filter should reject an isolated bad price, confirm a lasting move in one stock at the next close, and accept a move shared by several stocks immediately.
+\needspace{8\baselineskip}
+\subsubsection{Daily fitting and intraday update costs} \label{sec:cost-measurement}
 
-For Realized-CAViaR, we first verified that the selected fit did at least as well on the training data as a constant forecast equal to the empirical 1\% quantile. For an independent check of the fitted loss, we used SciPy to solve a simpler version of the same problem. Fixing $\beta_1$, the weight on the previous threshold, makes each forecast a linear combination of the other three coefficients plus a known contribution from the initial quantile. This allows SciPy to minimize quantile loss by linear programming. With the same initial quantile and coefficient bounds as in C++, we repeated the calculation at six preset values of $\beta_1$ and at the C++ estimate. The lowest of the seven losses served as the reference.
+The engine fits each model once before the market opens and updates its forecast at each bar. To measure these costs separately and account for variation across runs, we ran the engine 41 times on XPET3, one of the simulated stocks. For these runs, we used a build with optimizations enabled on one logical CPU of an Intel Core i5-10500H under Linux.
 
-To check whether future prices could alter earlier forecasts (NF1), we replayed XPET3 with jump screening enabled. We chose three cutoffs in 2026, at 12:00 on June 9, 17:00 on July 16, and 10:15 on August 24. For each cutoff, a script modified two copies of the archive. In one, it shifted subsequent log prices by a random walk with a per-bar standard deviation of 0.5\%. In the other, it removed all subsequent prices.
+The first 40 of XPET3's 150 sessions formed the initial training window. Before each of the remaining 110 sessions, we timed how long the engine took to estimate each model's parameters. The time for EWMA-$t$ included estimation of both the decay coefficient and the tail parameter. We excluded the time spent preparing the return history and time-of-day profile for all four models, as well as the four-bar inputs for Realized-CAViaR.
 
-For both copies, the script checked that forecasts already issued, fits already in effect, and scores for bars already closed agreed with the original run through the cutoff. To verify that the perturbation had an effect, it also required the shifted prices to change at least one later forecast.
+To measure the size of the state each model retains between forecasts, we counted the bytes needed to store its fitted parameters, current variance or quantile and time-of-day profile. We excluded input data and memory allocation overhead.
 
-With prices and settings held constant, we tested repeatability (NF2) by comparing all output CSVs across three runs, excluding timing and throughput fields.
+At each bar, the engine updates this state, applies the time-of-day adjustment and calculates the return quantile and monetary VaR. We timed these steps by processing the same sequence of inputs repeatedly until we reached 2,000,000 updates per model. We excluded input preparation, forecast scoring and file operations.
 
-To assess how much of the replay a developer would need to change to add a model (NF6), we counted the native files outside the model implementations that store model-specific state or call fitting or update routines (Section~\ref{sec:extensibility}).
+In each run, we tested the models in random order and gave each an untimed pass through the inputs to warm up. Since reading the clock could take as long as a single update, we timed 1,000 updates together. This gave us 2,000 batches per model in each run.
 
-\subsubsection{Measuring computational cost} \label{sec:cost-measurement}
+Dividing the elapsed time for each batch by 1,000 gives its mean time per update. For example, a batch that takes 14~microseconds averages 14~ns per update. Since all batches contain the same number of updates, averaging their means gives the mean update time for the run. For daily fitting, we took the median of the 110 fit times in each run.
 
-The forecast benchmark starts with prepared inputs. Each step updates the model state, calculates the return quantile, and converts it to monetary VaR, including any return scaling and variance updates needed after gaps. The EWMA variants share variance updates in the replay and are timed separately here. Price loading and screening, feature preparation, scoring, writing outputs, and daily fitting fall outside this timing.
+We summarized both measures for each model by their medians across runs. With 41 runs, an odd number, the median is the 21st value when the times are ordered from shortest to longest. Suppose the median of the 41 mean update times is 24~ns for model~A and 20~ns for model~B. The estimated difference is then $24-20=4$~ns per update. How much might that difference change if we were to use a different sample of runs?
 
-The benchmark starts from each model's final replay state and cycles through prepared inputs, using the final time-of-day profile. After an untimed warm-up, a monotonic clock times 2,000,000 forecast steps per model in batches of 1,000. We divide each batch time by 1,000 to obtain its mean time per step. The 95th percentile is the time per step that only the slowest 5\% of batches exceed on average. To prevent the compiler from discarding the calculations, the benchmark sums VaR values during each batch and adds the sum to a \texttt{volatile} variable after the timer stops.
+\needspace{3\baselineskip}
+We used a \emph{paired bootstrap} to answer this question. For each sample, we draw 41 run numbers at random from 1 to 41, allowing repeats. Using the same 41 draws for both models, we calculate a new median for each and subtract model~B's median from model~A's. If the new medians are 23~ns and 20~ns, this sample gives a difference of 3~ns. Repeating the procedure 10,000 times gives us 10,000 estimates of how much longer model~A takes per update than model~B. The 2.5th and 97.5th percentiles of these estimates give a 95\% confidence interval for the difference. If those percentiles are 1~ns and 7~ns, we estimate with 95\% confidence that model~A takes between 1 and 7~ns longer per update than model~B.
 
-We timed 41 separate XPET3 runs of the Release build on one logical CPU of an Intel Core i5-10500H under Linux. We randomized the order of the four update benchmarks in each run to reduce order effects. For the paired bootstrap (Section~\ref{sec:statistical-evidence}), we resampled whole runs for update times and five-session blocks for daily fits, using the same dates in all runs. Each resample retained all four models and reproduced the summary calculations in Table~\ref{tab:cost}.
+The interval excludes zero, but it describes only one of the six model pairs. To control the risk of a false rejection across all six comparisons, we used the same bootstrap estimates to calculate a two-sided $p$-value for each pair and applied Holm's adjustment (Section~\ref{sec:statistical-evidence}).
 
-We measure daily fitting time separately. The timers exclude construction of the shared return history and four-bar features. For EWMA-$t$, the reported time includes both the shared EWMA fit and the additional tail fit. The engine estimates the time-of-day profile outside these timers. We include that profile in each model's state size, which counts the numeric values the model needs to retain between forecasts.
+Under the null hypothesis of equal update times, the difference is zero. Our estimate lies 4~ns above zero. For a two-sided test, we count bootstrap estimates at least 4~ns from our estimate of 4~ns, namely those at or below 0~ns or at or above 8~ns. If $k$ of the 10,000 estimates meet this condition, the two-sided $p$-value is $(k+1)/10{,}001$. For instance, 79 such estimates give a raw $p$-value of approximately 0.008.
 
-\subsubsection{Measuring the effect of feed faults} \label{sec:fault-measurement}
+For daily fitting, we resampled trading sessions to see how the choice of dates affected the comparison. Since consecutive fits share 39 of their 40 training sessions, we preserved some of that dependence by drawing 22 blocks of five consecutive sessions at random with replacement, giving 110 sessions per sample.
 
-To compare the models under identical disruptions, we first generated one degraded copy of each archive and replayed it for all four models. We call this the fixed fault scenario. In each archive, we removed rows with probability 0.4\%, duplicated retained rows with probability 0.3\%, and swapped rows 15 positions apart with probability 0.2\% per eligible position. We also froze one stock's price for ten bars and distorted three other stocks' closing prices by $+7\%$, $-7\%$, and $+10\%$, respectively, for one bar each.
+We recalculated the median fitting time within each run and then the median across runs. As with intraday updates, we used 10,000 samples to construct 95\% confidence intervals and test for equal fitting times. We applied Holm's adjustment separately to the six tests for each measure.
 
-To reproduce the simulator's scripted faults on B3, we kept the same times of day and mapped each event to the nearest equivalent point in the shorter archive. An event on day $d$ of the simulation occurred on day $\mathrm{round}(86d/149)$ of the B3 replay, counting from zero. Both archives therefore contain the same number of scripted faults, although the B3 sample spans fewer sessions. The random row changes use separate reproducible draws.
+\subsubsection{Changes in VaR and forecast availability under feed faults} \label{sec:fault-measurement}
 
-We then tested the nine faults in Table~\ref{tab:fault-scenarios} on each dataset, first separately and then together (\emph{combined faults}).
+For each dataset, we compared forecasts from the reference feed with those from degraded copies of the same archive. In each scenario, all four models faced the same disruptions. The \emph{fixed fault} scenario provided a common benchmark for each dataset. We then tested the nine faults in Table~\ref{tab:fault-scenarios} individually to isolate their effects and together to measure their combined impact.
 
-We kept model settings and screening rules fixed across feeds. Since each replay uses its own prices for both fitting and updates, a fault can change a forecast immediately and influence later forecasts when the affected session enters the training window. The loader assigns rows to bars by market timestamp, so a row that appears late in the archive can still reach its original bar. Testing whether it would have arrived before a live forecast deadline requires arrival times.
+In the fixed scenario, we removed rows with probability 0.4\% and duplicated retained rows with probability 0.3\%. Where a row existed 15 positions ahead, we swapped the two rows with probability 0.2\%. We also froze one stock's price for ten bars and distorted three other stocks' closing prices by $+7\%$, $-7\%$ and $+10\%$, respectively, for one bar each.
+
+The simulation spans 150 sessions and B3 spans 87. To place the scripted faults at comparable points in both archives, we kept the time of day and mapped simulated day $d$ to B3 day $\mathrm{round}(86d/149)$, counting from zero. The random row changes used separate reproducible sequences.
+
+Model settings and screening rules stayed fixed. Each replay used its own prices, so an error could affect both the next forecast and later fits. Since the loader assigns rows to bars by market timestamp, a delayed row can still enter its original bar. Assessing whether it would have missed a live forecast deadline requires arrival times.
 
 \begin{table}[htbp]
 \centering
@@ -1103,7 +1145,7 @@ We kept model settings and screening rules fixed across feeds. Since each replay
 \small
 \begin{tabular}{@{}l>{\raggedright\arraybackslash}p{0.46\textwidth}rr@{}}
 \toprule
- & & \multicolumn{2}{c}{Dose} \\
+ & & \multicolumn{2}{c}{Injection level} \\
 \cmidrule(l){3-4}
 Fault & Change to the archive & Alone & Combined \\
 \midrule
@@ -1118,17 +1160,23 @@ Out-of-order rows & A row moved after rows of a later bar & about 0.6\% & about 
 Delayed rows & A row moved 2--4 bars later, within the session & 0.5\% & 0.2\% \\
 \bottomrule
 \end{tabular}
-\legend{Source: fault injection settings used in the replay. The Alone column gives the dose for each individual fault. The Combined column gives the dose when all nine faults occur in the same archive. Percentages refer to the share of archive rows affected. The last four faults occur at lower doses in the combined scenario.}
+\legend{Source: fault injection settings used in the replay. The Alone column describes each fault in isolation. The Combined column gives the settings when all nine occur together. Percentages indicate target or approximate shares of rows, since the realized counts depend on random selection and row eligibility.}
 \end{table}
 
 \needspace{6\baselineskip}
-The script matches forecasts by model, stock, and interval. A pair counts as affected if VaR changes by more than 5\% from a positive reference value, as in a rise from BRL~100 to BRL~106. We score both forecasts against the reference return when available. The file \texttt{availability.csv} identifies holds and missing inputs.
+We matched forecasts for the same model, stock and interval across the two feeds. A pair counted as affected if VaR changed by more than 5\% relative to a positive reference value, for example from BRL~100 to BRL~106. Whenever the reference return was available, we scored both forecasts against it so that the outcome stayed the same even if the fault changed the recorded price.
 
-The two benchmarks treat a forecast issued on only one feed differently. For fixed faults, each such forecast counts once in the total and once in the affected count. We compare the resulting share with the 1\% limit. For combined faults, the 10\% limit applies only to pairs with positive reference VaR, and we report unpaired forecasts separately. The individual fault tests use this second rule without a benchmark.
+Suppose we matched 100 forecast pairs with positive reference VaR and found that six differed by more than 5\%. On four other bars, the model issued a forecast only on the reference feed. Whether those four bars enter the affected share depends on the question each benchmark asks (NF4).
 
-For both benchmarks, we resample five-session blocks with all stocks and models together. From the pooled counts in each draw, we compute the affected share and the percentage of reference forecasts withheld on the degraded feed. The intervals capture variation across sessions with fault locations held fixed.
+The fixed fault benchmark counts changes in availability as well as changes in VaR. A forecast issued on either feed alone therefore adds one to both the affected count and the total. In our example, the affected share is $(6+4)/(100+4)\approx9.62\%$, above the 1\% limit.
 
-For genuine shocks, the concern is how soon a screened forecast reflects the price change. For each simulated shock (NF5), we measure the wait for each model's first screened forecast. We then divide its VaR by the unscreened VaR for the same interval. A ratio of one means the two forecasts agree at that time, even if screening delayed the first forecast. For Realized-CAViaR, we compare this ratio with the 0.95 benchmark.
+The combined fault benchmark asks how often VaR changed when both forecasts were available. The affected share is then $6/100=6\%$, below the 10\% limit. We report unpaired forecasts separately. The individual fault tests use the same calculation without a pass threshold. The two benchmark percentages therefore answer different questions even for identical forecasts.
+
+As in the comparison of daily fitting times, we resampled five-session blocks for both feed benchmarks (Section~\ref{sec:cost-measurement}), keeping all stocks and models together to preserve shared disruptions. We computed the affected share from the pooled counts in each sample. The withheld share is the fraction of reference forecasts for which the model issued no forecast on the degraded feed. The intervals reflect variation across sessions with fault locations fixed. We applied Holm's adjustment to the six pairs for each measure, dataset and scenario.
+
+A filter that screens out bad prices can also delay a model's response to a genuine price movement. To check for this delay (NF5), we replayed the simulated market crash on XPET3 and the earnings shock on XVAR3 with screening enabled and disabled. For each model, we measured the time from the shock to the first forecast issued with screening enabled. We then divided that forecast's VaR by the unscreened VaR for the same interval.
+
+For example, a screened VaR of BRL~950 and an unscreened VaR of BRL~1,000 give a ratio of 0.95, the benchmark for Realized-CAViaR. A model could meet this benchmark even if it withheld its forecast at the shock and issued the next one 15 minutes later. We therefore report the delay alongside the ratio.
 
 \section{Results and discussion}
 \label{sec:resultados}
@@ -1176,7 +1224,7 @@ B3 & EWMA-Normal & 2.02\% & 1.3240 & 0 & 14 & 12 \\
    & Realized-CAViaR & 1.78\% & 1.3108 & 4 & 9 & 7 \\
 \bottomrule
 \end{tabular}
-\legend{Source: matched comparison using the scoring methods in Section~\ref{sec:scoring}. Exception rates pool all scored intervals across stocks, while mean losses give each stock equal weight. Lowest loss counts the stocks on which each model had the lowest mean loss. The Kupiec and Cond. cov. (Christoffersen conditional coverage) columns count the stocks on which the test rejected the model at the 5\% level.}
+\legend{Source: matched comparison using the scoring methods in Section~\ref{sec:scoring}. Exception rates pool all scored intervals across stocks, while mean losses give each stock equal weight. Lowest loss counts the stocks on which each model had the lowest mean loss. The Kupiec and Cond. cov. (adapted Christoffersen conditional coverage) columns count the stocks on which the test rejected the model at the 5\% level.}
 \end{table}
 
 \begin{figure}[H]
@@ -1194,8 +1242,6 @@ On simulated stocks, Realized-CAViaR came closer to the 1\% target than either E
 On B3, GARCH-$t$ had the lowest mean loss on 11 of 15 stocks and Realized-CAViaR on the other four. Across stocks, mean loss exceeded that of GARCH-$t$ by 4.5\% for EWMA-$t$, 5.6\% for Realized-CAViaR, and 6.6\% for EWMA-Normal. The pooled Diebold--Mariano tests favored GARCH-$t$ in all three comparisons. None of the differences among the other models reached significance at 5\% after Holm adjustment (Table~\ref{tab:diebold-mariano}, Sections~\ref{sec:diebold-mariano} and~\ref{sec:statistical-evidence}).
 
 On the simulated dataset, Realized-CAViaR had significantly higher loss than GARCH-$t$ and EWMA-$t$. Its mean loss exceeded that of GARCH-$t$ by 2.6\%. Among the volatility models, none of the three comparisons reached significance. GARCH-$t$ had the lowest observed loss on 8 of 15 stocks, but the average gaps relative to GARCH-$t$ were just 0.4\% for EWMA-$t$ and 1.6\% for EWMA-Normal. In both datasets, most stock-level tests were inconclusive, so the pooled results give stronger evidence about average performance than about the choice for any one stock.
-
-The weighting of observations explains a small difference between the B3 estimates. Table~\ref{tab:accuracy} weights stocks equally. The pooled tests weight target times equally, giving a gap of 0.072~bp between Realized-CAViaR and GARCH-$t$ (Table~\ref{tab:diebold-mariano}). Giving each scored stock and bar pair equal weight puts Realized-CAViaR's loss 0.069~bp higher, with a 95\% block-bootstrap confidence interval of 0.024 to 0.133~bp (Section~\ref{sec:statistical-evidence}).
 
 \begin{table}[htbp]
 \centering
@@ -1222,7 +1268,9 @@ EWMA-$t$ vs.\ GARCH-$t$ & 0.006 & 0.700 & 0.055 & \textbf{0.001} \\
 
 \subsubsection{Performance in the opening hour}
 
-On B3, all four models recorded fewer exceptions per scored interval in the first hour than during the rest of the session (Figure~\ref{fig:hourly-exceptions}). The opening-hour rates ranged from 0.93\% for GARCH-$t$ to 1.46\% for Realized-CAViaR. After 11:00, the rates for these two models rose to 1.45\% and 1.83\%, respectively. In the simulation, both models recorded more frequent exceptions in the first hour, with rates of 1.48\% for GARCH-$t$ and 1.53\% for Realized-CAViaR.
+To compare exception rates across the trading day, we grouped the matched bars across stocks by their starting hour (Figure~\ref{fig:hourly-exceptions}). The four bars starting at 10:00, 10:15, 10:30 and 10:45 form the \emph{opening hour}.
+
+On B3, all four models recorded fewer exceptions per scored interval in the opening hour than during the rest of the session. The opening-hour rates ranged from 0.93\% for GARCH-$t$ to 1.46\% for Realized-CAViaR. After 11:00, the rates for these two models rose to 1.45\% and 1.83\%, respectively. In the simulation, both models recorded more frequent exceptions in the first hour, with rates of 1.48\% for GARCH-$t$ and 1.53\% for Realized-CAViaR.
 
 \begin{figure}[H]
 \centering
@@ -1234,7 +1282,7 @@ On B3, all four models recorded fewer exceptions per scored interval in the firs
 
 All four models apply the opening slot's time-of-day factor to the first forecast (Section~\ref{sec:seasonality}). The volatility models start with the final variance forecast from the training window. Realized-CAViaR updates its fitted quantile using the absolute net return and realized volatility from the previous session's final four bars. As each new bar closes, it replaces one of those bars in the four-bar window. By 11:00, all four bars come from the current session.
 
-To isolate the contribution of the opening hour to the observed loss gap, we gave each scored stock and bar pair equal weight and repeated the comparison without that hour. On B3, the gap between Realized-CAViaR and GARCH-$t$ changed little, from 0.069~bp for the full session to 0.068~bp for forecasts issued from 11:00 onward. GARCH-$t$ still had the lowest mean loss after 11:00 in both datasets (1.133~bp on B3 and 1.218~bp on the simulated dataset). The significance tests in Table~\ref{tab:diebold-mariano} cover the full session.
+To check whether the opening hour determined the ranking, we compared mean quantile loss across all scored intervals from 11:00 onward. GARCH-$t$ still had the lowest loss in both datasets (1.133~bp on B3 and 1.218~bp in the simulation). The significance tests in Table~\ref{tab:diebold-mariano} cover the full session.
 
 \subsection{Computational cost} \label{sec:computational-cost}
 
@@ -1280,11 +1328,17 @@ The 28 time-of-day factors account for 224 bytes of each model's state. Realized
 
 \subsection{Correctness and reproducibility} \label{sec:correctness-and-reproducibility}
 
-The clean build passed all seven automated checks (NF7, Section~\ref{sec:validation}). The independent Realized-CAViaR check used three samples of 900 simulated observations at the 5\% quantile. For each seed (7, 42, and 123), the C++ mean loss agreed within one part in a million with the lowest reference loss over the tested persistence values. The test allows the C++ loss to exceed the reference by up to 2\% plus $10^{-10}$ in absolute loss, or to fall below it by at most $10^{-10}$ for numerical error.
+The clean build passed all seven automated checks (NF7). The tests cover the calculations from prices to forecasts and scores, including missing observations, session boundaries and the screening decisions described in Section~\ref{sec:feed-controls}. They also verify that Realized-CAViaR's training loss is no higher than that of a constant forecast at the empirical 1\% quantile.
 
-At all three XPET3 cutoffs, the forecasts, fits, and scores checked for NF1 matched the original run across both modified feeds. Depending on the cutoff, this covered 3,060 to 9,076 of the 12,316 forecasts and 112 to 328 of the 440 daily fits. Shifting later prices changed nearly all subsequent forecasts, including 6,152 of 6,156 after the second cutoff.
+We independently checked the Realized-CAViaR optimizer on three simulated samples of 900 observations each (seeds 7, 42 and 123). This check used the 5\% quantile, while the main experiment used the 1\% quantile. Fixing the weight $\beta_1$ on the previous threshold makes each forecast linear in the remaining coefficients apart from a known contribution from the initial quantile. Using the same initial quantile and coefficient bounds as in C++, we minimized the loss by linear programming in SciPy for six preset weights and the weight selected by the engine.
 
-When we repeated the replay with identical inputs (NF2), all 37,492 rows in the nine XPET3 output CSVs matched across three runs after excluding timing and throughput fields. Together, the two checks show that the replay reproduced its forecasts on identical inputs and that later prices did not affect earlier results at the tested cutoffs. Rerunning the comparison and feed-fault scripts on the versioned data also reproduced the accuracy figures and fault counts reported here.
+For all three samples, the C++ mean loss agreed within one part in a million with the lowest of the seven reference losses. The test permits an excess of up to 2\% plus $10^{-10}$ in absolute loss, or a shortfall of at most $10^{-10}$ for numerical error. This comparison cannot rule out a better fit at an untested weight.
+
+To check whether later prices influenced earlier forecasts (NF1), we replayed XPET3 with screening enabled and compared the outputs at three points in 2026. We chose noon on June 9, 17:00 on July 16 and 10:15 on August 24. At each cutoff we removed the subsequent prices from one copy of the archive and added a random walk to each stock's subsequent log prices in another, with a standard deviation of 0.5\% per bar.
+
+At all three cutoffs, both copies reproduced the forecasts already issued, the fits in effect and the scores for bars that had closed. Depending on the cutoff, this covered 3,060 to 9,076 of the 12,316 forecasts and 112 to 328 of the 440 daily fits. Shifting later prices changed nearly all subsequent forecasts, including 6,152 of 6,156 after the second cutoff.
+
+When we repeated the replay with identical inputs (NF2), all 37,492 rows in the nine XPET3 output CSVs matched across three runs after excluding timing and throughput fields. Rerunning the comparison and feed-fault scripts on the versioned data also reproduced the accuracy figures and fault counts reported here.
 
 \needspace{13\baselineskip}
 \subsection{Robustness to degraded inputs} \label{sec:robustness}
@@ -1381,7 +1435,7 @@ The isolated $-9\%$ earnings shock on XVAR3 at 13:15 on August 21, 2026, require
 \caption{Forecast issuance and screened VaR at the two simulated shocks.}
 \label{fig:shock-response}
 \includegraphics[width=\linewidth]{media/shock-response.pdf}
-\legend{Source: XPET3 and XVAR3 shock-response replays described in Section~\ref{sec:validation}. All times are exchange-local.}
+\legend{Source: XPET3 and XVAR3 shock-response replays described in Section~\ref{sec:fault-measurement}. All times are exchange-local.}
 \end{figure}
 
 The distinction between availability and responsiveness is clearest at 13:15 on XVAR3. A count of issued forecasts would register the missing Realized-CAViaR forecast but give no indication of how little of the shock the volatility models had incorporated into VaR.
@@ -1389,7 +1443,7 @@ The distinction between availability and responsiveness is clearest at 13:15 on 
 \needspace{12\baselineskip}
 \subsection{Extensibility} \label{sec:extensibility}
 
-Only two native files outside the model implementations store model-specific state or call the fitting and update routines, meeting the limit in NF6 (Section~\ref{sec:validation}).
+Only two native files outside the model implementations store model-specific state or call the fitting and update routines, meeting the limit in NF6.
 
 The header \texttt{replay.hpp} defines the records for the four models' outputs and the coefficients, status, and timing of each fit. The source file \texttt{replay.cpp} holds the model states and calls the fitting and update routines within the forecast loop (Figure~\ref{fig:arquitetura-modulos}). The files that load and screen prices and prepare inputs neither store model state nor call these routines.
 
@@ -1431,7 +1485,7 @@ F5. Compare forecast accuracy & All models share 46,125 simulated and 19,461 B3 
 F6. Forecast under degraded inputs & Screening held the XVAR3 shock for confirmation and accepted the XPET3 crash immediately. Only Realized-CAViaR withheld forecasts under faults (Section~\ref{sec:robustness}). & Met \\
 \bottomrule
 \end{tabular}
-\legend{Source: replay design and automated checks (Sections~\ref{sec:design-implementation} and~\ref{sec:validation}).}
+\legend{Source: replay design and automated checks (Sections~\ref{sec:design-implementation} and~\ref{sec:correctness-and-reproducibility}).}
 \end{table}
 
 \begin{table}[!htbp]
@@ -1477,18 +1531,16 @@ Even with screening disabled, the replay would still use the closing times recor
 
 GARCH-$t$ had the lowest mean quantile loss in both datasets when forecasting 99\% Value at Risk (VaR) over 15 minutes for a long position in a single stock. The evidence for its advantage was stronger on the 15 stocks traded on B3 than on the 15 simulated stocks.
 
-On B3, the paired Diebold--Mariano tests favored GARCH-$t$ over each of the other models (adjusted $p<0.013$). Realized-CAViaR's mean loss exceeded that of GARCH-$t$ by 0.069~bp, with a 95\% block-bootstrap confidence interval of 0.024 to 0.133~bp. On the simulated dataset, Realized-CAViaR had significantly higher loss than GARCH-$t$ and EWMA-$t$ (Section~\ref{sec:forecast-accuracy}).
+On B3, the pooled Diebold--Mariano tests favored GARCH-$t$ over each of the other models. Its mean loss in these comparisons was 0.055~bp below that of EWMA-$t$, 0.072~bp below Realized-CAViaR, and 0.085~bp below EWMA-Normal (Holm-adjusted $p<0.013$ in all three comparisons). On the simulated dataset, Realized-CAViaR had significantly higher loss than GARCH-$t$ and EWMA-$t$ (Section~\ref{sec:forecast-accuracy}).
 
-Excluding the opening hour left GARCH-$t$ with the lowest pooled mean quantile loss in both datasets. On B3, its advantage over Realized-CAViaR changed by just 0.001~bp.
-
-All four models exceeded the 1\% exception target on B3. GARCH-$t$ came closest at 1.38\%, followed by EWMA-$t$ at 1.51\%, Realized-CAViaR at 1.78\%, and EWMA-Normal at 2.02\%. For GARCH-$t$, the Kupiec test rejected unconditional coverage on 2 of 15 stocks and Christoffersen's test rejected conditional coverage on one. The corresponding counts were 4 and 3 for EWMA-$t$, 9 and 7 for Realized-CAViaR, and 14 and 12 for EWMA-Normal. GARCH-$t$ thus had the fewest rejections on both tests, while EWMA-Normal underestimated risk across nearly the entire B3 sample.
+All four models exceeded the 1\% exception target on B3. GARCH-$t$ came closest at 1.38\%, followed by EWMA-$t$ at 1.51\%, Realized-CAViaR at 1.78\%, and EWMA-Normal at 2.02\%. For GARCH-$t$, the Kupiec test rejected unconditional coverage on 2 of 15 stocks and the adapted Christoffersen test rejected conditional coverage on one. The corresponding counts were 4 and 3 for EWMA-$t$, 9 and 7 for Realized-CAViaR, and 14 and 12 for EWMA-Normal. GARCH-$t$ thus had the fewest rejections on both tests, while EWMA-Normal underestimated risk across nearly the entire B3 sample.
 
 Feed faults affected a significantly larger share of forecasts for Realized-CAViaR than for any volatility model in both datasets and both fault scenarios. Among the volatility models, only the combined faults on B3 produced significant differences. GARCH-$t$ had the smallest affected share at 14.33\%, compared with 17.63\% for EWMA-Normal and 17.96\% for EWMA-$t$. All four models exceeded the stability limits of 1\% for fixed faults and 10\% for combined faults in both datasets.
 
 Under combined faults, the volatility models issued forecasts at every scheduled interval, while Realized-CAViaR withheld 1,249 forecasts on the simulated dataset (2.71\% of its reference forecasts) and 830 on B3 (4.26\%). In the simulated shock test, Realized-CAViaR waited one bar for confirmation of an isolated price drop, while the volatility models issued forecasts immediately. Their VaR estimates at the time of the shock reached only 13--14\% of the unscreened values (Section~\ref{sec:robustness}).
 
 \needspace{7\baselineskip}
-With inputs ready, Realized-CAViaR took 10.62~ns per forecast and GARCH-$t$ took 15.72~ns. Only the two EWMA models had update times that did not differ significantly (13.67~ns for EWMA-$t$ and 13.68~ns for EWMA-Normal). For daily fitting time, all six pairwise differences were significant. EWMA-Normal had the shortest median fitting time (0.079~ms), followed by EWMA-$t$ (0.188~ms) and GARCH-$t$ (1.108~ms). Realized-CAViaR, the fastest model to update, took the longest to fit (24.817~ms) (Section~\ref{sec:computational-cost}).
+With inputs ready, Realized-CAViaR took 10.62~ns per forecast, followed by EWMA-$t$ at 13.67~ns, EWMA-Normal at 13.68~ns, and GARCH-$t$ at 15.72~ns. Only the difference between the two EWMA models fell short of statistical significance. Median daily fitting times ranged from 0.079~ms for EWMA-Normal and 0.188~ms for EWMA-$t$ to 1.108~ms for GARCH-$t$ and 24.817~ms for Realized-CAViaR. All six differences in fitting time were significant (Section~\ref{sec:computational-cost}).
 
 Since our engine issues one forecast per stock every 15 minutes, differences of a few nanoseconds may appear to have little practical importance, but a trading strategy may face a much tighter deadline than its forecast horizon suggests. A strategy that uses VaR to check a risk limit before submitting an order must wait for the calculation to finish, and in high-frequency arbitrage even a few nanoseconds could matter. The order in which messages reach the exchange can determine who trades at a given price \cite{aquilina-2022}.
 
@@ -1503,11 +1555,11 @@ The project repository\footnote{\url{https://github.com/gustavoscardino/intraday
 \needspace{24\baselineskip}
 \section{Directions for further work}
 
-The model rankings may depend on the 15-minute horizon or the 40-session training window. Finer price data would allow a comparison of one-, five-, and 15-minute forecasts issued at common times with the training period held fixed. Repeating each comparison with shorter and longer training windows would show how the length of the price history affects accuracy and daily fitting time.
+The model rankings may depend on the forecast horizon and the length of the training window. Finer price data would allow comparisons across a range of horizons, for example one, five, and 15 minutes, with forecasts issued at common times and the training period held fixed. Repeating each comparison with shorter and longer training windows would show how the length of the price history affects accuracy and daily fitting time.
 
 Beyond forecast accuracy, future work could examine how long a trading strategy must wait for a forecast. Measuring the full interval from input validation to publication of VaR would capture delays outside the model update. Timing price screening and feature preparation separately would show how much of Realized-CAViaR's speed advantage remains once the engine has to construct its four-bar inputs.
 
-A hardware implementation could also reduce latency. Following the approach of \citeonline{kao-2022} in high-frequency trading, a field-programmable gate array (FPGA) could load the coefficients fitted before the open and perform the intraday calculations. Replaying identical price streams on the FPGA and the CPU would allow a comparison of forecast agreement, latency, and throughput, including the time spent transferring data to and from the device.
+High-frequency trading systems can use field-programmable gate arrays (FPGAs) to process market data and generate orders with low latency \cite{boutros-2017,kao-2022}. To assess whether similar hardware could reduce the time needed to produce a VaR forecast, a future study could load the coefficients fitted before the open onto an FPGA and replay the same price stream on both the FPGA and the CPU. The comparison would measure forecast agreement, latency, and throughput, including the time spent transferring data to and from the device.
 
 % --------------------------------------------------------------------------
 % Post-textual elements

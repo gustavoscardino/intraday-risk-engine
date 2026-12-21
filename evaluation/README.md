@@ -86,7 +86,6 @@ Identical zero withholding rates give a constant zero gap and p = 1.
 | `summary.csv` | per dataset and model: exceptions pooled over the stocks, Kupiec / CC rejections, mean pinball, stocks with the lowest loss, latency, state size |
 | `by_stock.csv` | the backtest of every stock and model |
 | `by_period.csv` | issued and scored counts, exceptions, and pooled pinball loss by session period and replay rule |
-| `primary_comparison.csv` | B3 paired CAViaR minus GARCH-t loss with a five-session block-bootstrap interval |
 | `shock_response.csv` | issuance and timing of the first screened forecast and recovery on scripted shocks |
 | `by_hour.csv` | exceptions per hour of the target start, pooled over the stocks |
 | `diebold_mariano.csv` | every pair of models, per stock and pooled: mean pinball-loss difference, DM statistic, p-value and Holm-adjusted p-value |

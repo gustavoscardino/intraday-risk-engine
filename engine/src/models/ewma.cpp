@@ -2,7 +2,6 @@
 
 #include <algorithm>
 #include <cmath>
-#include "risk/optimize.hpp"
 #include <limits>
 
 namespace risk::ewma {
@@ -24,7 +23,8 @@ double initial_variance(const std::vector<double>& returns) {
     return count ? std::max(squares / static_cast<double>(count), 1e-14) : 1e-14;
 }
 
-double estimate_lambda(const std::vector<double>& returns, std::size_t burn, double seed) {
+math::BrentResult estimate_lambda(const std::vector<double>& returns, std::size_t burn, double seed,
+                                  int max_iterations) {
     auto loss = [&](double lambda) {
         if (!(std::isfinite(seed) && seed > 0.0))
             return 0.0;
@@ -38,7 +38,7 @@ double estimate_lambda(const std::vector<double>& returns, std::size_t burn, dou
         }
         return total;
     };
-    return math::brent_minimize(loss, 0.80, 0.999, 1e-7, true);
+    return math::brent_minimize(loss, 0.80, 0.999, 1e-7, max_iterations, true);
 }
 
 namespace {

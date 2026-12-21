@@ -248,6 +248,8 @@ std::string run(const std::string& dataset, const std::string& ticker, int windo
             const auto& p = c.caviar.params;
             j.open('{').key("t").integer(c.effective_time).key("status").str(c.status[0]);
             j.key("caviar").open('[').num(p.beta0).num(p.beta1).num(p.beta2).num(p.beta3).close(']');
+            j.key("ewma_normal_status").str(c.status[risk::model::EwmaNormal]);
+            j.key("ewma_t_status").str(c.status[risk::model::EwmaT]);
             j.key("lambda").num(c.ewma_lambda).key("nu_ewma").num(c.ewma_nu);
             j.key("garch")
                 .open('[')

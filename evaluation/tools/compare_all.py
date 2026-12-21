@@ -6,7 +6,6 @@ import itertools
 import math
 import os
 import platform
-import random
 import statistics
 import subprocess
 from collections import defaultdict
@@ -86,28 +85,6 @@ def loss(error, tau):
     return error * (tau - (error < 0))
 
 
-def bootstrap_indices(n, draws, width):
-    """Circular blocks in observation order, with the last block truncated to length n."""
-    if min(n, draws, width) < 1:
-        raise ValueError("bootstrap requires observations, draws and a positive block width")
-    rng = random.Random(2026)
-    for _ in range(draws):
-        indices = []
-        while len(indices) < n:
-            start = rng.randrange(n)
-            indices.extend((start + j) % n for j in range(min(width, n - len(indices))))
-        yield indices
-
-
-def session_bootstrap(blocks, draws=10000, width=5):
-    """Circular moving-block bootstrap of session totals. Stocks and bars stay together."""
-    sims = []
-    for indices in bootstrap_indices(len(blocks), draws, width):
-        sims.append(sum(blocks[i][0] for i in indices) / sum(blocks[i][1] for i in indices))
-    sims.sort()
-    return sims[int(draws * 0.025)], sims[int(draws * 0.975)]
-
-
 def run_stock(binary, dataset, ticker, confidence, raw_root):
     output = raw_root / dataset / ticker
     reference = output.with_name(ticker + "-session-only")
@@ -135,7 +112,6 @@ def collect_results(runs, tau):
     by_stock, by_hour, losses, latency = [], defaultdict(lambda: [0, 0]), {}, defaultdict(list)
     period_errors = defaultdict(list)
     period_issuance = defaultdict(lambda: [0, 0])
-    primary_daily = defaultdict(lambda: [0, 0])
     for ds, ticker, out, reference_dir in runs:
         summaries = read_csv(out / "backtest_summary.csv")
         for r in summaries:
@@ -171,11 +147,6 @@ def collect_results(runs, tau):
                 count = period_issuance[ds, period, row["model"]]
                 count[0] += 1
                 count[1] += row["status"] == "issued"
-        if ds == "b3_real":
-            for t in common:
-                day = primary_daily[t // 86400]
-                day[0] += series["Realized-CAViaR"][t] - series["GARCH-t"][t]
-                day[1] += 1
         for r in summaries:  # sanity: same loss as the engine reports
             s = series[r["model"]]
             if not math.isclose(sum(s.values()) / len(s), float(r["mean_pinball"]), rel_tol=1e-9):
@@ -185,7 +156,7 @@ def collect_results(runs, tau):
         {"dataset": ds, "model": model, "hour": hour, "n": n, "exceptions": hits, "rate": hits / n}
         for (ds, model, hour), (n, hits) in sorted(by_hour.items())
     ]
-    return by_stock, hours, losses, latency, period_errors, period_issuance, primary_daily
+    return by_stock, hours, losses, latency, period_errors, period_issuance
 
 
 def summarize(datasets, by_stock, latency, tau):
@@ -304,31 +275,6 @@ def summarize_periods(period_errors, period_issuance, tau):
     return periods
 
 
-def primary_comparison(primary_daily):
-    primary = []
-    if primary_daily:
-        blocks = [primary_daily[t] for t in sorted(primary_daily)]
-        n = sum(count for _, count in blocks)
-        lo, hi = session_bootstrap(blocks)
-        primary.append(
-            {
-                "dataset": "b3_real",
-                "period": "full",
-                "model_a": "Realized-CAViaR",
-                "model_b": "GARCH-t",
-                "n": n,
-                "sessions": len(blocks),
-                "block_sessions": 5,
-                "draws": 10000,
-                "mean_loss_diff_bp": 1e4 * sum(total for total, _ in blocks) / n,
-                "ci95_low_bp": 1e4 * lo,
-                "ci95_high_bp": 1e4 * hi,
-            }
-        )
-
-    return primary
-
-
 def code_version(output):
     def git(*args):
         return subprocess.run(
@@ -349,7 +295,7 @@ def significance_counts(per, key):
     return f"{a_better} / {b_better} / {len(per) - a_better - b_better}"
 
 
-def report(datasets, confidence, version, losses, summary, dm_rows, periods, primary):
+def report(datasets, confidence, version, losses, summary, dm_rows, periods):
     tau = 1 - confidence
     lines = [
         "Matched comparison: Realized-CAViaR, EWMA-N, EWMA-t and GARCH-t on every stock",
@@ -400,13 +346,6 @@ def report(datasets, confidence, version, losses, summary, dm_rows, periods, pri
                 f"  {r['dataset']:9} {r['period']:22} {r['version']:12} {r['model']:16} "
                 f"{r['n']:6} {r['exceptions']:4} {r['rate']:6.2%} {1e4 * r['mean_pinball']:.4f}"
             )
-    if primary:
-        r = primary[0]
-        lines.append(
-            f"B3 full-session paired CAViaR minus GARCH-t: {r['mean_loss_diff_bp']:.4f} bp "
-            f"(95% interval {r['ci95_low_bp']:.4f} to {r['ci95_high_bp']:.4f} bp; "
-            f"{r['sessions']} sessions, five-session blocks)."
-        )
     lines += [
         "Notes: the pooled test uses, at each target time, the mean loss difference over the stocks (it accounts",
         "for the stocks moving together). p-values are asymptotic (normal), Newey-West variance with Bartlett weights.",
@@ -437,20 +376,17 @@ def main():
         ap.error(f"choose one or both datasets from {DATASETS}, without duplicates")
     version = code_version(args.out)
     runs = run_stocks(datasets, args.confidence, args.jobs)
-    stocks, hours, losses, latency, errors, issuance, daily = collect_results(runs, tau)
+    stocks, hours, losses, latency, errors, issuance = collect_results(runs, tau)
     summary = summarize(datasets, stocks, latency, tau)
     comparisons = compare_losses(datasets, losses)
     periods = summarize_periods(errors, issuance, tau)
-    primary = primary_comparison(daily)
 
     write_table(args.out / "summary.csv", summary)
     write_table(args.out / "by_stock.csv", stocks)
     write_table(args.out / "by_hour.csv", hours)
     write_table(args.out / "diebold_mariano.csv", comparisons)
     write_table(args.out / "by_period.csv", periods)
-    if primary:
-        write_table(args.out / "primary_comparison.csv", primary)
-    text = report(datasets, args.confidence, version, losses, summary, comparisons, periods, primary)
+    text = report(datasets, args.confidence, version, losses, summary, comparisons, periods)
     (args.out / "report.txt").write_text(text, encoding="utf-8")
     print(text)
     print(f"tables written to {args.out}")
