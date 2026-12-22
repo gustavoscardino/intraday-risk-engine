@@ -247,6 +247,32 @@ def feed_robustness():
     save(fig, "feed-robustness")
 
 
+def feed_scores():
+    fig, axes = plt.subplots(1, 2, figsize=(7.25, 2.65), layout="constrained")
+    data = {(r["dataset"], r["model"]): r for r in rows("feed_faults.csv") if r["scenario"] == "combined"}
+    for offset, dataset, label, color in ((-.18, "synthetic", "Simulated", BLUE),
+                                          (.18, "b3_real", "B3", RUST)):
+        for y, model in enumerate(MODELS):
+            row = data[dataset, model]
+            hits = int(row["faulty_exceptions"]) - int(row["clean_exceptions"])
+            changes = (100 * hits / int(row["scored"]), float(row["pinball_change_bp"]))
+            for ax, delta in zip(axes, changes):
+                ax.barh(y + offset, delta, height=.31, color=color, label=label if y == 0 else None)
+                side = 1 if delta >= 0 else -1
+                ax.annotate(f"{delta:+.3f}".replace("-", "−"), (delta, y + offset),
+                            xytext=(side * 3, 0), textcoords="offset points", fontsize=8,
+                            ha="left" if side > 0 else "right", va="center")
+    for ax, title, unit, step in zip(axes, ("Exception rate", "Mean quantile loss"),
+                                     ("Percentage points", "Basis points"), (.02, .008)):
+        model_axis(ax, labels=(ax is axes[0]))
+        ax.spines["left"].set_visible(False)
+        ax.axvline(0, color=INK, lw=.8)
+        ax.set(title=title, xlabel=unit, xlim=(-2.55 * step, 2.55 * step),
+               xticks=[i * step for i in range(-2, 3)])
+    fig.legend(*axes[0].get_legend_handles_labels(), loc="outside lower center", ncol=2, frameon=False)
+    save(fig, "feed-scores")
+
+
 def diagram(width, height):
     fig = plt.figure(figsize=(width / 72, height / 72))
     ax = fig.add_axes([0, 0, 1, 1], xlim=(0, width), ylim=(height, 0))
@@ -553,6 +579,7 @@ if __name__ == "__main__":
     hourly_exception_rates()
     computational_cost()
     feed_robustness()
+    feed_scores()
     rolling_calibration()
     time_of_day_adjustment()
     replay_architecture()
