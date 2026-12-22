@@ -101,8 +101,9 @@ def verify_output(out, exposure, confidence, models=MODELS):
         assert math.isclose(float(summary["mean_pinball"]), expected, rel_tol=1e-12)
         assert math.isclose(float(summary["rate"]), hits / len(group), abs_tol=1e-15)
     for row in rows(out / "benchmark.csv"):
+        assert set(row) == {"model", "mean_ns", "p50_ns", "p95_ns", "p99_ns",
+                            "updates_per_second", "timed_updates", "batch_size"}
         assert 0 <= float(row["p50_ns"]) <= float(row["p95_ns"]) <= float(row["p99_ns"])
-        assert int(row["state_bytes"]) > 0
         assert int(row["timed_updates"]) >= int(row["batch_size"]) > 0
     # The hourly breakdown partitions exactly the evaluated targets of each model.
     hourly = defaultdict(lambda: [0, 0])

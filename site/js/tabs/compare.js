@@ -121,11 +121,11 @@ function summaryTable(sum, models) {
       <td class="num">${fmt.pct(s.rate)} <span class="muted small">[${fmt.pct(lo)}–${fmt.pct(hi)}]</span></td>
       <td class="num">${s.kupiec_rejections}/${s.stocks}</td><td class="num">${s.cc_rejections}/${s.stocks}</td>
       <td class="num">${fmt.num(1e4 * s.mean_pinball, 4)}</td><td class="num">${s.lowest_pinball_stocks}/${s.stocks}</td>
-      <td class="num">${fmt.num(s.median_latency_ns, 1)}</td><td class="num">${fmt.int(s.state_bytes)}</td></tr>`;
+      <td class="num">${fmt.num(s.median_latency_ns, 1)}</td></tr>`;
   }).join('');
   return `<table><thead><tr><th>${t('tbl.model')}</th><th class="num">Scored</th><th class="num">${t('tbl.exc')}</th><th class="num">${t('tbl.rate')}</th>
     <th class="num">${t('tbl.kupiec')}</th><th class="num">${t('tbl.cc')}</th><th class="num">${t('tbl.pinball')}</th><th class="num">${t('tbl.lowest')}</th>
-    <th class="num">Forecast step (ns)</th><th class="num">${t('tbl.state')}</th></tr></thead><tbody>${rows}</tbody></table>`;
+    <th class="num">Forecast step (ns)</th></tr></thead><tbody>${rows}</tbody></table>`;
 }
 
 function rate(sum, models) {

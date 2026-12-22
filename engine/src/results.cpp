@@ -54,7 +54,7 @@ void write_results(const ReplayInput& in, const ReplayConfig& cfg, const ReplayR
     backtest
         << "model,confidence,n,exceptions,rate,expected_rate,kupiec_p,christoffersen_ind_p,conditional_coverage_p,mean_pinball\n";
     benchmark
-        << "model,mean_ns,p50_ns,p95_ns,p99_ns,updates_per_second,state_bytes,timed_updates,batch_size\n";
+        << "model,mean_ns,p50_ns,p95_ns,p99_ns,updates_per_second,timed_updates,batch_size\n";
     by_hour << "model,hour,n,exceptions,rate,expected_rate,kupiec_p\n";
 
     // Report the time range of scored forecasts, including gaps between them.
@@ -96,7 +96,6 @@ void write_results(const ReplayInput& in, const ReplayConfig& cfg, const ReplayR
         << cfg.benchmark_batch
         << " over the out-of-sample sequence (clock overhead spread over the batch); prepared inputs, no CSV/features/scoring/refit.\n"
         << "Baselines consume all intervening observations of their timeline; CAViaR consumes complete feature windows.\n"
-        << "State bytes: persistent filter, cached quantiles and slot factors; excludes history, prepared features, allocator overhead and measurements.\n"
         << "Shorts fit the lower tail of -return. Coverage tests are asymptotic; small tail samples have low power.\n";
     for (const auto& s : result.summaries) {
         const auto& c = s.coverage;
@@ -104,7 +103,7 @@ void write_results(const ReplayInput& in, const ReplayConfig& cfg, const ReplayR
                  << c.rate << ',' << 1 - cfg.confidence << ',' << c.p_uc << ',' << c.p_ind << ','
                  << c.p_cc << ',' << s.mean_pinball << '\n';
         benchmark << s.model << ',' << s.mean_ns << ',' << s.p50_ns << ',' << s.p95_ns << ',' << s.p99_ns
-                  << ',' << s.updates_per_second << ',' << s.state_bytes << ',' << s.benchmark_updates
+                  << ',' << s.updates_per_second << ',' << s.benchmark_updates
                   << ',' << cfg.benchmark_batch << '\n';
         for (const auto& h : s.by_hour)
             by_hour << s.model << ',' << h.hour << ',' << h.coverage.n << ',' << h.coverage.exceptions
@@ -114,8 +113,7 @@ void write_results(const ReplayInput& in, const ReplayConfig& cfg, const ReplayR
                << " Kupiec_p=" << c.p_uc << " independence_p=" << c.p_ind
                << " conditional_coverage_p=" << c.p_cc << " mean_pinball=" << s.mean_pinball
                << "\n  mean_ns=" << s.mean_ns << " p50_ns=" << s.p50_ns << " p95_ns=" << s.p95_ns
-               << " p99_ns=" << s.p99_ns << " updates_per_second=" << s.updates_per_second
-               << " state_bytes=" << s.state_bytes << '\n';
+               << " p99_ns=" << s.p99_ns << " updates_per_second=" << s.updates_per_second << '\n';
         report << "  exception rate by hour of the target start:";
         for (const auto& h : s.by_hour)
             report << ' ' << h.hour << "h " << 100 * h.coverage.rate << "% (" << h.coverage.exceptions

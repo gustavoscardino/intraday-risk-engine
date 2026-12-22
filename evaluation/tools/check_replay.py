@@ -96,7 +96,7 @@ def compare_prefix(reference, alternative, cutoff, truncate):
 
 
 def summarize_cost(runs):
-    fields = ("mean_ns", "p50_ns", "p95_ns", "p99_ns", "state_bytes", "timed_updates", "batch_size")
+    fields = ("mean_ns", "p50_ns", "p95_ns", "p99_ns", "timed_updates", "batch_size")
     timing = []
     for i, run in enumerate(runs, 1):
         benchmarks = {row["model"]: row for row in read_csv(run / "benchmark.csv")}

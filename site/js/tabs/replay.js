@@ -256,10 +256,9 @@ function table() {
       <td class="num">${fmt.int(s.n)}</td><td class="num">${s.exceptions}</td>
       <td class="num">${fmt.pct(s.rate)} <span class="muted small">[${fmt.pct(lo)}–${fmt.pct(hi)}]</span></td>
       <td class="num">${escapeHtml(fmt.p(s.kupiec_p))}</td><td class="num">${escapeHtml(fmt.p(s.cc_p))}</td>
-      <td class="num">${fmt.num(1e4 * s.pinball, 3)}</td><td class="num">${fmt.num(s.mean_ns, 1)}</td><td class="num">${fmt.num(s.p99_ns, 1)}</td>
-      <td class="num">${fmt.int(s.state_bytes)}</td></tr>`;
+      <td class="num">${fmt.num(1e4 * s.pinball, 3)}</td><td class="num">${fmt.num(s.mean_ns, 1)}</td><td class="num">${fmt.num(s.p99_ns, 1)}</td></tr>`;
   }).join('');
   box.innerHTML = `<table><thead><tr><th>${t('tbl.model')}</th><th class="num">Scored</th><th class="num">${t('tbl.exc')}</th><th class="num">${t('tbl.rate')}</th>
-    <th class="num">Kupiec p</th><th class="num">Conditional coverage p</th><th class="num">${t('tbl.pinball')}</th><th class="num">Mean (ns)</th><th class="num">p99 (ns)</th><th class="num">${t('tbl.state')}</th></tr></thead>
+    <th class="num">Kupiec p</th><th class="num">Conditional coverage p</th><th class="num">${t('tbl.pinball')}</th><th class="num">Mean (ns)</th><th class="num">p99 (ns)</th></tr></thead>
     <tbody>${rows}</tbody></table>`;
 }

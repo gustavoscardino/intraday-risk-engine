@@ -47,7 +47,6 @@ function b3Results() {
       ...accuracy,
       update: middleRun('mean_ns'),
       fit: middleRun('median_fit_ms'),
-      state: middleRun('state_bytes'),
       medianChange: fault.conditional_median_pct / 100,
       missing: fault.clean_only / fault.clean,
     };
@@ -72,7 +71,7 @@ function findings(results) {
       key: 'cost',
       number: `${fmt.num(caviar.update, 2)} ns`,
       body: t('ov.cost.body', { fit: fmt.num(caviar.fit, 3) }),
-      detail: t('ov.cost.detail', { bytes: fmt.int(caviar.state) }),
+      detail: t('ov.cost.detail'),
       href: '#quality/cost',
     },
     {

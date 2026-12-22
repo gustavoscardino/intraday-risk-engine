@@ -213,7 +213,7 @@ exposure as a statistical experiment.
 | `backtest_by_hour.csv` | per model and hour of the target start: n, exceptions, rate, Kupiec p |
 | `diurnal_profile.csv` | U factor per slot of the last calibration (with `--diurnal on`) |
 | `params_daily.csv` | calibration effective time, training bounds, model, status, fit time and coefficients (EWMA `lambda` included); includes once-only fits too |
-| `benchmark.csv` | mean/p50/p95/p99 ns per forecast, inverse mean latency throughput, persistent model-state bytes, timed updates and batch size |
+| `benchmark.csv` | mean/p50/p95/p99 ns per forecast, inverse mean latency throughput, timed updates and batch size |
 | `report.txt` | configuration, comparison conventions, metrics and measurement boundaries |
 
 Pending forecasts are emitted with NaN target/P&L, blank exception and
@@ -236,9 +236,7 @@ overhead to about 0.1 ns per update. The mean is total time / updates; p50/p95/p
 are percentiles of the batch means. Inputs are prepared beforehand, so common
 feature construction, lookups, CSV, scoring and fitting are excluded. The
 baselines consume all intervening observations of their timeline (including
-the division by the U factor). The state size includes the CAViaR coefficients
-and quantile, EWMA variance and lambda, GARCH filter and tail factor, and
-the U profile shared by all four models.
+the division by the U factor).
 The benchmark measures model updates. Fit durations are recorded separately.
 
 ## C++ replay API

@@ -64,7 +64,7 @@ struct ModelSummary {
     // Latency per model update (+ quantile + monetary VaR), from batch timings:
     // mean = total time / updates; percentiles over the per-update mean of each batch.
     double mean_pinball = 0, mean_ns = 0, p50_ns = 0, p95_ns = 0, p99_ns = 0, updates_per_second = 0;
-    std::size_t state_bytes = 0, benchmark_updates = 0;
+    std::size_t benchmark_updates = 0;
 };
 
 struct ReplayResult {

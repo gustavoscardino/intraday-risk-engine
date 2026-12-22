@@ -696,13 +696,6 @@ private:
             summary.benchmark_updates = bench[m].updates;
             summary.updates_per_second =
                 summary.mean_ns > 0 ? 1e9 / summary.mean_ns : std::numeric_limits<double>::infinity();
-            // Persistent parameters and filter state, including the intraday profile.
-            const std::size_t profile_bytes = profile.size() * sizeof(double);
-            summary.state_bytes = m == model::Caviar       ? sizeof(caviar::Filter) + profile_bytes
-                                  : m == model::EwmaNormal ? 2 * sizeof(double) + profile_bytes
-                                  : m == model::EwmaT
-                                      ? 3 * sizeof(double) + profile_bytes
-                                      : sizeof(garch::GarchFilter) + sizeof(double) + profile_bytes;
             result.summaries.push_back(summary);
         }
     }

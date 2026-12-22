@@ -121,7 +121,7 @@ def collect_results(runs, tau):
             acc[0] += int(r["n"])
             acc[1] += int(r["exceptions"])
         for r in read_csv(out / "benchmark.csv"):
-            latency[(ds, r["model"])].append((float(r["mean_ns"]), int(r["state_bytes"])))
+            latency[(ds, r["model"])].append(float(r["mean_ns"]))
         current, reference = forecast_errors(out), forecast_errors(reference_dir)
         series = {m: {t: loss(e, tau) for t, e in errors.items()} for m, errors in current.items()}
         losses[(ds, ticker)] = series
@@ -171,7 +171,7 @@ def summarize(datasets, by_stock, latency, tau):
             mr = [r for r in rows if r["model"] == m]
             n = sum(int(r["n"]) for r in mr)
             exc = sum(int(r["exceptions"]) for r in mr)
-            lat = sorted(x[0] for x in latency[(ds, m)])
+            lat = sorted(latency[(ds, m)])
             summary.append(
                 {
                     "dataset": ds,
@@ -186,7 +186,6 @@ def summarize(datasets, by_stock, latency, tau):
                     "mean_pinball": sum(float(r["mean_pinball"]) for r in mr) / len(mr),
                     "lowest_pinball_stocks": best[m],
                     "median_latency_ns": lat[len(lat) // 2],
-                    "state_bytes": latency[(ds, m)][0][1],
                 }
             )
 

@@ -83,7 +83,7 @@ Identical zero withholding rates give a constant zero gap and p = 1.
 | File | Content |
 |---|---|
 | `report.txt` | readable tables, configuration and source revision |
-| `summary.csv` | per dataset and model: exceptions pooled over the stocks, Kupiec / CC rejections, mean pinball, stocks with the lowest loss, latency, state size |
+| `summary.csv` | per dataset and model: exceptions pooled over the stocks, Kupiec / CC rejections, mean pinball, stocks with the lowest loss, latency |
 | `by_stock.csv` | the backtest of every stock and model |
 | `by_period.csv` | issued and scored counts, exceptions, and pooled pinball loss by session period and replay rule |
 | `by_hour.csv` | exceptions per hour of the target start, pooled over the stocks |

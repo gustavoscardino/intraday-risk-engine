@@ -229,9 +229,7 @@ std::string run(const std::string& dataset, const std::string& ticker, int windo
                 .key("p95_ns")
                 .num(s.p95_ns)
                 .key("p99_ns")
-                .num(s.p99_ns)
-                .key("state_bytes")
-                .integer(static_cast<long long>(s.state_bytes));
+                .num(s.p99_ns);
             j.key("by_hour").open('[');
             for (const auto& h : s.by_hour)
                 j.open('[')
